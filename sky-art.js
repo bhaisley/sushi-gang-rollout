@@ -159,7 +159,9 @@ function roadGeometry(stage,c,s1,s2){
 function roadMarkings(stage){
  const paint=new Batch(stage.root,stage.glow)
  for(const [s,x,w,branch,len] of boostStrips){
-  const n=Math.max(5,Math.ceil(w)),q=(i,d,h)=>plot(frame(s+d,branch,x+w*(i/n-.5),h))
+  // Each chevron needs its two wings on a ruled ribbon. Only the round
+  // tube needs the denser lateral sampling to follow its circumference.
+  const n=inPipe(s)?Math.ceil(w):2,q=(i,d,h)=>plot(frame(s+d,branch,x+w*(i/n-.5),h))
   for(let i=0;i<n;i++){
    for(let j=0;j<4;j++){
     const a=len*j/4,b=len*(j+1)/4
@@ -179,15 +181,18 @@ function roadMarkings(stage){
    for(const sign of [-1,1])for(let j=0;j<3;j++)
      paint.box(cream,sign*w*.22,.26+j*.31,-2.61+j*1.39,w*.48,.12,.45,-.21,sign*.37)
  }
- paint.origin()
+ const stripe=(c,x,z,w,d)=>{
+  const a=x-w/2,b=x+w/2,u=z-d/2,v=z+d/2
+  paint.quad(c,[a,.013,u],[a,.013,v],[b,.013,v],[b,.013,u])
+ }
  for(let j=0;j<18;j++)for(let k=0;k<3;k++){
    const p=frame(0,false,j-8.5,.033)
-   paint.at(p).box((j+k)%2?ink:cream,0,0,k-1,1,.026,1)
+   paint.at(p);stripe((j+k)%2?ink:cream,0,k-1,1,1)
  }
  for(let row=0;row<3;row++)for(let side of [-1,1]){
    const p=frame(-5-row*6.5,false,gridLane(row,side),.048)
-   paint.at(p).box(cream,0,0,1.8,3.6,.027,.17)
-   for(let s of [-1,1])paint.box(cream,1.72*s,0,1,.16,.027,1.7)
+   paint.at(p);stripe(cream,0,1.8,3.6,.17)
+   for(let s of [-1,1])stripe(cream,1.72*s,1,.16,1.7)
  }
  paint.finish('Hand-painted lane graphics',false)
 }
@@ -283,7 +288,7 @@ export function focusDemo(c,width){
 // Move each overhead crest out through the top of THIS viewport before the
 // camera passes the beam. A split-screen rival still sees the normal gate.
 function protectChase(stage,p){
- const facing=Math.cos(p.yaw||0)<0?-1:1
+ const facing=!p.dead&&Math.cos(p.yaw||0)<0?-1:1
  const crash=p.launch||p.dead
  for(const gate of stage.portals){
    const ahead=gap(p.s,gate.s)*facing
@@ -342,7 +347,7 @@ function keepClear(position,p,back){
 }
 export function skyCamera(c,p,g,dt,width,height,j=0){
  let state=cameras.get(c)
- const rawYaw=(p.yaw||0)*(g.cfg.assist!==false?.53:1)
+ const rawYaw=p.dead?0:(p.yaw||0)*(g.cfg.assist!==false?.53:1)
  const cut=!state||state.g!==g||state.i!==p.i||state.cutID!==p.cutID||Math.abs(state.s-p.s)>26||state.rescue!==!!p.dead
  if(cut){
    state={g,i:p.i,cutID:p.cutID,rescue:!!p.dead,yaw:rawYaw,zoom:0}
@@ -359,8 +364,11 @@ export function skyCamera(c,p,g,dt,width,height,j=0){
  U.set(p.ux,p.uy,p.uz).normalize()
  F.set(p.fx,p.fy,p.fz).multiplyScalar(cy).addScaledVector(L,sy).normalize()
  A.addScaledVector(U,-Math.max(0,p.h||0)*.19)
- const back=p.dead?8.5:(truck?9.7:9.08)*(aspect<1.05?1.16:1)
- const lift=p.dead?3.5:(truck?5.98:5.4)
+ // The three helpers and their flags spread almost ten metres across.
+ // Trade some distance for FOV in side-by-side and portrait layouts.
+ // Preserve the original angle and distance on a full landscape screen.
+ const back=p.dead?8.5*clamp(1.01/Math.sqrt(aspect),1,1.6):(truck?9.7:9.08)*(aspect<1.05?1.16:1)
+ const lift=p.dead?1.3+2.2*back/8.5:(truck?5.98:5.4)
  c.position.copy(A).addScaledVector(U,lift).addScaledVector(F,-back)
  const constrained=keepClear(c.position,p,back*cy)
  c.up.copy(U)
@@ -376,11 +384,11 @@ export function skyCamera(c,p,g,dt,width,height,j=0){
  if(constrained&&!p.dead)c.rotateX(Math.atan2(lift-1.53,back)-Math.atan2(lift-1.53,back+4.4))
  c.clearViewOffset()
  c.near=p.dead?2.35:2.25;c.far=610;c.aspect=aspect
- c.fov=p.dead?50:57.5+state.zoom*10.8
+ c.fov=p.dead?Math.max(50,360/Math.PI*Math.atan(5.36/((back-.75)*aspect))):57.5+state.zoom*10.8
  c.updateProjectionMatrix()
  if(current){
    current.time=g.t
-   focusVenue(current,c,width)
+   focusVenue(current,c,width,p.dead?p:null)
    protectChase(current,p)
  }
 }

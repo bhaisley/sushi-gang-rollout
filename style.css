@@ -221,7 +221,7 @@ body.reduced .speedHalo{display:none}
 .weaponRow .itemIcon{font-size:2.34em;flex:none}
 .weaponRow .stack{gap:.17em}.weaponRow h3{font-size:1em}
 .hand .itemIcon{font-size:1.05em}
-.view.tablet .hand:not(:empty){top:calc(var(--ui)*4.9);bottom:auto;left:calc(var(--ui)*1.23);transform:none;max-width:54%;flex-wrap:wrap;padding:.35em .62em}
+.view.tablet .hand:not(:empty){top:calc(var(--ui)*6.41);bottom:auto;left:calc(var(--ui)*1.23);transform:none;max-width:54%;flex-wrap:wrap;padding:.35em .62em}
 .tablet .tips:not(:empty),.tablet .hand:empty~.tips:not(:empty){bottom:calc(var(--ui)*4.93);max-width:40%;font-size:calc(var(--ui)*.94);white-space:normal}
 .tablet .touch button{min-height:max(39px,3.26em)}
 .tablet .speed{bottom:max(97px,calc(var(--ui)*8.65))}
@@ -276,10 +276,10 @@ main.mode-setup.hero:not(:empty){background:linear-gradient(90deg,#14132bbb,tran
 .lock i{width:0;height:0;border:.49em solid transparent;border-top:.54em solid var(--sun);filter:drop-shadow(0 2px 0 #191329)}
 .gap:not(:empty){top:calc(var(--ui)*4.45);left:calc(var(--ui)*1.23);border-radius:.43em;background:#151329de;color:#fff9ec;padding:.32em .68em;font-size:calc(var(--ui)*.72);line-height:1.1;letter-spacing:.012em}
 .gap.acquired:not(:empty){background:#ffcf2e;color:var(--ink);border:.11em solid var(--ink)}
-.tablet .hand:not(:empty){top:calc(var(--ui)*6.33)}
+
 @container(max-width:550px){
  .gap:not(:empty){font-size:max(calc(var(--ui)*.75),8px)}
- .tablet .hand:not(:empty){top:calc(var(--ui)*6.33)}
+
  .tablet .hint:not(:empty){top:24.6%}
 }
 @media(max-height:450px) and (orientation:landscape), (max-width:620px){
@@ -317,3 +317,36 @@ main.mode-setup.hero:not(:empty){background:linear-gradient(90deg,#14132bbb,tran
 .wreath{display:flex;align-items:center;gap:.35em;font-weight:1000;background:#231f36;padding:.22em .71em;border-radius:2em;color:var(--sun)}
 @media(aspect-ratio<1.05){.corner{flex-direction:column}.corner>button{align-self:stretch}.nameplate em,.nameplate svg{display:none}}
 @media(max-width:500px){.cabinet{grid-template-columns:repeat(2,1fr)}.cabinet .portrait{width:4em;height:4em}}
+
+/* A dark keyline keeps the pad focus visible on light panels and paint chips. */
+main button.padfocus,main input.padfocus,.title button.padfocus,.corner button.padfocus{
+ outline:3px solid #00e0ec;outline-offset:2px;box-shadow:0 0 0 7px #191535,0 .35em #16172d;z-index:2;scroll-margin:10px
+}
+.lostPad{border-radius:.64em;background:#ffda91;padding:.8em}
+.mode-pitDevices .panel>.stack{background:#f1e7ce;border-radius:.9em;padding:.8em;gap:.35em}
+
+#enable[hidden]{display:none}
+#enable{position:fixed;bottom:max(.7em,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:12;padding:.57em .92em;font-size:.75em;color:white;background:#171730df;border-color:#ffdc58}
+#menu.mode-setup~#toast:not(:empty){left:27.5%;font-size:.78em}
+@media(aspect-ratio<1.05){#menu.mode-setup~#toast:not(:empty){left:50%;top:3%;bottom:auto}}
+/* The stored combo and the next driving instruction have separate space. */
+.view.tablet .hand:not(:empty){align-items:flex-start;flex-direction:column;gap:.3em;max-width:34%;font-size:calc(var(--ui)*.8)}
+.view.tablet .hand:has(.itemIcon:nth-child(3)) .itemList{display:block;margin:.24em 0 0;text-align:left}
+.view.tablet .hand small{font-size:.91em}
+.view.tablet .hint:not(:empty){font-size:calc(var(--ui)*.93)}
+@container (max-width:570px) or (max-aspect-ratio:1.2){
+ .view:not(.tablet) .hand:not(:empty){flex-direction:column;font-size:calc(var(--ui)*.83);gap:.19em;bottom:calc(var(--ui)*1.28);left:48%;padding:.37em .58em}
+ .view:not(.tablet) .hand:has(.itemIcon:nth-child(3)) .itemList{display:block;margin:.14em auto .09em}
+ .view:not(.tablet) .keys{font-size:calc(var(--ui)*.90);right:1em}
+ .view:not(.tablet) .hand:not(:empty)~.tips:not(:empty){bottom:max(12%,calc(var(--ui)*6.08))}
+ .view.tablet .hand:not(:empty){font-size:calc(var(--ui)*.8)}
+ .view.tablet .hint:not(:empty){font-size:calc(var(--ui)*.87)}
+}
+@container (max-height:345px){
+ .view.tablet .speed{bottom:calc(var(--ui)*8.85)}
+}
+@container (max-width:440px){
+ .view.tablet .hand:not(:empty) .itemList{display:block;margin:.17em 0;text-align:left}
+ .view:not(.tablet) .hand:not(:empty) .itemList{display:block;margin:.16em 0}
+ .view.tablet .hint:not(:empty){font-size:calc(var(--ui)*.78)}
+}

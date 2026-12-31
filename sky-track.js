@@ -116,6 +116,29 @@ export function laneDelta(p,q){
  const d=q.lane-p.lane
  return inPipe(p.s)&&inPipe(q.s)?wrap(d,CIRCLE):d
 }
+export function laneOrigin(s,branch=false){
+ const m=cycle(s)
+ return m>=high.s&&m<high.end?(branch?kitchenCenter:diningCenter):0
+}
+
+// A guided attack can follow a car across either mouth of the junction.
+// It cannot cross the air between two separate decks. Only the portion
+// travelled inside the Kitchen uses the shortcut's shorter metric.
+export function shareRoad(p,q){
+ if(!!p.branch===!!q.branch)return true
+ return laneOrigin(p.branch?q.s:p.s)===0
+}
+export function roadGap(p,q){
+ const d=gap(p.s,q.s)
+ if(!p.branch&&!q.branch)return d
+ if(p.branch&&q.branch)return d*branchRatio
+ const low=cycle(p.branch?p.s:q.s)
+ const inside=(p.branch?d:-d)>0?high.end-low:low-high.s
+ return d-Math.sign(d)*(1-branchRatio)*Math.min(inside,Math.abs(d))
+}
+export function roadSide(p,q){
+ return laneDelta(p,q)+(laneOrigin(q.s,q.branch)-laneOrigin(p.s,p.branch))
+}
 export function widthAt(s,branch=false){
  if(s>=high.s&&s<high.end){
    const t=smooth(Math.min(s-high.s,high.end-s)/30)
@@ -222,9 +245,9 @@ export const jumps=[[skyline.s+358,0,8],[home.s+27,-3,7]]
 // cylinder seam. Interpolate physical lanes across the offset at a fork.
 // The last callback argument is progress along the strand, from zero to one.
 export function traceTether(a,b,line,time=0){
- const d=gap(a.s,b.s),branch=a.branch&&b.branch
- const origin=s=>!branch&&s>=high.s&&s<high.end?diningCenter:0
- const x=a.lane+origin(cycle(a.s)),dx=laneDelta(a,b)+origin(cycle(b.s))-origin(cycle(a.s))
+ if(!shareRoad(a,b))return
+ const d=gap(a.s,b.s),branch=a.branch||b.branch
+ const x=a.lane+laneOrigin(a.s,a.branch),dx=roadSide(a,b)
  const n=clamp(Math.ceil(Math.hypot(d,dx)*.19),4,18)
  let px=a.x+a.ux,py=a.y+a.uy,pz=a.z+a.uz
  const q={}
@@ -236,7 +259,7 @@ export function traceTether(a,b,line,time=0){
    }else{
      const arc=Math.sin(Math.PI*t),wave=TAU*t*2.5-11*time
      const height=mix(a.h||0,b.h||0,t)+1+arc*(.79+.24*Math.sin(wave))
-     let lane=x+t*dx-origin(m)+arc*.23*Math.cos(wave)
+     let lane=x+t*dx-laneOrigin(m,branch)+arc*.23*Math.cos(wave)
      if(!inPipe(m))lane=clamp(lane,-widthAt(m,branch),widthAt(m,branch))
      frame(m,branch,lane,height,q)
      x1=q.x;y1=q.y;z1=q.z

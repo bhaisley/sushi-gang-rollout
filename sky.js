@@ -1,6 +1,6 @@
 // Shared 60 Hz simulation for the browser and the private two-device host.
 import {
- clamp,smooth,mix,cycle,wrap,gap,frame,advance,inPipe,laneDelta,widthAt,
+ clamp,smooth,mix,cycle,wrap,gap,frame,advance,inPipe,laneDelta,widthAt,shareRoad,roadGap,roadSide,
  markers as M,path,LENGTH,section,CIRCLE,RADIUS,boostStrips,hazards,swingAt,jumps,gridLane,branchRatio,kitchenCenter,diningCenter
 } from './sky-track.js'
 
@@ -17,6 +17,10 @@ const routeDelta=(p,q)=>gap(p.s,q.s)*(p.branch&&q.branch?branchRatio:1)
 const live=p=>!p.dead&&!p.launch&&!p.finish
 const rival=(p,q)=>p!==q&&live(q)&&!q.editing
 const onSameRoad=(p,q)=>!!p.branch===!!q.branch
+// The basic ball follows its own lane into the fork. A targeted special
+// can steer into its victim's lane before the decks physically separate.
+const ballistic={same:onSameRoad,gap:routeDelta,side:laneDelta}
+const guided={same:shareRoad,gap:roadGap,side:roadSide}
 const signOf=x=>x<0?-1:1
 const aimRadius=77
 
@@ -107,7 +111,7 @@ function damage(g,p,q,k=-1){
  p.hits++;p.score++;q.hurt=.34
  q.hp-=k===4?2:1
  q.v*=k===4?.48:.84
- q.lv+=clamp(laneDelta(p,q),-3,3)*2.25
+ q.lv+=clamp(k>=0?roadSide(p,q):laneDelta(p,q),-3,3)*2.25
  if(k===0){q.stuck=2.5/recovery(q);q.v*=.44}
  if(k===1){q.soy=1.08/recovery(q);q.spin=1.12/recovery(q);q.v*=.52}
  if(k===2&&q.hp>0){p.hook=q.i;p.hookTime=3.4}
@@ -121,7 +125,7 @@ export function specialRange(p){
  return p.mix?Math.min(...p.bag.map(k=>reaches[k])):reaches[p.bag[0]]
 }
 export function specialDistance(p,q){
- return Math.hypot(routeDelta(p,q),laneDelta(p,q),(q.h||0)-(p.h||0))
+ return Math.hypot(roadGap(p,q),roadSide(p,q),(q.h||0)-(p.h||0))
 }
 export function aimSpecial(g,p){
  if(!p.attack||!p.bag?.length||!live(p))return
@@ -129,10 +133,11 @@ export function aimSpecial(g,p){
 }
 function aim(g,p,range=0){
  let best=Infinity,target
+ const space=range?guided:ballistic
  const facing=Math.cos(p.yaw||0)<0?-1:1
  for(const q of g.drivers){
-  if(!rival(p,q)||!onSameRoad(p,q))continue
-  const d=facing*routeDelta(p,q),side=Math.abs(laneDelta(p,q))
+  if(!rival(p,q)||!space.same(p,q))continue
+  const d=facing*space.gap(p,q),side=Math.abs(space.side(p,q))
   if(range){
    if(q.inv>0||q.dodge>0||d< -58||specialDistance(p,q)>range)continue
   }else{
@@ -147,15 +152,16 @@ function aim(g,p,range=0){
 function fire(g,p,k,selected){
  const practice=k<0&&p.s<0&&Math.abs(p.v)<2&&p.throttle<=0
  const q=practice?undefined:selected||aim(g,p)
- const dir=k>=0&&q?signOf(routeDelta(p,q)):Math.cos(p.yaw||0)<0?-1:1
+ const space=k>=0?guided:ballistic
+ const dir=k>=0&&q?signOf(roadGap(p,q)):Math.cos(p.yaw||0)<0?-1:1
  if(k>=0&&!q)return
  record(g,k<0?'fire':'special',p,{k,target:q?.i??-1})
  p.shots++
  if(k===2||k===4){damage(g,p,q,k);return}
  const speed=k===3?146:k>=0?129:Math.max(p.v+(g.cfg.expert?72:62),108)
- const d=q?Math.max(1,Math.abs(routeDelta(p,q))):0
+ const d=q?Math.max(1,Math.abs(space.gap(p,q))):0
  const t=q?Math.max(.065,d/Math.max(10,speed-dir*q.v)):1
- const side=q?clamp(laneDelta(p,q)/t+(q.lv||0)*.4,-36,36):Math.sin(p.yaw)*speed*.68
+ const side=q?clamp(space.side(p,q)/t+(q.lv||0)*.4,-36,36):Math.sin(p.yaw)*speed*.68
  const b={id:++g.seq,i:p.i,k,s:p.s,branch:p.branch,lane:p.lane,h:p.h+1.25,life:0,bounces:0,
     practice,hit:[],target:q?.i??-1,ds:speed*dir,dx:side,vx:0,vy:0,vz:0,throwH:p.h}
  // A projectile fired on the seam needs a steering step before committing.
@@ -169,11 +175,11 @@ function playWeapons(g,p,u,dt){
  if(!live(p))return
  if(p.hook>=0){
    const q=g.drivers[p.hook]
-   if(!q||!rival(p,q)||(p.hookTime-=dt)<0||!onSameRoad(p,q)||q.dodge)p.hook=-1
+   if(!q||!rival(p,q)||(p.hookTime-=dt)<0||!shareRoad(p,q)||q.dodge)p.hook=-1
    else if(u.swing||p.ai&&p.hookTime<1.64){knock(g,p,q);p.hook=-1}
    else{
-     q.v+=clamp(p.v-q.v-routeDelta(p,q)*2,-58,50)*dt
-     q.lv-=clamp(laneDelta(p,q)*3,-34,34)*dt
+     q.v+=clamp(p.v-q.v-roadGap(p,q)*2,-58,50)*dt
+     q.lv-=clamp(roadSide(p,q)*3,-34,34)*dt
      q.warning=Math.max(.01,p.hookTime-1.64)
    }
  }
@@ -231,14 +237,15 @@ function forkVector(b,q){
 }
 function moveBalls(g,dt){
  for(let b of g.balls){
+  const space=b.k>=0?guided:ballistic
   b.life+=dt
   const p=g.drivers[b.i]
   if(b.k===3&&!b.returning&&(b.life>2.78||b.life>(b.returnAt??Infinity)))b.returning=true
   const q=b.returning?p:g.drivers[b.target]
   const ox=b.x,oy=b.y,oz=b.z
   let height=.89+Math.abs(Math.sin(b.life*8.4))*.81+b.throwH*Math.max(0,1-b.life*1.8)
-  if(q&&live(q)&&(onSameRoad(b,q)||b.returning)&&(b.returning||!q.dodge)){
-   const d=routeDelta(b,q),side=laneDelta(b,q)
+  if(q&&live(q)&&(space.same(b,q)||b.returning)&&(b.returning||!q.dodge)){
+   const d=space.gap(b,q),side=space.side(b,q)
    if(b.k>=0){
     // Pursue in distance, cylindrical arc and altitude. A long-range
     // boomerang remains outbound until it connects or runs out of range.
@@ -252,7 +259,7 @@ function moveBalls(g,dt){
     const target=q.h+1.18+.24*Math.sin(b.life*14)
     height=b.h+clamp(target-b.h,-dt*47,dt*47)
    }else if(d>1)b.dx+=clamp(side*1.1-b.dx,-34,34)*dt
-   if(b.returning&&onSameRoad(b,q)&&Math.abs(d)<3&&Math.abs(side)<3){b.gone=true;record(g,'return',p);continue}
+   if(b.returning&&space.same(b,q)&&Math.abs(d)<3&&Math.abs(side)<3){b.gone=true;record(g,'return',p);continue}
   }else if(b.k>=0&&!b.returning&&b.target>=0){
    b.target=-1
    if(b.k===3)b.returnAt=b.life+.21
@@ -275,8 +282,8 @@ function moveBalls(g,dt){
   }
   if(b.practice)continue
   for(const q of g.drivers){
-   if(!rival(p,q)||q.inv>0||b.hit.includes(q.i)||!onSameRoad(b,q))continue
-   const d=routeDelta(b,q),side=Math.abs(laneDelta(b,q)),tt=d/nonzero(b.ds-q.v,.01)
+   if(!rival(p,q)||q.inv>0||b.hit.includes(q.i)||!space.same(b,q))continue
+   const d=space.gap(b,q),side=Math.abs(space.side(b,q)),tt=d/nonzero(b.ds-q.v,.01)
    if(tt>0&&tt<.44&&side<8)q.warning=Math.max(.05,Math.min(q.warning||1,tt))
    if(Math.abs(d)>2.55||side>2.16||Math.abs(b.h-q.h-1.1)>2.2||!near3(b,q,3.25))continue
    b.hit.push(q.i)
@@ -387,12 +394,22 @@ function computer(g,p,m){
 
 function hint(p,m){
  if(p.wrong)return 'Wrong way'
- if(m>22&&m<M.loop-5)return 'Loop · hold gas'
- if(m>M.exit-27&&m<M.fork)return '← Kitchen cut   /   Dining →'
- if(p.branch&&m<M.fork+65)return 'Dodge the plates!'
- if(m>M.join+3&&m<M.pipe+69)return 'Hold ← or → to roll'
- if(m>M.pipe+62&&m<M.out-90&&p.uy<-.84)return 'Ceiling boost!'
- if(m>M.out-90&&m<M.out-25)return 'Release to exit'
+ if(p.uy<.21&&p.v<24)return 'Hold {gas}!'
+ if(m>9&&m<M.loop+12)return 'Loop · hold {gas}'
+ if(m>M.exit-40&&m<M.fork){
+   // Account for momentum at the end of a tap. A second instruction to
+   // keep steering would take a driver through the edge before the fork.
+   const x=p.lane+p.lv*.17
+   if(x>3.1&&(p.turn>.08||m>M.exit+18&&p.turn>-.08))return 'Kitchen · straighten!'
+   if(x< -3.1&&(p.turn<-.08||m>M.exit+18&&p.turn<.08))return 'Dining · straighten!'
+   return 'Tap {left} Kitchen / {right} Dining'
+ }
+ if(p.branch&&m<M.fork+142)return 'Dodge the plates!'
+ if(m>M.pipe-7&&m<M.out-111){
+   if(p.uy<-.71)return Math.abs(p.turn)>.26?'Release steering!':p.boost?'Ceiling boost!':'Ceiling ride'
+   if(m<M.pipe+128)return 'Hold {left} or {right} to roll'
+ }
+ if(m>M.out-111&&m<M.out-7&&(Math.abs(p.turn)>.19||Math.abs(p.lane)>9))return 'Straighten to exit'
  if(m>LENGTH-133&&p.s>0)return 'Last order!'
  return ''
 }

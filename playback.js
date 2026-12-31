@@ -1,16 +1,21 @@
 // The host owns the entire race. Between snapshots, draw everyone on one
 // course clock. Interpolate road coordinates rather than chord-cutting across
-// a loop, and never interpolate a teleport, a rescue cut or a fork decision.
-import {clamp,frame,laneDelta,wrap,CIRCLE,inPipe,mix} from './sky-track.js'
+// a loop. Never interpolate a reset, a rescue cut or a change of deck.
+import {clamp,frame,laneDelta,laneOrigin,wrap,CIRCLE,inPipe,mix} from './sky-track.js'
 
 function slide(old,next,p,ratio){
  Object.assign(p,next)
  if(!old||old.cutID!==next.cutID||!!old.dead!==!!next.dead||
-   !!old.branch!==!!next.branch||Math.abs(old.s-next.s)>11||old.s===next.s&&old.lane===next.lane&&old.h===next.h)return p
- const delta=laneDelta(old,next)
+   Math.abs(old.s-next.s)>11||old.s===next.s&&old.lane===next.lane&&old.h===next.h)return p
+ // Both branches have their own lane origin. Convert to the common
+ // cross-section before blending so the path does not leap at either seam.
+ const from=laneOrigin(old.s,old.branch),to=laneOrigin(next.s,next.branch)
+ if(from&&to&&from!==to)return p
+ const delta=laneDelta(old,next)+to-from
  if(Math.abs(delta)>9)return p
  p.s=mix(old.s,next.s,ratio)
- p.lane=old.lane+delta*ratio
+ p.branch=!!(old.branch||next.branch)&&!!laneOrigin(p.s)
+ p.lane=old.lane+from+delta*ratio-laneOrigin(p.s,p.branch)
  if(inPipe(p.s))p.lane=wrap(p.lane,CIRCLE)
  p.h=mix(old.h||0,next.h||0,ratio)
  if(next.yaw!==undefined)p.yaw=old.yaw+wrap(next.yaw-old.yaw,2*Math.PI)*ratio

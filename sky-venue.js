@@ -2,7 +2,7 @@
 // into local canvases. The only ingredients are the original toy mesh library.
 import * as T from './vendor/three.module.js'
 import {Batch,canvasTexture,ink,red,cream,brass,lemon} from './sky-paint.js'
-import {frame,markers as M,TAU,clamp,mix} from './sky-track.js'
+import {frame,markers as M,TAU,clamp,mix,smooth} from './sky-track.js'
 import {makeDish,plateKinds} from './sky-food.js'
 import {details,animateDetails} from './sky-details.js'
 import {printShop,banner,teaBar,tickets,hotplate,cook} from './sky-kitchen.js'
@@ -264,9 +264,19 @@ function candles(stage){
  for(let i=0;i<7;i++)positions.push([186,63,-37-i*47,6.3],[84,56,-39-i*47,6.3])
  for(let i=0;i<7;i++)positions.push([-92+i*36,91,-488,8.2])
  stage.root.userData.lanterns=positions
- for(let k=0;k<positions.length;k+=9){
+ // Each chase camera culls whole batches. Keep them spatially compact
+ // without reordering the individual light locations used by the shader.
+ const groups=new Map()
+ for(const p of positions){
+  const [x,,z]=p
+  const zone=z< -396?'tea':x>70&&z<0?(z< -175?'delivery end':'delivery start'):
+    z>0&&x> -39?'dining':x< -158?'last order':z< -80?'counter':'loop'
+  if(!groups.has(zone))groups.set(zone,[])
+  groups.get(zone).push(p)
+ }
+ for(const group of groups.values()){
   const b=new Batch(stage.root,stage.toy),lit=new Batch(stage.root,stage.light)
-  for(const [x,y,z,r] of positions.slice(k,k+9))lantern(b,lit,x,y,z,r)
+  for(const [x,y,z,r] of group)lantern(b,lit,x,y,z,r)
   b.finish('Pendant cords');lit.finish('Paper lanterns',false)
  }
 }
@@ -470,7 +480,7 @@ export function animateVenue(stage,g){
 // Instance lists are built per viewport. A nearby dish for player three must
 // never cost full geometry on every other view or vanish from their camera.
 const frustum=new T.Frustum(),clip=new T.Matrix4(),sphere=new T.Sphere()
-export function focusVenue(stage,camera,width){
+export function focusVenue(stage,camera,width,rescue=null){
  const dishes=stage.dishMeshes
  camera.updateMatrixWorld()
  frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -482,7 +492,19 @@ export function focusVenue(stage,camera,width){
  stage.shadows.count=0
  const sizeLimit=width>800?48:30
  for(const item of stage.food){
-   const {cx:x,cz:z,y,size,angle,kind}=item
+   const {cx:x,cz:z,y,angle,kind}=item
+   let size=item.size
+   if(rescue&&item.length){
+    // A crew can arrive right beside the serving belt. Only for this
+    // camera, give the outer flags enough room past a foreground plate.
+    // This is decorative food; racing hazards keep their shared transforms.
+    const p=rescue,dx=x-p.x,dy=y-p.y,dz=z-p.z
+    const side=Math.abs(dx*p.lx+dy*p.ly+dz*p.lz)
+    const forward=dx*p.fx+dy*p.fy+dz*p.fz
+    const height=Math.abs(dx*p.ux+dy*p.uy+dz*p.uz)
+    const near=smooth((9-forward)/6)*smooth((forward+20)/8)*smooth((9-height)/5)
+    size=mix(size,clamp((side-5.33)/8.06,0,size),near)
+   }
    if(size<.05)continue
    sphere.center.set(x,y+4*size,z);sphere.radius=13*size+1
    const d2=sphere.center.distanceToSquared(camera.position)
