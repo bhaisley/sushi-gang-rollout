@@ -102,10 +102,35 @@ export function sign(parent,p,text,w,h,bg='#14283f',fg='#fff3d5',yaw=0){
  const tw=1024,th=clamp(Math.round(tw*h/w),80,512)
  const t=canvasTexture(tw,th,(c,w,h)=>{
    c.fillStyle=bg;c.fillRect(0,0,w,h)
-   c.strokeStyle=fg;c.lineWidth=6;c.strokeRect(9,9,w-18,h-18)
-   c.fillStyle=fg;c.font='italic 1000 '+Math.floor(h*.68)+'px "Arial Black", Arial'
+   const fork=text.includes('KITCHEN'),finish=text==='COUNTER ESCAPE'
+   const color=finish?'#ffc634':text==='CONVEYOR LOOP'?'#58f3f3':text==='RIDE THE WALLS'?'#77ffdb':text==='TEA BAR'?'#9ae358':'#ff5a43'
+   c.strokeStyle=fork?fg:color;c.lineWidth=6;c.strokeRect(9,9,w-18,h-18)
+   c.fillStyle=fg;c.font='italic 1000 '+Math.floor(h*.67)+'px "Arial Black", Arial'
    c.textAlign='center';c.textBaseline='middle'
-   c.fillText(text,w*.5,h*.55,w*.9)
+   if(fork){
+     for(const i of [0,1]){
+       c.fillStyle=i?'#047aab':'#d02f2f'
+       c.fillRect(17+i*w*.49,17,w*.478,h-34)
+       c.fillStyle=fg;c.fillText(i?'DINING →':'← KITCHEN',w*(i?.745:.255),h*.55,w*.44)
+     }
+   }else{
+     for(const k of [-1,1]){
+       c.save()
+       c.translate(k>0?w-64:64,h*.5)
+       if(finish){
+        for(let i=-1;i<=1;i++)for(let j=-2;j<=2;j++){
+          c.fillStyle=(i+j)%2===0?fg:'#d33934'
+          c.fillRect(i*22-11,j*22-11,22,22)
+        }
+       }else{
+        c.fillStyle=color
+        c.beginPath();c.moveTo(-k*31,0);c.lineTo(k*9,-35);c.lineTo(k*30,-35);c.lineTo(-k*9,0);c.lineTo(k*30,35);c.lineTo(k*9,35);c.fill()
+       }
+       c.restore()
+     }
+     c.fillStyle='#070f24';c.fillText(text,w*.5+4,h*.55+6,w*.754)
+     c.fillStyle=fg;c.fillText(text,w*.5,h*.55,w*.754)
+   }
  })
  const o=new T.Mesh(plane,new T.MeshBasicMaterial({map:t}))
  skyPlace(o,p);o.rotateY(Math.PI+yaw);o.scale.set(w,h,1);parent.add(o);return o

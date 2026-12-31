@@ -1,0 +1,65 @@
+import * as T from './vendor/three.module.js'
+import {names,raceNumbers} from './sim.js'
+import {badges,accents} from './badges.js'
+
+const key='rolloutTrophiesV1'
+const defaults=()=>names.map(()=>({wins:0,bests:{}}))
+let records
+try{records=JSON.parse(localStorage.getItem(key))}catch{}
+if(!Array.isArray(records)||records.length!==6||records.some(a=>!a?.bests||!Number.isInteger(a.wins)))records=defaults()
+
+const category=cfg=>[cfg.expert?'expert':'family',cfg.laps,cfg.assist===false?'manual':'assist'].join('-')
+export function placeSummary(cfg){
+ return (cfg.expert?'Expert':'Family')+' · '+cfg.laps+(cfg.laps===1?' lap':' laps')+' · '+(cfg.assist===false?'Manual':'Steering help')
+}
+export const wins=i=>records[i].wins
+export function award(g,list,views){
+ const record=category(g.cfg),rewards=[]
+ for(let d of list){
+  if(!views.includes(d.i)||!d.finish||d.ai)continue
+  const trophy=records[d.char],before=trophy.bests[record]
+  if(list[0]===d)trophy.wins++
+  if(!before||d.finish<before){
+   trophy.bests[record]=d.finish
+   rewards.push({i:d.i,improved:!!before,mark:d.finish})
+  }
+ }
+ try{localStorage.setItem(key,JSON.stringify(records))}catch{}
+ return rewards
+}
+export const cup='<svg class="cup" viewBox="0 0 64 64" aria-label="First place" fill="none" stroke="#18142e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M17 16H5Q5 35 25 36M47 16H59Q59 35 39 36" stroke="#26152a" stroke-width="10"/><path d="M17 16H5Q5 35 25 36M47 16H59Q59 35 39 36" stroke="#ffbd29" stroke-width="4"/><path fill="#ffb11c" d="M15 9H49Q52 31 36 41L37 49H27L28 41Q12 31 15 9Z"/><path fill="#ffe456" stroke="none" d="M17 12H40Q43 29 30 38Q15 31 17 12Z"/><path fill="#ffd762" d="M12 6H52V13H12ZM23 47H41V52H23Z"/><path fill="#f46630" d="M17 51H47L51 59H13Z"/><path d="M28 24l5-4v12m-4 0h8" stroke-width="4"/><path stroke="#fffef0" d="M17 9h12m-9 9q0 7 3 10"/></svg>'
+export function cabinet(cfg){
+ return '<div class="cabinet">'+names.map((n,i)=>{
+  const best=records[i].bests[category(cfg)]
+  return '<article style="--pilot:'+accents[i]+'">'+badges[i]+'<h3>'+n+' #'+raceNumbers[i]+'</h3>'+
+   '<div class="tally '+(wins(i)?'gold':'')+'">'+cup+' '+wins(i)+(wins(i)===1?' win':' wins')+'</div><small>'+(best?'Best · '+Number(best).toFixed(2)+' s':'No time yet')+'</small></article>'
+ }).join('')+'</div>'
+}
+
+// Cut-paper confetti falls in the room around the car, at different depths.
+const paper=new T.BoxGeometry(.089,.188,.009)
+const foil=new T.MeshStandardMaterial({metalness:.33,roughness:.35})
+const swatches=[0xffcf26,0xff673e,0xd9314c,0xe9fff8,0x08ccbb,0x84c7ff,0xffc618]
+export function celebrate(scene){
+ const n=146,mesh=new T.InstancedMesh(paper,foil,n),o=new T.Object3D()
+ mesh.name='Confetti';mesh.frustumCulled=false;mesh.userData.effects=true
+ for(let i=0;i<n;i++)mesh.setColorAt(i,new T.Color(swatches[i%7]))
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ scene.add(mesh)
+ return {
+  update(t){
+   for(let j=0;j<n;j++){
+     const time=(t*(.69+.31*Math.sin(j*149))+.1134*j)%3.4
+     const a=2.4*j,r=2.5+(j%8)*.18
+     const x=Math.sin(a)*r+.37*Math.cos(t*2+j*.7)
+     const z=Math.cos(a)*r+.24*Math.sin(t*2.73+j)
+     o.position.set(x,7.88-2.6*time,z)
+     o.rotation.set(a+time*4.6,j+time*4,time*3.89)
+     o.scale.setScalar((.72+.25*Math.sin(j))*Math.min(1,(3.4-time)*4))
+     mesh.setMatrixAt(j,(o.updateMatrix(),o.matrix))
+   }
+   mesh.instanceMatrix.needsUpdate=true
+  },
+  dispose(){mesh.removeFromParent();mesh.dispose()}
+ }
+}

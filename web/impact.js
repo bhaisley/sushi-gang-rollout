@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js'
 import {Batch,skyPlace} from './sky-paint.js'
-import {frame,clamp} from './sky-track.js'
+import {frame,clamp,traceTether} from './sky-track.js'
 import {colors} from './sim.js'
 const {sin,cos,abs,PI,max,min}=Math
 const scratch=new T.Object3D(),color=new T.Color(),V=new T.Vector3(),B=new T.Vector3(),UP=new T.Vector3(0,1,0)
@@ -31,6 +31,33 @@ const shapes={
  puffs:new T.IcosahedronGeometry(1,0),ring:new T.TorusGeometry(1,.043,4,32),ball:new T.SphereGeometry(1,12,9),
  line:new T.CylinderGeometry(1,1,1,8)
 }
+// Sharp, hand-cut outlines. Two depths on either side let both the
+// attacker and the car ahead see the ink and the white centre of a burst.
+function silhouette(points){
+ const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
+ return new T.ShapeGeometry(shape)
+}
+const path=[]
+for(let j=0;j<30;j++){
+ const a=PI*2*j/30+.027*sin(j*44.8)
+ const len=j%2===1?.31+.07*sin(2*j):.87+.21*sin(4.7*j)
+ path.push([sin(a)*len,cos(a)*len])
+}
+shapes.star=silhouette(path)
+shapes.spark=silhouette([[0,1],[.16,.2],[.82,0],[.16,-.14],[0,-1],[-.16,-.14],[-.82,0],[-.16,.2]])
+const motifs=[
+ [[-.88,-.5],[-.65,.42],[-.1,.81],[.83,.82],[.55,-.2],[-.1,-.59],[-.71,-.45],[.22,.36]],
+ [[0,-.8],[-.81,-.03],[-.82,.71],[-.16,.39],[0,-.15],[.16,.39],[.82,.71],[.81,-.03]],
+ [[-.22,-.87],[-.74,-.31],[-.77,.49],[-.31,.91],[-.35,.09],[.1,-.08],[.13,.65],[.73,.24],[.54,-.47]],
+ [[0,1],[.29,.35],[.89,.49],[.57,-.27],[.19,-.81],[-.21,-.81],[-.57,-.27],[-.89,.49],[-.29,.35]],
+ [[.09,-.83],[-.76,0],[.09,.83],[.79,0],[.35,0],[.08,.28],[-.2,0],[.08,-.3],[.43,-.16]],
+ [[-.91,-.56],[-.63,.33],[-.26,.8],[.73,.94],[.24,.39],[.31,-.07],[.98,-.52]]
+]
+motifs.forEach((a,k)=>shapes['mark'+k]=silhouette(a))
+const sig=[0x57ec87,0xffc13b,0xff6141,0x92ed30,0xff9664,0x47c5ff]
+const flatInk=new T.MeshBasicMaterial({side:T.DoubleSide})
+flatInk.customProgramCacheKey=basic.customProgramCacheKey
+flatInk.onBeforeCompile=basic.onBeforeCompile
 const bases=new Map()
 function template(kind){
  if(bases.has(kind))return bases.get(kind)
@@ -79,14 +106,18 @@ export function makeEffects(scene,g){
  const root=new T.Group()
  scene.add(root)
  const burst=pool(root,'flashes',380),bars=pool(root,'bars',310),rice=pool(root,'rice',230,painted),smoke=pool(root,'puffs',94,soft)
- const ring=pool(root,'ring',100),orb=pool(root,'ball',106,painted),link=pool(root,'line',150)
+ const ring=pool(root,'ring',100),orb=pool(root,'ball',106,painted),link=pool(root,'line',228)
  const wheel=pool(root,'tire',24,wheelTint),tempura=pool(root,'tempura',24,wheelTint),mallet=pool(root,'hammer',12,wheelTint)
+ const star=pool(root,'star',64,flatInk),spark=pool(root,'spark',120,flatInk)
+ const marks=motifs.map((_,k)=>pool(root,'mark'+k,38,flatInk))
  const where={}
  function effects(e,age){
   const pow=strength[e.type]||0
   if(!pow)return
   const p=g.drivers[e.i],big=e.type==='pop',defend=e.type==='rebound'||e.type==='brace'||e.type==='revive'
-  const damage=e.type==='hit'||e.type==='smack'||e.type==='bump',crush=pow>=.6
+  const contact=e.type==='smack'||e.type==='rebound'
+  const damage=e.type==='hit'||contact||e.type==='bump',crush=pow>=.6
+  const tint=e.k===1?0x52213c:e.k===0?0xfff3c2:contact&&defend?aqua:red
   const n=big?38:crush?24:damage?13:7,duration=big?.84:crush?.51:.32
   const k=age/duration
   if(k>=1&&(!big||age>1.66))return
@@ -99,17 +130,33 @@ export function makeEffects(scene,g){
     place(wheel,undefined,point,sin(a)*r,h,cos(a)*r,1,1,1,age*5.154,a+age*3.42,age*9)
   }
   if(k>=1)return
-  const r=1+pow*(2.9+4.6*(1-(1-k)**3))
+  const r=1+pow*(1.87+3.1*(1-(1-k)**3))
+  const direction=contact?Math.sign(g.drivers[e.target]?.kick||p.checkSide||1):e.id%2===1?1:-1
+  // Short heavy ink flash anchored between the two bumpers, not over the HUD.
+  if((big||contact||e.k===4)&&age<.255){
+    const scale=(big?3.87:contact?2.73:2.07)*min(1,.57+age*10)*min(1,(.255-age)*8)
+    const dx=contact?direction*1.28:0,dy=1.8+k*.9,rot=e.id*.533+direction*age*.83
+    const at=(col,r,z)=>place(star,col,point,dx,dy,z,r*scale,r*scale*.8,.01,0,0,rot)
+    at(ink,1.01,0)
+    for(let side of [-1,1]){
+      at(tint,.91,.026*side)
+      at(defend?0xa4ffff:0xffdd36,.72,.055*side)
+      at(vanilla,.48,.08*side)
+    }
+  }
   if(crush||damage||e.type==='land'){
-    place(ring,defend?aqua:honey,point,0,.35+k*.65,0,r,.53*r,r,PI/2)
+    place(ring,defend?aqua:honey,point,0,.24+k*.38,0,r,r,.75,PI/2)
     if(crush&&age<.32)place(ring,vanilla,point,0,1.3,0,r*.59,r*.53,r*.2)
   }
   for(let j=0;j<n;j++){
     const a=j*2.4+e.id*.234,dist=(.93+pow*(2+j%6)*k)
-    const x=sin(a)*dist,z=cos(a)*dist,size=(1-k)*pow
+    const x=sin(a)*dist+(contact?direction*k*2.84:0),z=cos(a)*dist,size=(1-k)*pow
     const y=.64+sin(k*PI)*(j%4+2)*pow
     const tone=defend?[aqua,vanilla,0x82ef4b][j%3]:[vanilla,honey,red,0xff8336][j%4]
-    place(burst,tone,point,x,y,z,size*.17,size*.17,size*(1.8+.37*(j%4)),k*.72-.45,a)
+    if(crush&&j%5===0)place(spark,j%2?vanilla:defend?aqua:honey,point,x*1.25,y+.34,z,size*.52,size*.84,.1,0,0,a+k*2.8)
+    else place(burst,tone,point,x,y,z,size*.139,size*.131,size*(1.44+.28*(j%4)),k*.72-.45,a)
+    if(crush&&j%5===1)place(bars,ink,point,x*1.1,y*1.08,z*.88,.066*size,.061*size,1.61*size,k*.28-.38,a)
+    if(e.type==='hit'&&e.k===1)place(orb,0x401b22,point,x*.91,y,z*.64,size*.34,size*.78,size*.33,age*4,0,a)
     if(big||crush&&j%2===0)place(rice,vanilla,point,x*.91,y*1.17,z*.91,.117,.145,.28,age*9,a,j*.4)
     if(crush&&j%3===0)place(bars,colors[(j+p.paint)%16],point,x*1.26,y*1.53,z,size*.28,size*.29,size*.04,age*9,a,age*5)
     if(j%3===1&&age<.31&&!defend)place(smoke,0xffdc9e,point,x,.61+k,z,size*.82)
@@ -128,6 +175,15 @@ export function makeEffects(scene,g){
       place(bars,boost?(j%3?aqua:vanilla):vanilla,p,x,.2+.52*(j%5),6-a*13,.036,.029,sin(PI*a)*(boost?4.3:1.76))
      }
     }
+    // A thin pair of curling stripes resolves into full boost flames.
+    if(!reduced&&p.draft&&!boost){
+      for(const side of [-1,1])for(let j=0;j<14;j++){
+        const u=(g.t*1.95+j/14)%1,amp=sin(PI*u)
+        const dx=side*(1.42+.19*sin(u*5.71)+u*.64)
+        const y=.33+.5*amp+sin(u*4.1)*.34,z=3.9-u*8.6
+        place(bars,j%4?0x6decff:0xfbfde5,p,dx,y,z,.05*amp,.059*amp,.44,-.26*cos(u*PI),-.12*side)
+      }
+    }
     if(boost)for(let s of [-1,1]){
      const v=1+.48*sin(t*61+s),len=(2.78+.51*v)*min(1,p.boost*5)
      place(burst,0x00aaff,p,s*.47,.58,-1.68-len*.41,.26,.25,len*.76,0,p.yaw*.4)
@@ -140,7 +196,9 @@ export function makeEffects(scene,g){
     if(p.stuck)for(let j=0;j<5;j++)place(rice,vanilla,p,cos(j*1.26)*1.07,.9,sin(j*1.26)*1.7,.48,.61,.48)
     if(p.hook!==-1){
       const q=g.drivers[p.hook]
-      line(link,honey,p.x+p.ux,p.y+p.uy,p.z+p.uz,q.x+q.ux-p.x-p.ux,q.y+q.uy-p.y-p.uy,q.z+q.uz-p.z-p.uz,.13)
+      traceTether(p,q,(x,y,z,dx,dy,dz,u)=>line(link,u<.95?honey:vanilla,x,y,z,dx,dy,dz,.135),reduced?0:g.t)
+      place(ring,honey,q,0,.99,0,1.73,1.73,1.46,PI/2)
+      place(ring,vanilla,q,0,1.45,0,1.48,1.48,1.35,PI/2+.13)
     }
     if(p.skidding&&!reduced&&p.h<.1)for(let j=0;j<8;j++){
       const a=(t*2.88+j*.31)%1,size=sin(a*PI)*.46
@@ -152,9 +210,18 @@ export function makeEffects(scene,g){
     if(b.k===3)place(tempura,undefined,b,0,0,0,1,1,1,.16,b.life*15,0)
     else{
       place(orb,c,b,0,0,0,.49)
+      if(b.k===-1){
+        const side=b.ds<0?1:-1,r=.32
+        place(marks[p.char],ink,b,0,0,side*.506,r*1.18,r*1.18,.01,0,0,b.life*4)
+        place(marks[p.char],sig[p.char],b,0,0,side*.528,r,r,.01,0,0,b.life*4)
+        const a=b.life*11
+        place(spark,sig[p.char],b,.54*sin(a),.54*cos(a),side*.03,.13,.25,.01,0,0,a)
+      }else if(b.k===0){
+        for(let n=0;n<6;n++)place(rice,vanilla,b,.442*sin(n*1.04),.44*cos(n*1.04),.13*sin(n),.224,.261,.263,b.life*12,n)
+      }
       place(ring,b.k===1?red:vanilla,b,0,0,0,.494,.494,2,b.life*7,b.life*9)
     }
-    line(link,c,b.x,b.y,b.z,-b.vx*.035,-b.vy*.035,-b.vz*.035,.131)
+    line(link,b.k<0?sig[p.char]:c,b.x,b.y,b.z,-b.vx*.035,-b.vy*.035,-b.vz*.035,.131)
   }
   for(const e of g.events){
     const age=g.t-e.t

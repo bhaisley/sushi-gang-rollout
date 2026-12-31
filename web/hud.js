@@ -4,7 +4,9 @@ import {burst} from './lettering.js'
 import * as input from './input.js'
 import {path,lowPath,LENGTH} from './sky-track.js'
 
-const paper=['🍙','🫗','➰','🍤','🔨']
+import {aimSpecial,specialRange,specialDistance} from './sky.js'
+import {projectDriver} from './art.js'
+import {chips as paper} from './power.js'
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const trackLines=[path,lowPath].map(points=>points.filter((_,j)=>j%5===0).map(p=>[-p.x,-p.z].map(Math.round).join(',')).join(' '))
 const left=Math.min(...path.map(p=>-p.x)),top=Math.min(...path.map(p=>-p.z))
@@ -33,14 +35,14 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
  '<div class="lap"><small>LAP</small> <b></b><div class="progress"><i></i></div></div>'+
  '<div class="mini">'+radar+'<strong></strong></div><div class="tr">'+pauseButton+'</div>'+
  '<div class="speed"><b>0</b><em>km/h</em><div class="charge"></div></div>'+hotkeys+
- '<div class="hand"></div><div class="hint"></div><div class="callout"></div><div class="raceText"></div><div class="tips"></div>'+
+ '<div class="lock" hidden></div><div class="gap"></div><div class="hand"></div><div class="hint"></div><div class="callout"></div><div class="raceText"></div><div class="tips"></div>'+
  (touch?'<div class="touchbar">'+touchHTML+'</div>':'')
- const el=Object.fromEntries(['rank','hearts','speed','charge','hand','hint','callout','raceText','tips','selfDot','hurt','soy','speedHalo'].map(c=>[c,$('.'+c)]))
+ const el=Object.fromEntries(['lock','gap','rank','hearts','speed','charge','hand','hint','callout','raceText','tips','selfDot','hurt','soy','speedHalo'].map(c=>[c,$('.'+c)]))
  const speed=$('.speed b'),lap=$('.lap b'),progress=$('.progress i'),pops=$('.mini strong'),dots=Array.from(v.querySelectorAll('.mapDot'))
  const buttons=Object.fromEntries(Array.from(v.querySelectorAll('[data-touch]')).map(b=>[b.dataset.touch.split('-')[1],b]))
  const tap=(a,ready)=>{if(buttons[a])buttons[a].classList.toggle('ready',!!ready)}
  const burstTimes={}
- let lastBurst=-10,until=-1,caption='',captionEnd=-1,priority=0,radarAt=0,seq=0,lastPlace=0
+ let lastBurst=-10,until=-1,caption='',captionEnd=-1,priority=0,radarAt=0,seq=g.t>0?g.events.at(-1)?.id||0:0,lastPlace=0
  const say=(text,secs,level)=>{
    if(priority>level&&g.t<captionEnd)return
    caption=text;priority=level;captionEnd=g.t+secs
@@ -49,11 +51,11 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    const own=e.i===i,affected=e.target===i
    if(!own&&!affected&&e.by!==i)return
    if(own){
-     if(e.type==='earn')say('Special ready! '+control('special',special[e.k]),1.26,5)
+     if(e.type==='earn')say(touch?'Pop! Special charged':'Pop! '+paper[e.k]+' ready',.82,5)
      if(e.type==='special')say(paper[e.k]+' '+special[e.k]+'!',.68,3)
      if(e.type==='grab')say(paper[e.k]+' '+special[e.k]+' added',.78,2)
      if(e.type==='revive')say('Back in the race!',.76,4)
-     if(e.type==='wait')say('Aim at a rival',.62,1)
+     if(e.type==='wait')say('Get within '+specialRange(g.drivers[i])+' m',.68,1)
      if(e.type==='lead')say('You took the lead!',.76,2)
      if(e.type==='miss')say('Missed!  −20% speed',.69,3)
      if(e.type==='hit'&&e.by>=0)say(names[g.drivers[e.by].char]+' hit you!',.49,2)
@@ -98,10 +100,24 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
     el.selfDot.setAttribute('fill',colors[p.paint])
    }
    if(touch){
-     tap('special',p.attack);tap('swing',p.hook>=0);tap('grab',near);tap('check',p.checkNear&&!p.checkCD);tap('brace',p.braceNow&&!p.braceCD);tap('boost',p.dash<=0)
+     tap('special',p.attack&&aimSpecial(g,p));tap('swing',p.hook>=0);tap('grab',near);tap('check',p.checkNear&&!p.checkCD);tap('brace',p.braceNow&&!p.braceCD);tap('boost',p.dash<=0)
    }
-   const cards=p.bag.map(j=>paper[j]).join('')
-   makeMarkup(el.hand,p.bag.length?(p.attack?'<b>'+control('special',special[p.bag[0]])+' '+cards+'</b>'+(p.bag.length>1?'<small>'+control('mix','Combo')+' '+(p.mix?'ON':'OFF')+'</small>':''):'<small>'+cards+' Pop to charge</small>'):'')
+   const locked=aimSpecial(g,p)
+   const focus=locked&&projectDriver(i,locked)
+   el.lock.hidden=!focus
+   if(focus){
+    el.lock.style.left=focus[0]+'%';el.lock.style.top=focus[1]+'%'
+    makeMarkup(el.lock,'<b>'+names[locked.char]+'</b><i></i>')
+   }
+   let opponent=place===1?order[1]:order[place-2]
+   const separated=Math.abs(opponent.progress-p.progress)
+   const nearest=place===1?' behind':' ahead'
+   const line=p.draft?'Slipstream':opponent.finish?'':names[opponent.char]+' '+Math.round(separated)+'m'+nearest
+   const lockText=locked?names[locked.char]+' · '+Math.ceil(specialDistance(p,locked))+'m':p.attack?'Range · '+specialRange(p)+'m':''
+   makeText(el.gap,t<1||p.dead||p.finish?'':lockText||line)
+   el.gap.classList.toggle('acquired',!!locked)
+   const cards='<i class="itemList">'+p.bag.map(j=>paper[j]).join('')+'</i>'
+   makeMarkup(el.hand,p.bag.length?(p.attack?'<b>'+(touch?special[p.bag[0]]:control('special',special[p.bag[0]]))+' '+cards+'</b>'+(p.bag.length>1?'<small>'+control('mix','Combo')+' '+(p.mix?'ON':'OFF')+'</small>':''):'<small>'+cards+' Pop to charge</small>'):'')
    const count=g.count>0||t<.7
    const hint=p.dead?'Pit crew rescue!':p.finish?'Finished · '+p.finish.toFixed(2)+'s':p.launch?'Flying out!':p.wrong?'Wrong way!':p.hook>=0?control('swing','Swing')+'!':p.stuck?'Sticky rice!':p.soy?'Soy splat!':
     p.braceNow&&!p.braceCD?control('brace','Brace')+'!':p.sign&&p.s%LENGTH>275&&p.s%LENGTH<370?p.sign:near?control('grab','Grab')+' '+paper[near.k]:p.warning&&!p.dash?control('boost','Dodge')+'!':p.sign||''

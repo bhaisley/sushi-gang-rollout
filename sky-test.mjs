@@ -2,7 +2,8 @@
 // browser/server simulation. No display, browser, sockets or packages needed.
 import assert from 'node:assert/strict'
 import {start,step,ranking,driverName,prompt} from './web/sim.js'
-import {frame,advance,markers as M,clamp,LENGTH,branchRatio,CIRCLE,laneDelta,lowRoute,highRoute} from './web/sky-track.js'
+import {frame,advance,markers as M,clamp,LENGTH,branchRatio,CIRCLE,laneDelta,lowRoute,highRoute,traceTether} from './web/sky-track.js'
+import {aimSpecial,specialRange,specialDistance} from './web/sky.js'
 
 const hz=60,dt=1/hz
 const info=(message,...data)=>console.log('✓',message,...data)
@@ -265,13 +266,13 @@ function race(){
    assert(g.done&&g.drivers.slice(0,players).every(p=>p.finish>0))
    assert.equal(loops.size,6,'six competitors use the loop')
    assert(ceilings.size>=1,'computer drivers take the ceiling path')
-   info(players+' local + '+(6-players)+' computers, six loop riders, '+ceilings.size+' ceiling riders',g.t.toFixed(2)+' s')
+   info(players+' local + '+(6-players)+' computers, six loop riders, '+ceilings.size+' ceiling rider'+(ceilings.size===1?'':'s'),g.t.toFixed(2)+' s')
  }
 }
 
 
 // Replays operate exclusively through steering and buttons after start().
-// Hold back on weapons until the tea bar to test a genuine late comeback.
+// Hold back on weapons through most of the split to test a genuine late comeback.
 function contest(char,seed,expert,holdBack=0){
  const g=start({players:1,chars:[char],laps:1,assist:true,seed,expert})
  const p=g.drivers[0]
@@ -323,7 +324,7 @@ function pacedLaps(){
  const spread=100*(Math.max(...means)/Math.min(...means)-1)
  assert(spread>2&&spread<11)
  info('Stock pace by pilot, five hazard phases each',means.map(v=>v.toFixed(2)).join(' / ')+' s, '+spread.toFixed(1)+'% spread')
- const run=contest(4,5,false,1140)
+ const run=contest(5,1,false,650)
  assert(run.won&&run.lastSixth>900&&run.cut&&run.ceiling&&run.tookLead.s>LENGTH-150&&run.tookLead.attack)
  info(run.name+' late comeback', 'sixth at '+Math.round(run.lastSixth)+' m, '+run.tookLead.attack.action+' on leader at '+
    Math.round(run.tookLead.attack.s)+' m, took first at '+Math.round(run.tookLead.s)+' m, won in '+run.finish.toFixed(3)+' s')
@@ -331,4 +332,89 @@ function pacedLaps(){
  assert(hard.cpuBoosts>=16&&hard.cpuShots>=10&&hard.drafting&&hard.changes>0)
  info('Expert rivals',hard.cpuShots+' shots, '+hard.cpuBoosts+' boosts, '+hard.changes+' lead changes')
 }
-geometry();attacks();rollChecks();motion();race();pacedLaps()
+
+function targeting(){
+ const range=[116,116,46,148,24]
+ for(let k=0;k<5;k++){
+  const {g,p,q}=fixture([[1100,0,38],[1100+range[k]+4,0,57]])
+  p.bag=[k];p.attack=true
+  assert.equal(specialRange(p),range[k])
+  assert.equal(aimSpecial(g,p),undefined)
+  advanceFrames(g,[{special:true},gas])
+  assert(p.attack&&p.shots===0,'out of range retains the charge')
+  position(q,p.s+range[k]-.05,0,57)
+  assert.equal(aimSpecial(g,p),q)
+  advanceFrames(g,[{special:true},gas])
+  assert(!p.attack&&p.shots===1)
+  let seconds=0
+  while(p.hits===0&&seconds<3){advanceFrames(g,[gas,gas]);seconds+=dt}
+  assert(p.hits===1,'full range shot '+k)
+  if(k===3){
+    assert(seconds>1.02,'full outbound trip must survive beyond one second')
+    advanceFrames(g,[gas,gas],92)
+    assert(event(g,'return')&&p.pops===1)
+  }
+ }
+ {
+   const {g,p,q}=fixture([[110,0],[50,0]])
+   p.bag=[3,4];p.attack=true
+   assert.equal(aimSpecial(g,p),undefined)
+   position(q,55)
+   assert.equal(aimSpecial(g,p),q)
+   p.mix=true
+   assert.equal(specialRange(p),24)
+   assert.equal(aimSpecial(g,p),undefined)
+   position(q,124)
+   q.inv=1;assert.equal(aimSpecial(g,p),undefined)
+ }
+ {
+   const {g,p,q}=fixture([[-18,0],[-5,0]])
+   advanceFrames(g,[{shoot:true}],138)
+   assert(p.shots>=9&&!p.hits&&q.hp===3,'no repeated parked knockouts on the grid')
+   position(p,15);position(q,29)
+   advanceFrames(g,[{shoot:true}],96)
+   assert(p.pops===1&&q.dead,'stationary shots work off the grid')
+ }
+ {
+   const {g,p,q}=fixture([[20,0],[40,0]])
+   q.h=5;q.vy=3;frame(q.s,q.branch,q.lane,q.h,q)
+   p.bag=[0];p.attack=true
+   advanceFrames(g,[{special:true}]);advanceFrames(g,[{}],14)
+   assert(q.h>4&&q.stuck,'homing tracks an airborne target')
+ }
+ {
+   const {g,p,q}=fixture([[800,40,53],[834,-42,53]])
+   p.bag=[1];p.attack=true
+   assert(specialDistance(p,q)<36,'target by the shorter arc at the seam')
+   assert.equal(aimSpecial(g,p),q)
+   advanceFrames(g,[{special:true},gas]);advanceFrames(g,[gas,gas],36)
+   assert(q.soy&&q.uy<-.75,'homing connects inverted')
+ }
+ {
+   const {g,p}=fixture([[10,2.3],[66,2.3]])
+   p.bag=[3];p.attack=true;g.cones=[start({players:1}).cones[0]]
+   advanceFrames(g,[{special:true}]);advanceFrames(g,[{}],79)
+   assert(event(g,'bounce')&&event(g,'return')&&p.hits===1)
+ }
+ {
+   const {p,q}=fixture([[807,CIRCLE/2-.4,56],[849,-CIRCLE/2+.7,52]])
+   let count=0,last=null
+   traceTether(p,q,(x,y,z,dx,dy,dz)=>{
+     if(last)near(distance(last,{x,y,z}),0)
+     last={x:x+dx,y:y+dy,z:z+dz};count++
+     assert(last.y>40,'a noodle does not cut across the tube')
+   },1.3)
+   assert(count>=4&&count<=18)
+   near(last.x,q.x+q.ux);near(last.y,q.y+q.uy);near(last.z,q.z+q.uz)
+ }
+ {
+   // Fire at a dining target while entering the kitchen. The boomerang
+   // must make the turn independently, then round a junction to come back.
+   const {g,p,q}=fixture([[355,6,40],[405,0,40]])
+   p.attack=true;p.bag=[3]
+   advanceFrames(g,[{special:true},gas]);advanceFrames(g,[gas,gas],118)
+   assert(p.branch&&!q.branch&&p.hits===1&&p.pops===1&&event(g,'return'))
+ }
+ info('All range limits, moving targets, grid safety, airborne and inverted pursuit, ricochet and 3D noodle')
+}
+geometry();attacks();targeting();rollChecks();motion();race();pacedLaps()

@@ -53,7 +53,7 @@ function eyes(b,id,mood){
   const forward=crab?.941:.649
   const color=crab?coral:root?0x783314:id===5?0x142352:ink
   if(crab){
-   b.oval(0,0,0,1.068,1.018,1.061,(u,v)=>v<(closed?.42:.63)?0xfff5da:coral,vinyl,16,12)
+   b.oval(0,0,0,1.068,1.018,1.061,(u,v,p)=>p[2]>.008&&v<(closed?.42:.63)?0xfff5da:coral,vinyl,16,12)
   }
   if(closed){
    const h=crab?1.155:.369
@@ -132,14 +132,28 @@ function mouth(b,id,mood){
   }
  }
 }
+const expressionLibrary=new Map()
 export function crewFaces(root,mat,id){
- for(const mood of faceNames){
+ if(!expressionLibrary.has(id))expressionLibrary.set(id,faceNames.map(mood=>{
   const b=new Sculpt(false,plush)
   eyes(b,id,mood)
   mouth(b,id,mood)
-  const m=b.mesh(root,mat)
+  const m=b.mesh(null,mat)
   m.name=mood
   m.userData.expression=true
   m.visible=false
+  return m
+ }))
+ for(const proto of expressionLibrary.get(id)){
+  const m=proto.clone()
+  m.material=mat;root.add(m)
  }
+}
+export function setExpression(pet,expression){
+ const u=pet.userData
+ if(expression===u.mood||expression&&!u[expression])return
+ if(u.mood)u[u.mood].visible=false
+ if(expression)u[expression].visible=true
+ if(u.voice)u.voice.visible=u.eyes.visible=!expression
+ u.mood=expression
 }

@@ -1,7 +1,7 @@
 // Shared 60 Hz simulation for the browser and the private two-device host.
 import {
  clamp,smooth,mix,cycle,wrap,gap,frame,advance,inPipe,laneDelta,widthAt,
- markers as M,path,LENGTH,section,CIRCLE,RADIUS,boostStrips,hazards,swingAt,jumps,gridLane,branchRatio
+ markers as M,path,LENGTH,section,CIRCLE,RADIUS,boostStrips,hazards,swingAt,jumps,gridLane,branchRatio,kitchenCenter,diningCenter
 } from './sky-track.js'
 
 const gravity=9.81
@@ -115,32 +115,53 @@ function damage(g,p,q,k=-1){
  else if(q.hp<=0)pop(g,q,p)
  return true
 }
-function aim(g,p,strong=false){
+const reaches=[116,116,46,148,24]
+export function specialRange(p){
+ if(!p.bag?.length)return 0
+ return p.mix?Math.min(...p.bag.map(k=>reaches[k])):reaches[p.bag[0]]
+}
+export function specialDistance(p,q){
+ return Math.hypot(routeDelta(p,q),laneDelta(p,q),(q.h||0)-(p.h||0))
+}
+export function aimSpecial(g,p){
+ if(!p.attack||!p.bag?.length||!live(p))return
+ return aim(g,p,specialRange(p))
+}
+function aim(g,p,range=0){
  let best=Infinity,target
- for(let q of g.drivers){
+ const facing=Math.cos(p.yaw||0)<0?-1:1
+ for(const q of g.drivers){
   if(!rival(p,q)||!onSameRoad(p,q))continue
-  let d=routeDelta(p,q),side=Math.abs(laneDelta(p,q))
-  const reach=g.cfg.expert?(strong?128:104):(strong?102:aimRadius)
-  if(d<(strong?-65:-1.1)||d>reach)continue
-  if(!strong&&side>Math.min(19,4.6+.36*Math.max(d,0)))continue
-  const score=Math.abs(d)+side*(strong?.65:1.6)+(d<-.7?32:0)+(q.inv>0?62:0)
+  const d=facing*routeDelta(p,q),side=Math.abs(laneDelta(p,q))
+  if(range){
+   if(q.inv>0||q.dodge>0||d< -58||specialDistance(p,q)>range)continue
+  }else{
+   if(d< -1.1||d>(g.cfg.expert?185:g.openAir&&q===g.drivers[g.leader]?168:aimRadius))continue
+   if(side>Math.min(19,4.6+.36*Math.max(d,0)))continue
+  }
+  const score=Math.abs(d)*(g.cfg.expert&&q.i===g.leader?.6:1)+side*(range?.65:1.6)+(d<-.7?32:0)+(q.inv>0?62:0)
   if(score<best){best=score;target=q}
  }
  return target
 }
-function fire(g,p,k){
- const q=aim(g,p,k!==-1),dir=k!==-1&&q&&routeDelta(p,q)<0?-1:1
+function fire(g,p,k,selected){
+ const practice=k<0&&p.s<0&&Math.abs(p.v)<2&&p.throttle<=0
+ const q=practice?undefined:selected||aim(g,p)
+ const dir=k>=0&&q?signOf(routeDelta(p,q)):Math.cos(p.yaw||0)<0?-1:1
  if(k>=0&&!q)return
  record(g,k<0?'fire':'special',p,{k,target:q?.i??-1})
  p.shots++
  if(k===2||k===4){damage(g,p,q,k);return}
- const speed=k===3?97:Math.max(p.v+62,108)
+ const speed=k===3?146:k>=0?129:Math.max(p.v+(g.cfg.expert?72:62),108)
  const d=q?Math.max(1,Math.abs(routeDelta(p,q))):0
  const t=q?Math.max(.065,d/Math.max(10,speed-dir*q.v)):1
  const side=q?clamp(laneDelta(p,q)/t+(q.lv||0)*.4,-36,36):Math.sin(p.yaw)*speed*.68
  const b={id:++g.seq,i:p.i,k,s:p.s,branch:p.branch,lane:p.lane,h:p.h+1.25,life:0,bounces:0,
-    hit:[],target:q?.i??-1,ds:speed*dir,dx:side,vx:0,vy:0,vz:0,throwH:p.h}
- advance(b,1.3*dir);place(b)
+    practice,hit:[],target:q?.i??-1,ds:speed*dir,dx:side,vx:0,vy:0,vz:0,throwH:p.h}
+ // A projectile fired on the seam needs a steering step before committing.
+ const m=cycle(b.s)
+ if(k<0||Math.abs(m-M.fork)>1.31&&Math.abs(m-M.join)>1.31)advance(b,1.3*dir)
+ place(b)
  g.balls.push(b)
 }
 
@@ -165,37 +186,76 @@ function playWeapons(g,p,u,dt){
  }
  if(u.mix)p.mix=!p.mix
  p.cd-=dt
- if(p.attack&&(u.special||p.ai&&p.cd<-.2&&aim(g,p))){
-  const target=aim(g,p,true)
+ if(p.attack&&(u.special||p.ai&&!g.cfg.expert&&p.cd<-.2&&aim(g,p))){
+  const target=aimSpecial(g,p)
   if(!target||target.inv>0){
     if(!p.ai)record(g,'wait',p)
   }else{
     p.attack=false
     const used=p.bag.splice(0,p.mix?p.bag.length:1)
-    for(const k of used)fire(g,p,k)
+    for(const k of used)fire(g,p,k,target)
     p.mix=false
   }
  }
  const pro=p.ai&&g.cfg.expert
+ // Outside the final sprint, skilled drivers occasionally hold their
+ // shot to stay in a faster wake instead of slowing every nearby rival.
+ if(pro&&g.leader>=0&&p.i!==g.leader&&g.drivers[g.leader].s-p.s>57&&p.s<LENGTH*g.cfg.laps-112){
+   const q=aim(g,p)
+   if(q&&q.i!==g.leader&&Math.sin(g.t*2+p.char)<.44)return
+ }
  if(p.cd<=0&&(p.ai?g.t>(pro?1.15:2.15)+(.19*p.i)%1&&Math.sin(g.t*1.8+p.char*3.3)>(pro?-.65:-.44)&&aim(g,p):u.shoot)){
   fire(g,p,-1)
-  p.cd=pro?.92+.056*(p.char%3)+.19*Math.sin(p.shots*.83+p.char):p.ai?1.18+.14*(p.char%3)+.33*Math.sin(p.shots*.83+p.char):.22
+  p.cd=pro?1.05+.046*(p.char%3)+.19*Math.sin(p.shots*.83+p.char):p.ai?1.18+.14*(p.char%3)+.33*Math.sin(p.shots*.83+p.char):.22
  }
 }
 
+// A guided projectile should enter its target's actual lane through the
+// fork. A returning boomerang on the other branch must first round a merge,
+// never aim straight through the gap between the two decks.
+function forkVector(b,q){
+ const m=cycle(b.s),t=cycle(q.s)
+ const inside=t>=M.fork&&t<M.join
+ if(!inside)return
+ if(m<M.fork||m>=M.join){
+   const to=m<M.fork?Math.max(.4,M.fork-m):Math.min(-.4,M.join-m)
+   const x=q.branch?clamp(q.lane+kitchenCenter,4.17,8.8):clamp(q.lane+diningCenter,-8.2,1.04)
+   return {along:to,across:x-b.lane}
+ }
+ if(!onSameRoad(b,q)){
+   const a=b.branch?branchRatio:1,z=q.branch?branchRatio:1
+   const earlier=(m-M.fork)*a+(t-M.fork)*z
+   const later=(M.join-m)*a+(M.join-t)*z
+   return {along:later*.79<earlier?M.join+1-m:M.fork-1-m,across:-b.lane}
+ }
+}
 function moveBalls(g,dt){
  for(let b of g.balls){
   b.life+=dt
-  const p=g.drivers[b.i],ret=b.k===3&&(b.life>1.02||b.returnAt&&b.life>b.returnAt)
-  const q=ret?p:g.drivers[b.target]
+  const p=g.drivers[b.i]
+  if(b.k===3&&!b.returning&&(b.life>2.78||b.life>(b.returnAt??Infinity)))b.returning=true
+  const q=b.returning?p:g.drivers[b.target]
   const ox=b.x,oy=b.y,oz=b.z
-  if(q&&live(q)&&onSameRoad(b,q)){
-   const d=routeDelta(b,q)
+  let height=.89+Math.abs(Math.sin(b.life*8.4))*.81+b.throwH*Math.max(0,1-b.life*1.8)
+  if(q&&live(q)&&(onSameRoad(b,q)||b.returning)&&(b.returning||!q.dodge)){
+   const d=routeDelta(b,q),side=laneDelta(b,q)
    if(b.k>=0){
-    b.ds=(ret?126:116)*signOf(d)
-    b.dx=clamp(laneDelta(b,q)*Math.min(16,95/Math.max(2,Math.abs(d))),-65,65)
-   }else if(d>1)b.dx+=clamp(laneDelta(b,q)*1.1-b.dx,-34,34)*dt
-   if(ret&&Math.abs(d)<3&&Math.abs(laneDelta(b,q))<3){b.gone=true;record(g,'return',p);continue}
+    // Pursue in distance, cylindrical arc and altitude. A long-range
+    // boomerang remains outbound until it connects or runs out of range.
+    const speed=b.returning?164:b.k===3?146:129
+    const anticipate=clamp(Math.hypot(d,side)/speed,0,.36)
+    const via=forkVector(b,q)
+    const along=via?.along??(d+q.v*Math.cos(q.yaw||0)*anticipate)
+    const across=via?.across??(side+q.lv*anticipate*.73)
+    const factor=speed/Math.max(.6,Math.hypot(along,across))
+    if(!(b.bouncedUntil>b.life)){b.ds=along*factor;b.dx=across*factor}
+    const target=q.h+1.18+.24*Math.sin(b.life*14)
+    height=b.h+clamp(target-b.h,-dt*47,dt*47)
+   }else if(d>1)b.dx+=clamp(side*1.1-b.dx,-34,34)*dt
+   if(b.returning&&onSameRoad(b,q)&&Math.abs(d)<3&&Math.abs(side)<3){b.gone=true;record(g,'return',p);continue}
+  }else if(b.k>=0&&!b.returning&&b.target>=0){
+   b.target=-1
+   if(b.k===3)b.returnAt=b.life+.21
   }
   b.lane+=b.dx*dt
   advance(b,b.ds*dt)
@@ -204,15 +264,16 @@ function moveBalls(g,dt){
    b.dx*=-.88;b.lane=clamp(b.lane,-width,width)
    b.bounces++;record(g,'bounce',p)
   }
-  b.h=.89+Math.abs(Math.sin(b.life*8.4))*.81+b.throwH*Math.max(0,1-b.life*1.8)
+  b.h=height
   place(b)
   b.vx=(b.x-ox)/dt;b.vy=(b.y-oy)/dt;b.vz=(b.z-oz)/dt
   for(const o of g.cones){
    if(o.h>2.5||!onSameRoad(o,b)||Math.abs(gap(b.s,o.s))>2.1)continue
    if(!near3(o,b,2.16)||b.obstacle===o.s0)continue
-   b.obstacle=o.s0;b.bounces++;b.dx=signOf(b.lane-o.lane)*36;b.ds*=.92
+   b.obstacle=o.s0;b.bounces++;b.dx=signOf(b.lane-o.lane)*36;b.ds*=.92;b.bouncedUntil=b.life+.12
    record(g,'bounce',p)
   }
+  if(b.practice)continue
   for(const q of g.drivers){
    if(!rival(p,q)||q.inv>0||b.hit.includes(q.i)||!onSameRoad(b,q))continue
    const d=routeDelta(b,q),side=Math.abs(laneDelta(b,q)),tt=d/nonzero(b.ds-q.v,.01)
@@ -221,10 +282,10 @@ function moveBalls(g,dt){
    b.hit.push(q.i)
    damage(g,p,q,b.k)
    if(b.k!==3){b.gone=true;break}
-   b.target=-1;b.returnAt=b.life+.31
+   b.target=-1;if(!b.returning)b.returnAt=b.life+.27
   }
  }
- g.balls=g.balls.filter(b=>!b.gone&&b.life<3.15&&b.bounces<7)
+ g.balls=g.balls.filter(b=>!b.gone&&b.life<(b.k===3?5.85:b.k>=0?3.7:3.15)&&b.bounces<7)
 }
 
 function toys(g,dt){
@@ -262,7 +323,7 @@ function computer(g,p,m){
  const seed=g.cfg.seed||0,lap=Math.max(0,Math.floor(p.s/LENGTH)),style=p.char,pro=!!g.cfg.expert
  const quick=(style+lap+seed*3)%5<(pro?3:2),roll=(style+lap+seed)%(pro?6:3)!==2
  let lane=((style*3+lap)%7-3)*1.63+1.8*Math.sin(m*.024+p.i*2)
- let tow,nearest=64
+ let tow,nearest=154
  if(pro){
    // Equal engines, different decisions. Look through the next bend, tuck
    // into another driver's wake, then pick the clear side for a pass.
@@ -314,8 +375,8 @@ function computer(g,p,m){
   const launch=p.s<26&&g.t>.12+.045*(style%4)
   const raceBurst=p.boost<.19&&ready>(tow?.47:1.08)
   const boost=!p.dash&&(launch||g.t>1.1&&(threatened||final||raceBurst))
-  const target=p.attack&&aim(g,p,true)
-  const special=!!target&&target.inv<=0&&p.cd<.33&&(routeDelta(p,target)>0||Math.abs(routeDelta(p,target))<58)
+  const target=aimSpecial(g,p)
+  const special=!!target&&target.inv<=0&&p.cd<.33&&(routeDelta(p,target)>0||Math.abs(routeDelta(p,target))<31&&target.v>p.v)
   const mix=special&&p.bag.length>1&&!p.mix&&target.hp>1
   const swing=p.hook>=0&&p.hookTime<2.93
   return {gas:1,turn,boost,special,mix,swing}
@@ -407,7 +468,7 @@ function sideChecks(g,inputs,dt){
 
 function stepCar(g,p,u,dt,cars){
  if(p.dead){
-  p.dead=Math.max(0,p.dead-dt*recovery(p))
+  p.dead=Math.max(0,p.dead-dt*recovery(p)*(g.cfg.expert?1.2:1))
   if(!p.dead)returnToRoad(g,p,true)
   return
  }
@@ -421,6 +482,7 @@ function stepCar(g,p,u,dt,cars){
   return
  }
  for(const key of ['inv','spin','soy','stuck','jump','boost','dash','dodge','hurt','crash','stun','nearMiss'])p[key]=Math.max(0,p[key]-dt)
+ if(g.t<.72)p.inv=Math.max(p.inv,.72-g.t)
  const car=cars[p.model],tune=p.tune||{speed:car[1],accel:car[2],turn:car[3],grip:car[4]},auto=p.ai||p.finish,m=cycle(p.s),tube=inPipe(m)
  if(auto)u=computer(g,p,m)
  if(u.reset&&!auto){returnToRoad(g,p,false);return}
@@ -434,7 +496,10 @@ function stepCar(g,p,u,dt,cars){
  if(p.v>13)for(const q of g.drivers){
   if(!rival(p,q)||!onSameRoad(p,q)||q.v<18)continue
   const d=routeDelta(p,q)
-  if(d>3&&d<(g.cfg.expert?64:35)&&Math.abs(laneDelta(p,q))<4){p.draft=true;break}
+  const isolated=g.openAir&&q.i===g.leader
+  const reach=g.cfg.expert?164:isolated?245:35
+  const tolerance=g.cfg.expert?5.5:g.openAir?6.2:4
+  if(d>3&&d<reach&&Math.abs(laneDelta(p,q))<tolerance){p.draft=true;break}
  }
  p.throttle=gas;p.braking=gas<-.04&&p.v>.9?-gas:0
  const speed=Math.abs(p.v),grip=tune.grip,boost=p.boost>0
@@ -450,7 +515,7 @@ function stepCar(g,p,u,dt,cars){
  if(p.stuck||p.soy){drag+=Math.max(0,p.v)*1.76;steer*=.37}
  if(p.stun){drag+=Math.max(0,p.v)*.57;steer*=.32}
  const grade=p.fy*Math.cos(p.yaw)+p.ly*Math.sin(p.yaw)
- p.v+=dt*(thrust-drag-grade*gravity+(boost?49:0)+(p.draft?(g.cfg.expert?16.4:11.25):0))
+ p.v+=dt*(thrust-drag-grade*gravity+(boost?49:0)+(p.draft?(g.cfg.expert?25.8:g.openAir?23.4:11.25):0))
  if(!gas&&Math.abs(p.v)<.08&&Math.abs(grade)<.14)p.v=0
  p.turn+=(steer-p.turn)*(1-Math.exp(-dt*(tube?10:14)))
  const assisted=auto||g.cfg.assist!==false
@@ -586,6 +651,11 @@ function collide(g){
 }
 
 export function skyStep(g,inputs,dt,cars){
+ // In Family the long wake appears only beyond the tube, if one car
+ // has broken away by about three seconds. To benefit, steer in line and
+ // stay close enough. This changes forward thrust, never race distance.
+ const lead=g.drivers[g.leader]
+ g.openAir=!!(!g.cfg.expert&&lead&&!lead.finish&&lead.s>M.out&&g.drivers.every(q=>q===lead||lead.s-q.s>160))
  toys(g,dt)
  sideChecks(g,inputs,dt)
  for(const p of g.drivers){p.incoming=p.warning;p.warning=0}

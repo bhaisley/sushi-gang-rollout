@@ -12,9 +12,13 @@ The launcher needs Node.js 20 or later, and the browser needs WebGL 2. If macOS 
 
 ## Try a lap
 
+Use the arrows beside the course tour on the race setup screen to scout the track. Choose one to five laps.
+
 Hold the gas through the loop. Take the left fork for a risky kitchen shortcut, or the wide dining-room route to avoid the moving plates. In the delivery tube hold left or right to climb the wall, then release steering once upside down. Ceiling boosts are worth the climb. Aim for the bright stripes at the exit. Use the reset button if you get turned around. A fall or a knockout brings the driver’s family running with a potion.
 
 **Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. Finish times lock at the line. Once all humans have finished, any remaining computer cars are ranked by their distance.
+
+**Trophies** on the title screen tracks your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of laps, rival difficulty and steering help.
 
 | Driver | Number | Speciality |
 | --- | --- | --- |
@@ -55,7 +59,7 @@ Keep the code private. This uses ordinary HTTP on the local network. Don’t for
 
 ## Build and test
 
-Run `node test.mjs` in this directory for offline checks. Three.js and its RoundedBoxGeometry helper are bundled with their [MIT license](web/vendor/LICENSE). The course, character models, vehicle designs, drawings, materials and graphics are original game assets. Music was generated locally with ACE Music V1 Flash. [SuperCollider source](audio/rollout.scd) is included for the impact and racing effects. Web Audio mixes the effects with original engine, tire, motor and pop recordings from Sound.
+Run `node test.mjs` in this directory for offline checks. Three.js and its RoundedBoxGeometry helper are bundled with their [MIT license](web/vendor/LICENSE). The course, character models, vehicle designs, drawings, materials and graphics are original game assets. Five original cues for the title, garage, race, final lap or sprint, and podium were generated locally with ACE Music V1 Flash. [SuperCollider source](audio/rollout.scd) is included for the impact and racing effects. Web Audio mixes the effects with original engine, tire, motor and pop recordings from Sound.
 
 See [playtest notes](PLAYTEST.md) for scope and limitations.
 

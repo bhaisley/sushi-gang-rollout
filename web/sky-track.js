@@ -9,7 +9,7 @@ export const RADIUS=14.5
 export const CIRCLE=TAU*RADIUS
 export const WIDTH=9.25
 export const gridLane=(row,side)=>(row===0?2.1:row===1?5.25:3.2)*side
-const BRANCH=7,MAIN=-4.8
+export const kitchenCenter=7,diningCenter=-4.8
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const norm=v=>{let m=Math.hypot(...v);return v.map(x=>x/m)}
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
@@ -186,15 +186,15 @@ export function advance(p,metres){
   const d=(sign>0?high.end-s0:high.s-s0)*branchRatio
   if(sign>0?metres>=d:metres<d){
     p.s+=d/branchRatio+(metres-d)
-    p.lane+=BRANCH;p.branch=false
+    p.lane+=kitchenCenter;p.branch=false
   }else p.s+=metres/branchRatio
  }else if(s0>=high.s&&s0<high.end){
-   if(s0+metres>=high.end||s0+metres<high.s)p.lane+=MAIN
+   if(s0+metres>=high.end||s0+metres<high.s)p.lane+=diningCenter
    p.s+=metres
  }else{
    const d=sign>0?high.s-s0:high.end-s0
    if(d*sign>=0&&(sign>0?metres>=d:metres<d)){
-     p.branch=p.lane>2.2;p.lane-=p.branch?BRANCH:MAIN
+     p.branch=p.lane>2.2;p.lane-=p.branch?kitchenCenter:diningCenter
      p.s+=d+(metres-d)/(p.branch?branchRatio:1)
    }else p.s+=metres
  }
@@ -217,3 +217,31 @@ export const hazards=[
 ]
 export const swingAt=(j,t)=>Math.sin(t*hazards[j][3]+j*1.73)*hazards[j][2]
 export const jumps=[[skyline.s+358,0,8],[home.s+27,-3,7]]
+
+// A noodle follows the road between its two sockets, including around the
+// cylinder seam. Interpolate physical lanes across the offset at a fork.
+// The last callback argument is progress along the strand, from zero to one.
+export function traceTether(a,b,line,time=0){
+ const d=gap(a.s,b.s),branch=a.branch&&b.branch
+ const origin=s=>!branch&&s>=high.s&&s<high.end?diningCenter:0
+ const x=a.lane+origin(cycle(a.s)),dx=laneDelta(a,b)+origin(cycle(b.s))-origin(cycle(a.s))
+ const n=clamp(Math.ceil(Math.hypot(d,dx)*.19),4,18)
+ let px=a.x+a.ux,py=a.y+a.uy,pz=a.z+a.uz
+ const q={}
+ for(let i=1;i<=n;i++){
+   const t=i/n,m=cycle(a.s+t*d)
+   let x1,y1,z1
+   if(i===n){
+     x1=b.x+b.ux;y1=b.y+b.uy;z1=b.z+b.uz
+   }else{
+     const arc=Math.sin(Math.PI*t),wave=TAU*t*2.5-11*time
+     const height=mix(a.h||0,b.h||0,t)+1+arc*(.79+.24*Math.sin(wave))
+     let lane=x+t*dx-origin(m)+arc*.23*Math.cos(wave)
+     if(!inPipe(m))lane=clamp(lane,-widthAt(m,branch),widthAt(m,branch))
+     frame(m,branch,lane,height,q)
+     x1=q.x;y1=q.y;z1=q.z
+   }
+   line(px,py,pz,x1-px,y1-py,z1-pz,t)
+   px=x1;py=y1;pz=z1
+ }
+}

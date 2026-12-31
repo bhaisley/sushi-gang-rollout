@@ -25,7 +25,7 @@ function reply(res,status,result){
 function safe(n,max,def=0){return Number.isInteger(n)&&n>=0&&n<=max?n:def}
 function game(r,cfg){
  r.g=start({players:2,laps:safe(cfg.laps,5,1),models:r.cars.map(c=>c.model),paint:r.cars.map(c=>c.paint),chars:r.cars.map(c=>c.char),assist:cfg.assist!==false,expert:!!cfg.expert,seed:r.round%3})
- r.round++;r.inputs=[{},{}];r.paused=false;r.request=''
+ r.round++;r.loaded=[false,false];r.inputs=[{},{}];r.paused=false;r.request=''
 }
 function runCommand(r,i,d){
  const g=r.g
@@ -36,6 +36,7 @@ function runCommand(r,i,d){
  if(d.action==='ready'&&i===1)r.ready=true
  if(d.action==='start'&&!i&&r.ready&&d.cfg)game(r,d.cfg)
  if(d.round!==r.round||!g)return
+ if(d.loaded)r.loaded[i]=true
  if(!i){
   if(d.action==='lobby'){r.g=null;r.round++;r.paused=false;return}
   if(d.action==='pause')r.paused=true
@@ -124,6 +125,7 @@ setInterval(()=>{
  while(debt>=1000/60){
    debt-=1000/60
    if(!r?.g||r.paused||r.g.done)continue
+   if(!r.loaded.every(Boolean))continue
    if(r.last.some(t=>Date.now()-t>4000)){r.paused=true;continue}
    const u=r.inputs.map((v,i)=>Date.now()-r.last[i]>450?{}:{...v,shoot:v.tap||v.shoot})
    step(r.g,u,1/60)

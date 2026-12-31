@@ -1,6 +1,7 @@
 // Playback is unlocked synchronously in the first click or key gesture.
 let bank,stem,popClip,ctx,musicBus,fx,master,loop,room=4,playing=-1,serial=0,lastCount=0
-const themes=['sprint','welcome','sprint','sprint','welcome'],gain=[.5,.51,.56,.56,.48],cache={}
+// Garage, podium, final dash, race and title, all original local ACE cues.
+const themes=['crown','victory','express','welcome','sprint'],gain=[.53,.53,.43,.476,.58],cache={}
 export let music=localStorage.rollingMusic!=='off',sound=localStorage.rollingFx!=='off'
 export const levels=JSON.parse(localStorage.rollVolume||'{"music":0.68,"effects":0.83}')
 export function adjust(k,v){
@@ -14,8 +15,8 @@ function load(name){
 function bus(parent,vol=1){
  const a=ctx.createGain();a.gain.value=vol;a.connect(parent);return a
 }
-function play(buf,out,volume,repeat=false){
- const s=ctx.createBufferSource();s.buffer=buf;s.loop=repeat;s.connect(bus(out,volume));s.start();return s
+function play(buf,out,volume,repeat=false,offset=0){
+ const s=ctx.createBufferSource();s.buffer=buf;s.loop=repeat;s.connect(bus(out,volume));s.start(0,offset);return s
 }
 export function unlock(){
  if(ctx){if(ctx.state!=='running')ctx.resume();return}
@@ -46,7 +47,9 @@ export async function theme(n){
  stem=bus(musicBus,0)
  stem.gain.setValueAtTime(0,t)
  stem.gain.linearRampToValueAtTime(gain[n],t+.21)
- loop=play(buf,stem,1,true);playing=n
+ loop=play(buf,stem,1,true,n===3?3.15:0);playing=n
+ // Keep just the current cue and the most likely next cue in memory.
+ for(const name of themes)if(name!==themes[n]&&name!==themes[n===3?2:4])delete cache[name]
 }
 export function toggle(k){
  unlock()

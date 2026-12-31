@@ -1,7 +1,7 @@
 // Hard points align with the handling table. All chassis share local +Z nose,
 // +Y up, floor y=0. Wheel centers sit one tire radius above the road.
 import * as game from './sim.js'
-import {PI,TAU,Sculpt,ink,charcoal,white,gold,neon,plush,vinyl,enamel,chrome,lens,glass,rubber,tint,blend} from './gang-mesh.js'
+import {PI,TAU,Sculpt,ink,white,gold,vinyl,enamel,chrome,lens,glass,rubber,tint,blend} from './gang-mesh.js'
 
 const black=0x0b1123,tire=0x191e2e,steel=0xa4b9d7,silver=0xe8f2ff,red=0xff2544,cyan=0x46f9ff,sky=0x187cb5
 const {sin,cos,abs,min,max,sqrt}=Math,sides=[-1,1]
@@ -28,7 +28,9 @@ export function rig(p){
  const [,,,,,L,W,R,F,B,T]=game.cars[m]
  const [X,deck,seat,peak,tag,sill,door,doorY]=hardpoints[m]
  const [trim,shadow,light]=trims[id]??trims[0],color=game.colors[p.paint]||'#ff493e'
- return {m,id,X,L,W,R,F,B,T,deck,seat,peak,tag,sill,door,doorY,trim,shadow,light,color,shade:tint(color,.349),
+ const pilotZ=seat-[.012,.072,.071,.035,.091,.016][id]
+ const rake=id===4?.055:id===1||id===2?.083:m===2?.095:.133
+ return {m,id,X,L,W,R,F,B,T,deck,seat,pilotZ,rake,peak,tag,sill,door,doorY,trim,shadow,light,color,shade:tint(color,.349),
   number:game.raceNumbers[id],big:m===2||m===4}
 }
 
@@ -266,7 +268,7 @@ function doorLivery(b,r,s){
  b.pop()
 }
 function themeKit(b,r){
- const {L,W,R,F,B,m,trim,shadow,light,color,tag,id,deck,door,doorY,seat}=r
+ const {L,F,m,trim,shadow,light,id,door,doorY}=r
  const width=[.668,.938,1.04,.988,.924,.927][m],sy=[.976,1.273,1.764,1.123,1.654,1.295][m],sz=-L*.419
  tailLivery(b,r,width,sy,sz)
  for(let s of sides){
@@ -295,9 +297,10 @@ function themeKit(b,r){
    b.oval(s*(width-.092),sy+.027,sz-.017,.157,.101,.135,shadow)
   }else if(id===2){
    // Matched twin claws top the front fenders. Two aqua slashes on the tips.
-   const y=[.909,1.024,1.813,.736,1.578,.882][m]
-   const x=[.624,.762,.861,.633,.748,.557][m]
-   b.push(s*x,y-.062,F-.11,.075,0,-s*.11)
+   const y=[.927,1.096,1.813,.716,1.578,.831][m]
+   const x=[.624,.752,.861,.728,.748,.728][m]
+   const open=m===3||m===5,scale=open?.787:1
+   b.push(s*x,y-.062,open?m===3?.302:.201:F-.11,.075,0,-s*.11,scale,scale,scale)
    b.oval(0,.018,-.119,.152,.115,.19,trim)
    b.tube([[0,.022,-.076],[s*.061,.085,.049],[s*.115,.129,.177],[s*.106,.143,.315],[s*.036,.13,.43]],
     [.12,.126,.109,.073,.007],trim,enamel,8)
@@ -320,10 +323,19 @@ function themeKit(b,r){
    for(let j=0;j<2;j++)for(let d of sides)b.rod([0,.138+j*.076,.053],[d*.123,.225+j*.075,.055],.013,trim,vinyl,5)
    b.pop()
   }else if(id===4){
-   b.push(s*(width-.103),sy+.015,sz,-.153,0,-s*.073)
-   b.box(0,.042,0,.29,.163,.35,0xff6e31,.035,vinyl)
-   for(let j=-1;j<=1;j++)b.push(0,.124,j*.081,0,.205).box(0,0,0,.236,.016,.032,white).pop()
-   b.box(s*.158,.051,0,.075,.206,.317,0xb2ea3d,.029)
+   // The marbling continues over both end plates as they sweep upward.
+   b.push(s*(width-.129),sy+.014,sz-.022,-.297,0,-s*.288)
+   b.box(0,.024,0,.304,.137,.351,ink,.034)
+   b.box(0,.084,0,.277,.083,.351,white,.035,vinyl)
+   b.box(0,.207,-.004,.268,.204,.333,0xff6e31,.039,vinyl)
+   for(let j=-1;j<=1;j++){
+    b.push(0,.209+j*.047,-.171,0,0,-.182*s).box(0,0,0,.19,.018,.011,0xffdcaf).pop()
+    b.push(0,.311,j*.075,0,.205).box(0,0,0,.201,.011,.025,0xffdcaf).pop()
+   }
+   b.push(s*.148,.154,0,0,0,-s*.041)
+    .box(0,0,0,.102,.371,.322,0x4d9023,.045)
+    .box(-s*.024,.046,-.007,.088,.329,.342,0xb5ee39,.037)
+    .pop()
    b.pop()
    if(m===4)medallion(b,s*(width-.103),sy-.067,sz-.243,PI,-.212,.587)
   }else if(id===5){
@@ -341,18 +353,27 @@ function themeKit(b,r){
 }
 
 function wheelShell(b,r,low=false){
- const {R,T,trim,color,big,m,shade}=r
+ const {R,T,trim,color,big,m}=r
  // Positive X is outboard, mirror the negative-X pair when assembling.
- const radius=big?R*.959:R
+ const radius=big?R*(low?.968:.959):R
  let rings=[[-.489,.565],[-.49,.816],[-.419,.944],[-.302,.989],[.066,1],[.309,.992],[.428,.951],[.501,.824],[.493,.698],[.47,.564]]
- if(low)rings=[[-.5,.69],[-.32,.98],[.33,.98],[.5,.76],[.5,.57]]
- b.grid(low?12:22,rings.length-1,(u,v)=>{
+ if(low)rings=[[-.5,.66],[-.326,1],[.317,1],[.5,.76],[.489,.57]]
+ b.grid(low?(big?16:12):22,rings.length-1,(u,v)=>{
   let [x,a]=rings[Math.round(v*(rings.length-1))]
   return [x*T,sin(TAU*u)*a*radius,cos(TAU*u)*a*radius]
  },(u,v)=>v>.75?tire:0x181a27,rubber,{wrapX:true,reverse:true,tileX:3})
  const cyl=(x,z,k,c,s=chrome,n=16)=>b.rod([x*T,0,0],[z*T,0,0],k*R,c,s,n)
  cyl(-.484,.46,.664,black,rubber)
  if(low){
+  // Simplified projecting cleats preserve the rolling outline under the
+  // monster truck and crawler. Two outward faces replace a whole tread block.
+  if(big||m===5)for(let j=0;j<12;j++){
+   const z=radius*.975,tip=R*1.003,w=T*.367,k=R*.083
+   b.push(0,0,0,j*TAU/12)
+    .face([[-w,-k,z],[w,-k,z],[w,-k,tip],[-w,-k,tip]],0x121926,rubber)
+    .face([[-w,-k,tip],[w,-k,tip],[w,k,tip],[-w,k,tip]],0x2a2938,rubber)
+    .pop()
+  }
   cyl(.46,.507,.607,steel);cyl(.505,.527,.469,ink,enamel)
   for(let j=0;j<5;j++)b.push(.539*T,0,0,j*TAU/5)
     .face([[0,0,-R*.061],[0,.54*R,-R*.066],[0,.54*R,R*.068],[0,0,R*.061]],color,enamel).pop()
@@ -401,24 +422,35 @@ function wheelShell(b,r,low=false){
 export function steeringGeometry(r,radius){
  const b=new Sculpt(false,rubber)
  // Open race yoke shows the driver's smile even from a low garage camera.
- b.arc(0,0,0,radius,.029,ink,rubber,PI*.914,PI*2.086,17)
+ b.arc(0,0,0,radius,.029,ink,rubber,PI*.958,PI*2.042,17)
  for(let j of [-1,0,1]){
-  const a=j*1.758-PI/2
+  const a=j*1.702-PI/2
   b.rod([0,0,0],[cos(a)*radius,sin(a)*radius,0],.023,steel,chrome,5)
  }
  b.rod([0,0,.069],[0,0,-.043],.061,ink,rubber)
  b.rod([0,0,-.041],[0,0,-.058],.047,r.trim,vinyl)
- for(let s of sides)b.oval(s*radius*.964,.264*radius,0,.037,.037,.037,gold,vinyl,6,4)
+ for(let s of sides)b.oval(s*radius*.991,.132*radius,0,.034,.034,.034,gold,vinyl,6,4)
  return b
 }
 export function wheelGeometry(r){
  const b=new Sculpt(false,enamel)
  wheelShell(b,r)
+ // One geometry and one transform per wheel even when two views see the
+ // same wheel at different levels of detail. Only its draw range changes.
+ b.rimSplit=b.idx.length
+ b.simple=true
+ wheelShell(b,r,true)
  return b
 }
 function axle(b,r){
  const {X,F,B,R,T,sill,big,m}=r
  for(let z of [F,B]){
+  if(b.simple){
+   b.rod([-X+.056,R,z],[X-.056,R,z],big?.109:.046,tire,rubber)
+   if(big||m===5)for(const s of sides)
+    b.rod([s*.46,sill+(big?.404:.287),z-.106],[s*(X-T*.517),R,z],.061,steel,chrome,7)
+   continue
+  }
   if(big){
    b.rod([-X+.178,R,z],[X-.178,R,z],.102,tire,rubber)
    b.oval(0,R,z,.259,.228,.221,tire,rubber)
@@ -427,7 +459,7 @@ function axle(b,r){
    const x=s*(X-T*.527)
    for(let side of sides)b.rod([s*.26,sill+.099,z+side*.282],[x,R,z],.045,0x2d394d,enamel,7)
    if(big||m===5){
-    const a=[x,R*.933,z],c=[s*(X-.468),sill+(big?.531:.511),z-.106]
+    const a=[x,R*.933,z],c=[s*(X-(big?.636:.468)),sill+(big?.531:.511),z-.106]
     b.rod(a,c,.053,silver,chrome,7)
     if(!b.simple)b.tube(Array.from({length:23},(_,i)=>{
      const t=.172+i/29
@@ -468,7 +500,7 @@ function raisedCap(top,edge,drop,x){
  return top-drop*x**4+max(0,edge+.114-top)*shoulder*shoulder*(3-2*shoulder)
 }
 function stampedBody(b,r){
- const {m,W,L,R,F,B,trim,color,shade,shadow,light,sill}=r,rows=shapes[m],half=W/2
+ const {m,W,L,R,F,B,trim,color,shade,shadow,sill}=r,rows=shapes[m],half=W/2
  const wheel=clearance(r)
  const n=b.simple?22:50
  const stationsAt=[]
@@ -535,7 +567,8 @@ function stampedBody(b,r){
   }
  }
  // Inboard dark wheelhouses, floor and continuous rocker return.
- const floorW=r.X-r.T*.54
+ // Allow the leading inside corner of a steered tire to sweep inward.
+ const floorW=r.X-r.T*.529-r.R*.278-(r.big?.073:.035)
  b.box(0,sill+.13,0,2*floorW,.27,L*.924,ink,.038,rubber)
  for(let s of sides){
   const dz=F-B-2*wheel
@@ -547,15 +580,16 @@ function stampedBody(b,r){
 
 function singleRows(m){
  return m===3?[[-.5,.324,.572],[-.327,.486,.729],[-.073,.556,.781],[.16,.388,.726],[.261,.306,.661],[.466,.186,.475],[.5,.178,.369]]:
-  [[-.5,.348,.652],[-.356,.487,.743],[-.153,.735,.827],[.044,.636,.85],[.189,.576,.794],[.394,.359,.689],[.498,.29,.576]]
+  [[-.5,.348,.652],[-.356,.487,.743],[-.153,.704,.827],[.044,.636,.85],[.189,.576,.794],[.394,.359,.689],[.498,.29,.576]]
 }
 function singleSeat(b,r){
  const {L,W,F,B,trim,sill,color,shade,m,R}=r
  const gp=m===3
  // Narrow central backbone, venturi floors and smooth side pods. The RC
  // buggy ride height and crossed bracing stay visible past the shorter nose.
- b.box(0,sill+.058,0,W*.92,.126,F-B-.45,ink,.042)
+ b.box(0,sill+.058,(F+B)*.5,W*.92,.126,F-B-2*(R+.087),ink,.042)
  b.box(0,sill+.166,-.127,.735,.33,L*.852,shade,.087)
+ b.box(0,sill+.027,F+.586,.427,.097,.319,black,.023)
  const rows=singleRows(m)
  const top=(u,v)=>{
   const q=stations(rows,v-.5,1),y=stations(rows,v-.5,2)
@@ -577,15 +611,15 @@ function singleSeat(b,r){
    p[1]+=.008;return p
   },white,enamel,{reverse:s>0})
   // Multi-plane splitter with aero end caps.
-  b.box(s*.622,sill+.005,F+.476,.999,.081,gp?.427:.325,black,.019)
-  b.box(s*1.062,sill+.142,F+.469,.103,.324,.524,color,.024)
-  b.push(s*.613,sill+.147,F+.427,.208).box(0,0,0,.926,.116,.323,color,.028)
-    .box(0,.066,.094,.882,.025,.085,trim,.007).pop()
-  b.box(s*.679,sill+.227,-.081,.538,.308,1.478,color,.081)
-  b.box(s*.701,sill+.343,.635,.413,.136,.086,black,.032)
-  b.push(s*.659,sill+.422,-.046,.061)
-   .box(0,0,0,.506,.094,1.216,color,.038)
-   .box(s*.091,.056,0,.094,.017,1.046,trim)
+  b.box(s*.622,sill+.017,F+.646,.999,.081,.237,black,.019)
+  b.box(s*1.062,sill+.142,F+.665,.103,.324,.263,color,.024)
+  b.push(s*.613,sill+.136,F+.64,.208).box(0,0,0,.926,.127,.208,color,.028)
+    .box(0,.072,.079,.882,.025,.069,trim,.007).pop()
+  b.box(s*.679,sill+.227,-.032,.538,.308,gp?1.332:1.164,color,.081)
+  b.box(s*.701,sill+.343,gp?.635:.518,.413,.136,.086,black,.032)
+  b.push(s*.659,sill+.422,-.038,.061)
+   .box(0,0,0,.506,.094,gp?1.216:1.089,color,.038)
+   .box(s*.091,.056,0,.094,.017,.992,trim)
    .pop()
   for(let j=0;j<4;j++)b.push(s*.64,sill+.479,-.431+j*.088,.301).box(0,0,0,.216,.043,.042,ink).pop()
  }
@@ -602,18 +636,33 @@ function singleSeat(b,r){
   b.box(0,.485,-1.16,.864,.302,.657,black,.067)
   b.box(0,.623,-1.169,.642,.125,.473,gold,.026)
   for(let j=0;j<4;j++)b.box(0,.695,-1.324+j*.102,.594,.054,.044,ink)
-  // A visibly flexible RC aerial and pennant.
-  b.tube([[.512,.66,-.923],[.579,1.012,-.963],[.661,1.559,-1.127],[.729,2.186,-1.337],[.762,2.455,-1.473]],.026,black,vinyl)
-  b.oval(.762,2.455,-1.473,.074,.077,.074,trim)
-  b.box(.746,2.303,-1.543,.038,.161,.346,trim)
-  b.box(.746,2.302,-1.561,.041,.166,.042,white)
+  b.rod([.512,.66,-.923],[.579,1.012,-.963],.051,black,vinyl,7,.034)
+  b.oval(.579,1.012,-.963,.057,.055,.056,steel,chrome,8,4)
  }
 }
+
+// Hinged at the socket above the RC chassis. A folded, forked pennant
+// reads from the side and from directly behind the car.
+export function aerialGeometry(r){
+ const b=new Sculpt()
+ b.tube([[0,0,0],[.082,.547,-.164],[.15,1.174,-.374],[.183,1.443,-.51]],.026,black,vinyl)
+ b.oval(.183,1.443,-.51,.074,.077,.074,r.light)
+ const at=(u,v,s)=>{
+  const q=u*(.788+.424*abs(v-.5))
+  return [.145+.027*v+.296*q,1.142+.208*v-.034*q,
+          -.358-.108*v-.199*q+.028*sin(8*q+v)+.004*s]
+ }
+ for(const s of sides)b.grid(9,4,(u,v)=>at(u,v,s),
+   u=>u>.33&&u<.54?white:u>.81?r.light:r.trim,vinyl,{reverse:s<0})
+ for(const v of [0,1])b.tube(Array.from({length:8},(_,j)=>at(j/7,v,0)),.012,r.shadow,vinyl,4)
+ return b
+}
 function cockpit(b,r){
- const {m,seat,deck,H,peak,trim,color,shade}=r
+ const {m,seat,deck,peak,trim,color,shade}=r
  const half=[.59,.693,.793,.501,.718,.617][m],pane=[.553,.665,.614,.577,.635,.604][m]+seat
  const gap=peak-deck
  b.box(0,deck+.034,seat,half*2.061,.189,1.211,ink,.077,rubber)
+ b.rod([0,deck+.084,r.pilotZ],[0,deck+.246,r.pilotZ],.269,black,rubber,12,.221)
  b.box(0,deck+.145,seat-.463,half*1.836,.476,.31,black,.125,rubber)
  b.box(0,deck+.197,seat-.601,half*1.574,.375,.104,shade,.049)
  for(let s of sides){
@@ -624,7 +673,7 @@ function cockpit(b,r){
  // Segmented reflective windshield with an ink-blue gasket and bright seal.
  const at=(u,v)=>{
   let x=u*2-1
-  return [x*half*(1.067-v*.111),deck+.064+(gap-.048)*v-.061*x*x,pane+.199-.178*x*x-v*(m===2?.101:.197)]
+  return [x*half*(1.067-v*.111),deck+.064+(gap-.048)*v-.061*x*x,pane+.199-.104*x*x-v*r.rake]
  }
  b.grid(12,3,at,(u,v)=>blend(0x102344,0x2a92bf,v*.947),glass)
  b.grid(12,3,(u,v)=>at(1-u,v),0x18203f,glass)
@@ -646,7 +695,7 @@ function cockpit(b,r){
  }
 }
 function spoiler(b,r){
- const {m,W,L,R,tag,seat,deck,color,trim,shadow,shade}=r
+ const {m,L,deck,color,trim}=r
  const z=-L*.419,y=[.955,1.261,1.749,1.096,1.608,1.281][m],w=[.748,.971,1.029,1.033,.931,.978][m]
  if(m===0||m===2||m===4){
   b.box(0,y-.05,z,w*2,.178,.286,color,.047)
@@ -654,8 +703,8 @@ function spoiler(b,r){
  }else{
   for(let s of sides){
    b.rod([s*.428,deck-.169,z+.119],[s*.438,y,z],.062,ink,chrome,7)
-   b.push(s*w,y-.046,z,.089)
-    .box(0,0,0,.108,m===3?.474:.327,.477,color,.054)
+   b.push(s*w,y+(m===3?.078:-.046),z,.089)
+    .box(0,0,0,.108,m===3?.308:.327,.477,color,.054)
     .box(0,.119,.103,.118,.069,.218,white,.027).pop()
    if(m===5)for(let j=0;j<3;j++)b.rod([s*.398,y-.03,z],[s*(.412+.139*j),y-.367,z-.092],.022,steel,chrome,5)
   }
@@ -663,20 +712,21 @@ function spoiler(b,r){
     .box(0,.066,-.075,w*1.966,.023,.076,trim,.008)
     .box(0,.067,.017,w*1.94,.02,.044,white,.006)
     .pop()
-  b.box(0,y-.214,z-.031,w*1.89,.061,.249,black,.021)
+  b.box(0,y-(m===3?.174:.214),z-.031,w*1.89,.061,.249,black,.021)
   if(m!==1)b.box(0,y-.149,z-.104,w*1.89,.057,.141,color,.023)
  }
 }
 function bodyTrim(b,r){
- const {L,W,F,B,R,T,m,deck,seat,trim,light,color,shade,big,sill}=r,z=L/2
+ const {L,W,m,deck,trim,color,shade,big,sill}=r,z=L/2
  const y=[.44,.411,1.213,.344,1.054,.507][m]
  // Return lips under both valances. The exhaust opening is recessed in a
  // rolled titanium sleeve so the tip reads as a tube, even at racing speed.
  const base=m===1?.209:y-.233
  if(m!==3&&m!==5){
-  b.box(0,base+.06,z-.012,W*.922,.122,.204,black,.044)
-  b.box(0,base+.102,z+.074,W*.834,.042,.045,trim,.014)
-  b.box(0,base+.036,-z+.008,W*.93,.163,.195,black,.037)
+  const nose=z+(big?.107:-.012)
+  b.box(0,base+.06,nose,W*(big?.593:.922),.122,.204,black,.044)
+  b.box(0,base+.102,nose+.086,W*(big?.552:.834),.042,.045,trim,.014)
+  b.box(0,base+.036,-z+.008,W*(big?.724:.93),.163,.195,black,.037)
   b.box(0,y,z-.006,W*.508,.239,.127,ink,.041)
   for(let j=-1;j<=1;j++)b.box(0,y+j*.063,z+.063,W*.467,.022,.046,j===0?steel:0x445372,.008)
  }
@@ -697,13 +747,13 @@ function bodyTrim(b,r){
   for(let s of sides)b.box(s*.322,.233,z+.111,.123,.208,.12,steel,.024,chrome)
  }else if(m===1){
   for(let s of sides){
-   b.push(s*.851,.559,-.478,0,s*.279)
-    .box(0,0,0,.156,.396,.56,shade,.066)
-    .box(s*.091,.016,-.018,.041,.254,.477,ink,.017)
-    .box(s*.112,.047,.014,.044,.049,.337,trim,.017)
+   b.push(s*.851,.559,-.421,0,s*.279)
+    .box(0,0,0,.156,.396,.397,shade,.066)
+    .box(s*.091,.016,-.018,.041,.254,.318,ink,.017)
+    .box(s*.112,.047,.014,.044,.049,.233,trim,.017)
     .pop()
    // Side intake blades.
-   for(let j=0;j<3;j++)b.push(s*.516,.934,-1.172+j*.112,.166)
+   for(let j=0;j<3;j++)b.push(s*.516,.967,-1.172+j*.112,.166)
      .box(0,0,0,.389,.059,.046,black,.014).pop()
    b.rod([s*.308,.877,.676],[s*.264,.801,1.481],.032,ink)
   }
@@ -713,11 +763,11 @@ function bodyTrim(b,r){
    for(let s of sides){
     const gx=s*.747
     b.rod([gx,deck+.01,-.719],[gx,deck+.559,-.483],.065,black)
-    b.rod([gx,deck+.56,-.478],[gx,deck-.078,-1.271],.065,m===2?steel:trim,chrome)
+    b.rod([gx,deck+.56,-.478],[s*.687,deck-.078,-1.271],.065,m===2?steel:trim,chrome)
     b.rod([gx,deck+.564,-.48],[gx,deck+.241,.532],.051,ink)
     b.rod([gx,deck+.238,.532],[gx,deck+.097,.778],.057,black)
-    b.box(s*.866,sill-.048,0,.344,.11,.941,ink,.046)
-    if(m===4)b.rod([s*.998,.832,-.596],[s*.974,.956,.579],.046,trim)
+    b.box(s*.866,sill-.048,0,.344,.11,m===2?.744:.854,ink,.046)
+    if(m===4)b.rod([s*.998,.832,-.421],[s*.974,.956,.426],.046,trim)
    }
    b.rod([-.774,deck+.532,-.478],[.774,deck+.532,-.478],.084,ink)
    b.box(0,deck+.11,-1.116,1.193,.166,.672,ink,.055)
@@ -756,35 +806,36 @@ function bodyTrim(b,r){
  }
 }
 function lamps(b,lights,r){
- const {m,W,L,sill,color,trim,shade,big}=r
+ const {m,W,L}=r
  for(let s of sides){
-   const x=s*W*[.302,.301,.324,.405,.319,.347][m],z=L/2
-   const y=[.552,.593,1.303,.365,1.112,.528][m]
+   const x=s*W*[.302,.301,.312,.405,.297,.347][m],z=L/2
+   const y=[.552,.593,1.417,.365,1.159,.528][m]
    if(m===0||m===4){
-    b.rod([x,y,z-.059],[x,y,z+.067],.181,black,rubber,18)
-    b.rod([x,y,z+.031],[x,y,z+.077],.149,silver,chrome,16)
-    b.oval(x,y,z+.059,.112,.113,.063,0xffffdf,lens,12)
-    b.box(x,y-.052,z+.118,.179,.036,.02,0xffea8a,.01)
+    const fz=z+(m===4?.103:0)
+    b.rod([x,y,fz-.059],[x,y,fz+.067],.181,black,rubber,18)
+    b.rod([x,y,fz+.031],[x,y,fz+.077],.149,silver,chrome,16)
+    b.oval(x,y,fz+.059,.112,.113,.063,0xffffdf,lens,12)
+    b.box(x,y-.052,fz+.118,.179,.036,.02,0xffea8a,.01)
    }else{
     const wing=m===3||m===5
     const sx=wing?s*.715:x
-    const fz=wing?r.F+.607:z-(m===1?.143:0)
-    const fw=m===1?.571:m===2?.437:.34
-    b.push(sx,y,fz,m===1?-.389:0,s*(m===1?.336:.119),s*(m===1?.237:0))
+    const fz=wing?r.F+.671:z+(m===1?-.073:.096)
+    const fw=m===1?.549:m===2?.374:.34
+    b.push(sx,y,fz,m===1?-.389:0,s*(m===1?.231:.119),s*(m===1?.237:0))
       .box(0,0,0,fw,.176,.161,ink,.035)
       .box(0,.005,.073,fw-.058,.104,.056,steel,.018,chrome)
       .box(0,.016,.104,fw-.098,.066,.027,white,.011,lens)
       .box(-s*(fw*.262),-.034,.107,.102,.019,.021,cyan).pop()
    }
-   const ty=[.539,.626,1.304,.927,1.17,.818][m]
-   const tx=s*[.542,.706,.723,.686,.693,.689][m]
-   const rz=-(m===3||m===5?L*.432:z)-.024
+   const ty=[.539,.626,1.304,.927,1.17,.859][m]
+   const tx=s*[.542,.706,.632,.686,.64,.576][m]
+   const rz=-(m===3||m===5?L*.432:z)-(m===5?.087:.024)
    if(m===0||m===4){
     b.rod([tx,ty,rz+.032],[tx,ty,rz-.033],.144,black,rubber,16)
     lights.rod([tx,ty,rz-.029],[tx,ty,rz-.06],.115,red,lens,16)
     lights.rod([tx,ty,rz-.058],[tx,ty,rz-.067],.063,0xff9682,lens,14)
    }else{
-    const w=m===1?.51:.384
+    const w=m===1?.51:m===2?.326:m===5?.281:.384
     b.box(tx,ty,rz,w,.183,.147,black,.036)
     lights.box(tx,ty,rz-.076,w-.036,.113,.032,red,.012,lens)
     if(m===1){
@@ -796,17 +847,9 @@ function lamps(b,lights,r){
  }
 }
 export function chassisGeometry(r,low=false){
- const b=new Sculpt(low,enamel),lights=low?b:new Sculpt(false,lens)
- const {m,L,W,tag,door,doorY,color,shade}=r
- if(low){
-  // Distant competitors retain their silhouette, trims, windows, running
-  // lights, numbers and wheels. Static low-poly wheels share the body draw.
-  for(let s of sides)for(let axle of [r.F,r.B]){
-   b.push(s*r.X,r.R,axle,0,s<0?PI:0)
-   wheelShell(b,r,true)
-   b.pop()
-  }
- }else axle(b,r)
+ const b=new Sculpt(low,enamel),lights=new Sculpt(low,lens)
+ const {m,L,tag,door,doorY}=r
+ axle(b,r)
  if(m===3||m===5)singleSeat(b,r)
  else stampedBody(b,r)
  cockpit(b,r)
@@ -825,7 +868,7 @@ export function chassisGeometry(r,low=false){
 // rig as the playable model. Keep the tall and narrow open-wheel silhouettes.
 export function distantShell(r){
  const b=new Sculpt(true,enamel)
- const {m,R,X,F,B,T,L,W,sill,deck,color,shade,trim,tag,big}=r
+ const {m,id,R,X,F,B,T,L,W,sill,deck,color,shade,trim,tag,big}=r
  const wing=m===3||m===5
  const hw=.5*W,tail=-L*.423
  b.box(0,sill+.082,0,W*.647,.165,L*.951,ink)
@@ -841,6 +884,8 @@ export function distantShell(r){
  }
  b.box(0,deck+.097,r.seat-.376,1.194,.343,.462,black)
  b.box(0,r.peak-.152,r.seat+.539,1.151,.312,.183,sky)
+ for(const z of [F,B])b.box(0,R,z,X*2,.156,.13,ink)
+ b.box(0,tag,-L*.501,.703,.289,L*.091,shade)
  for(let s of sides){
   for(let z of [F,B]){
    const x=s*X,d=s*T/2
@@ -852,8 +897,27 @@ export function distantShell(r){
   b.box(s*hw*.988,deck-.192,0,.06,.319,.712,white)
  }
  const wy=[.955,1.261,1.749,1.096,1.608,1.281][m]
+ b.box(0,wy-.182,tail,.674,.376,.223,shade)
  b.box(0,wy,tail,1.988*hw,.193,.389,color)
  b.box(0,wy+.018,tail-.19,1.891*hw,.082,.056,trim)
+ // A few broad strokes retain the six wing silhouettes when the whole
+ // rival occupies less than a thumbprint in the distance.
+ for(const s of sides){
+  const x=s*(hw-.149)
+  b.push(x,wy+.084,tail,-.221,0,-s*.273)
+  if(id===0)b.arc(0,.134,0,.159,.064,trim,vinyl,-.773,5.48,9)
+  else if(id===1){
+   for(const j of sides)b.push(j*.055,.121,0,0,0,-j*.373).box(0,0,0,.121,.364,.184,trim).pop()
+  }else if(id===2){
+   b.tube([[0,0,0],[s*.123,.126,0],[s*.118,.271,0],[0,.406,0]],[.132,.117,.082,.009],trim)
+   b.rod([0,0,0],[-s*.132,.244,0],.079,trim,enamel,5,.016)
+  }else if(id===3)b.oval(0,.146,0,.144,.223,.074,0x49a132)
+  else if(id===4){
+   b.box(0,.065,0,.247,.286,.279,trim)
+   b.box(s*.147,.073,0,.083,.318,.314,0xb5ee39)
+  }else b.rod([0,0,0],[s*.139,.391,-.229],.16,0x1965df,enamel,7,.013)
+  b.pop()
+ }
  if(m===4)b.rod([0,1.22,-1.662],[0,1.332,-1.843],.5,tire,rubber,15)
  if(m===5)b.rod([.579,.71,-.921],[.777,2.419,-1.413],.031,ink)
  raceTag(b,r,0,tag,m===4?-1.993:-L*.552,m===0?.693:.835,m===0?.36:.403,PI,-.236)
@@ -896,11 +960,11 @@ export function dentPanels(mesh,stock,r,amount){
     const wing=ramp(clamp((-z/L-.283)*8.47))*ramp(clamp((y-wingY)*6.33))
     const crease=clamp((side-.145)*1.322)
     const fold=clamp(-side+.103)
-    const clearance=max(0,y-r.R*2-.055)
+    const clearance=max(0,y-r.R*2-.104)
     const down=min(.179*crease,clearance)
     dy=wing*(.139*fold-down)
     dx=wing*(-.087*crease+.032*fold)
-    dz=wing*(.214*crease+.133*fold)
+    dz=wing*(.214*crease+.133*fold)*clamp((y-r.R*2+.045)/.157)
     scuff=wing*(.43*crease+.187*fold)
    }
    // Raised wheel arches and suspension cannot be pushed into the tires.
