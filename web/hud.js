@@ -1,4 +1,4 @@
-import {names,raceNumbers,colors,ranking,special,prompt} from './sim.js'
+import {names,raceNumbers,colors,ranking,special,prompt,placeNumber,deadHeat} from './sim.js'
 import {badges,icon,accents} from './badges.js'
 import {elapsed} from './prizes.js'
 import {windshield} from './splash.js'
@@ -41,10 +41,12 @@ function finishBoard(v,g,p){
    if(g.t<next)return
    next=g.t+.125
    makeText(personal,elapsed(p,order))
+   const tied=order.some(q=>p.i!==q.i&&deadHeat(q,p))
+   makeText(board.querySelector('.finishTop b'),names[p.char]+(tied?' · Tied':' · Finish'))
    order.forEach((d,k)=>{
     const {b,place,time}=lines[d.i]
     if(b.style.order!==String(k))b.style.order=k
-    makeText(place,k+1)
+    makeText(place,placeNumber(order,k))
     makeText(time,d.finish?elapsed(d,order):Math.ceil(Math.max(0,g.cfg.laps*LENGTH-d.progress))+'m left')
    })
  }
@@ -114,7 +116,7 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    el.callout.innerHTML=burst(words[0],!own?'BAM!':words[1],words[2])
  }
  return (order)=>{
-   const p=g.drivers[i],t=g.t,near=prompt(g,p),place=1+order.indexOf(p)
+   const p=g.drivers[i],t=g.t,near=prompt(g,p),place=placeNumber(order,order.indexOf(p))
    for(const e of g.events)if(e.id>seq){event(e);seq=e.id}
    if(t>until&&el.callout.firstChild)el.callout.replaceChildren()
    if(place!==lastPlace){

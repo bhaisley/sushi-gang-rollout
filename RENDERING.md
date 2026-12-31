@@ -27,6 +27,8 @@ Scales apply to output density, up to 2× desktop or 1.5× touch on High and 1×
 
 WebGL 2 is required. Without floating-point color attachments, direct rendering keeps filmic tone mapping, surface maps and cast shadows while skipping HDR probes and screen-space effects.
 
+Japanese action bursts use [hand-drawn kana](web/lettering.js). The [restaurant print sheet](web/shop-print.png) carries 27 finished labels for the menu boards, drinks, tickets, lucky cat and tea urn. Both ship with the game.
+
 Explore the [frame pipeline](web/pipeline.js), [materials](web/render-materials.js), [local lights](web/render-accents.js) and [post-processing](web/render-post.js).
 
 ## Playtest measurements
@@ -47,5 +49,7 @@ A follow-up on the same machine used simulated gamepads, Expert rivals, steering
 | Solo, 1 lap | 2,508 | 2167 × 1407 | 59.96 | 18.3 / 18.8 / 33.4 ms | 2 |
 | Four views, 2 laps | 6,047 | 1084 × 704 | 59.99 | 17.8 / 18.6 / 32.6 ms | 1 |
 | Four views, 2 laps, second run | 6,048 | 1084 × 704 | 60.00 | 17.8 / 18.5 / 21.0 ms | 0 |
+| Solo with finish replay recording | 2,510 | 2167 × 1407 | 60.01 | 18.3 / 19.0 / 20.4 ms | 0 |
+| Four views, 2 laps with replay recording | 6,046 | 1084 × 704 | 59.98 | 18.5 / 19.6 / 34.9 ms | 2 |
 
-Both four-view runs stayed on High for the full 100.8 seconds. Post-processing targets used an estimated 73.5 MiB across the four views and 154.1 MiB for solo, excluding shadows, geometry and other textures. These figures measure frame submission on this Mac. Physical display latency and iPad performance remain unmeasured.
+All three four-view runs stayed on High for the full 100.8 seconds. Post-processing targets used an estimated 73.5 MiB across the four views and 154.1 MiB for solo, excluding shadows, geometry and other textures. These figures measure frame submission on this Mac. Physical display latency and iPad performance remain unmeasured.

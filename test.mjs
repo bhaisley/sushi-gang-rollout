@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync,readdirSync,statSync} from 'node:fs'
 import {resolve,dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {start,step,names,raceNumbers,chassis,playerColors,tuning,ranking} from './web/sim.js'
+import {start,step,names,raceNumbers,chassis,playerColors,tuning,ranking,cars} from './web/sim.js'
 import {playback} from './web/playback.js'
 import {markers,LENGTH,laneOrigin,frame,CIRCLE} from './web/sky-track.js'
 const source=dirname(fileURLToPath(import.meta.url))
@@ -17,6 +17,8 @@ for(const f of readdirSync(web).filter(n=>n.endsWith('.js'))){
    assert(existsSync(path),'Missing '+path)
  }
 }
+const labels=readFileSync(join(web,'shop-print.png'))
+assert.deepEqual([labels.readUInt32BE(16),labels.readUInt32BE(20)],[2048,1484])
 const audio=text('sound.js')
 const files=new Set([...audio.matchAll(/(?:load|loopPart)\(['"]([\w-]+)['"]/g)].map(m=>m[1]))
 for(const f of audio.match(/themes=\[(.*?)\]/)[1].matchAll(/'([\w-]+)'/g))files.add(f[1])
@@ -24,6 +26,7 @@ for(const f of files)assert(statSync(join(web,f+'.mp3')).size>8000,'Missing audi
 assert(files.size>=8)
 console.log('✓ Local modules, title and '+files.size+' original audio files')
 for(const x of [names,raceNumbers,chassis,playerColors])assert.equal(new Set(x).size,6)
+assert.deepEqual(chassis.map(i=>cars[i][0]),['Seaweed RC','Tempura GP','Claw Crusher','Leaf Climber','Salmon GT','Shark Dash'])
 for(let n=1;n<=4;n++){
  for(let i=0;i<6;i++){
   const pick=Array.from({length:n},(_,j)=>(i+j)%6)
@@ -153,3 +156,73 @@ console.log('✓ One-lap runs in traffic, steering onto the tube ceiling, '+resu
  assert(!room.paused)
 }
 console.log('✓ PYH driver contention, readiness, start barrier, refresh, lost connection, return and rematch')
+
+// Meter the same pair in both orders, with both finishing inside one tick.
+// Distinct drivers coast through separate lanes. The target fractions set
+// their starting distances using the simulator's one-tick rolling drag.
+import {deadHeat,placeNumber,clockUnit} from './web/sim.js'
+import {award,elapsed,wins} from './web/prizes.js'
+import {finishFilm} from './web/finish.js'
+function finalTick(chars,fractions,vel=[48,48]){
+ const dt=1/60,g=start({players:2,chars,laps:1,assist:false})
+ g.t=45;g.count=-45
+ for(const p of g.drivers){
+   if(p.ai){p.dead=2.7;continue}
+   const speed=vel[p.char],limit=50+(p.tune.speed-22)*1.13,power=26+(p.tune.accel-16)*1.14
+   const ds=(speed-dt*speed*(.461+speed*power/(limit*limit)))*dt
+   p.v=speed
+   p.s=p.progress=LENGTH-ds*fractions[p.char]
+   p.lane=p.i===0?-4.5:4.5
+   frame(p.s,false,p.lane,0,p)
+ }
+ step(g,[{},{}],dt)
+ assert(g.done)
+ for(const p of g.drivers.slice(0,2)){
+   const t=45+dt*fractions[p.char]
+   assert(Math.abs(p.finish-t)<1e-9,'interpolated crossing '+p.finish+' vs '+t)
+ }
+ return [g,ranking(g)]
+}
+for(const roster of [[0,1],[1,0]]){
+ for(const fractions of [[.18,.93],[.647,.24],[.14,.141]]){
+   const [g,list]=finalTick(roster,fractions)
+   assert.equal(list[0].char,+(fractions[1]<fractions[0]))
+   assert.equal(placeNumber(list,1),2)
+   assert(!deadHeat(list[0],list[1]))
+   assert.notEqual(elapsed(list[0],list),elapsed(list[1],list))
+ }
+ const [g,list]=finalTick(roster,[.5,.5],[23,67])
+ assert(deadHeat(list[0],list[1]))
+ assert.equal(clockUnit(list[0].finish),clockUnit(list[1].finish))
+ assert.deepEqual(list.slice(0,3).map((d,i)=>placeNumber(list,i)),[1,1,3])
+ assert.equal(elapsed(list[0],list),elapsed(list[1],list))
+ const before=[wins(0),wins(1)]
+ award(g,list,[0,1])
+ assert.deepEqual([wins(0),wins(1)],before.map(n=>n+1))
+}
+console.log('✓ Same-tick finishes, reversed slots, sub-millisecond rank and two shared first-place trophies')
+
+{
+ const g=start({players:1,laps:1,chars:[0],assist:true})
+ const film=finishFilm()
+ for(let j=0;j<9200&&!g.done;j++){
+   step(g,[{gas:1,shoot:true,boost:!g.drivers[0].dash}],1/60)
+   film.record(g)
+ }
+ assert(g.done&&film.ready)
+ assert(film.count<=334,'bounded replay size')
+ const original=JSON.stringify({...g,path:[]})
+ const clip=film.open(g)
+ assert.equal(clip.first,ranking(g)[0].finish)
+ assert.equal(clip.winner,ranking(g)[0].i)
+ assert(Math.abs(clip.first-clip.start-10)<.001)
+ for(const time of [clip.end,clip.start,clip.first,clip.start+4.114,clip.end]){
+    const movie=clip.read(time)
+    assert.equal(movie.t,time)
+    assert.notEqual(movie.drivers,g.drivers)
+    assert(movie.drivers.every(p=>Number.isFinite(p.x+p.y+p.z+p.lane+p.uy)))
+    assert(movie.events.every(e=>e.t<=time))
+ }
+ assert.equal(JSON.stringify({...g,path:[]}),original)
+}
+console.log('✓ Bounded replay, seeks across the winning move and unchanged race state')

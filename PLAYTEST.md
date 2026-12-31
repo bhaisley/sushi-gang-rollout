@@ -21,6 +21,19 @@
 - In an Expert race with steering help off, a simulated controller drove Nori from last to first. The race had ten lead changes. Nori passed into first 42 m from the line and finished in 41.84 s.
 - Four scripted controllers using the Gamepad API took alternating routes in a two-lap Expert race with steering help off. The simulation and browser produced the same finish order, shot counts, hits, pops and crossing times to a millisecond. Wasabi won after 36 lead changes. Same beat Nori to second by just 13 milliseconds. The audio log included all five special throws, returning Tempura, potion pours and the final-lap signal.
 
+## Controller-only path
+
+A fresh browser with a simulated Xbox-style pad used A to enter Race, chose Same and Shark Dash in the garage, then started with Menu. The race paused and resumed, then handled a focus change, disconnection and reconnection. Held gas and shooting stayed blocked until released. Same crossed both the loop and tube upside down, took first in 35.72 s with 153 shots, 11 hits and five pops, then opened Finish replay. The pad paused, switched to a rival, selected Line cam and returned to the score table. The scores and saved trophies matched the pre-replay values. The next press of A started a rematch. Gas accelerated the car and the pause menu led back to the title. All selections and driving used Gamepad API inputs. The browser harness generated the focus and disconnection events. A browser may require a click or keypress for the first audio gesture.
+
+A separate offscreen macOS WebKit test drove four keyboard seats through a race, results, replay, Line cam, return to the podium and rematch. Its ten snapshots showed zero reported WebGL errors and no script errors. It used an accelerated test clock. This was a compatibility check on the Mac.
+
+## Finish checks
+
+- Two drivers crossed within the same 60 Hz tick with the slot order reversed in a second test. Earlier crossings won in both orders, including a gap of about 17 microseconds. Equal crossings by cars at different speeds returned places 1, 1 and 3 and credited both winners. A controlled browser finish alternated both models on the shared podium.
+- A normal unassisted Expert race produced a ten-second replay of Nori’s winning move. All six cameras, speed controls, rewind, the overhead finish camera and repeated viewing left the race state and trophies unchanged. The rematch began with an empty replay.
+- A further two-client PYH race produced identical final standings, a largest observed difference of two ticks across 977 checks and independent replay cameras. A rematch started while the guest was still watching. Both players drove, paused and resumed. A replay uses each client’s received frames. The network game decides the results on the host.
+- A replay reconstructs motion from a short, bounded buffer of recent race states. Rendering, particle animation and sound can vary slightly. A late rejoin may have a shorter replay or none.
+
 ## Driving differences
 
 Run `node sky-test.mjs --trials` to repeat the driving drills. Each row uses the driver's own car. Launch measures time to 30 m/s. Turn measures the angle from a 0.3-second manual turn at 42 m/s. Impact is the speed retained after striking a plate at 45 m/s. The final column shows speed after 1.37 seconds of acceleration from 54 m/s.

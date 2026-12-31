@@ -1,3 +1,4 @@
+import {printLabel} from './print.js'
 // Counter Escape. All kitchen surfaces, sign lettering and lanterns are drawn
 // into local canvases. The only ingredients are the original toy mesh library.
 import * as T from './vendor/three.module.js'
@@ -90,7 +91,7 @@ function boardsMaterial(){
     c.beginPath();c.moveTo(286,95);c.lineTo(339,62);c.lineTo(339,131);c.fill()
     c.fillStyle=bg;c.beginPath();c.arc(214,88,8,0,TAU);c.fill()
     c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle'
-    c.font='900 169px '+textFont;c.fillText(word,256,250,426)
+    c.font='900 169px '+textFont;printLabel(c,i,word,256,250,426)
     c.fillRect(79,356,354,5)
     c.font='italic 1000 65px "Arial Black",Arial,sans-serif'
     c.fillText(en,256,416,407)
@@ -333,7 +334,33 @@ function kitchen(stage){
  }
  b.box(iron,0,41,0,165,2,26)
  b.box(steel,0,46,0,150,9,19)
- for(let j=0;j<3;j++)b.box(steel,-53+j*53,96,0,21,103,19)
+ // Three steel ducts rise behind Last Order. Riveted seams and ventilation
+ // grilles break up the large faces in the long view from the upper bridge.
+ for(let j=0;j<3;j++){
+   const x=(j-1)*53
+   b.box(iron,x,96,0,21,103,19)
+   for(const side of [-1,1]){
+     b.box(steel,x,97,side*9.36,19.3,98,.82)
+     b.box(0x8298a0,x+8.43,97,side*9.8,2.1,98,.25)
+     b.box(0xffdfb2,x-8.69,97,side*9.82,.52,98,.31)
+     for(let n=0;n<3;n++){
+       const y=65+n*32
+       b.box(indigo,x,y,side*9.96,14.8,11.3,.68)
+       for(let slat=-2;slat<=2;slat++){
+         b.box(0x75929c,x,y+slat*1.91,side*10.47,13.31,.72,1.16,side*.23)
+       }
+       for(let a of [-1,1])b.box(brass,x+a*6.41,y-4.6,side*10.53,.51,.51,.22)
+       lit.box(n===j?0x6cf3e1:0xffbd39,x-5.24,y-8.2,side*9.98,3.93,.76,.38)
+       b.box(iron,x+1.02,y-8.2,side*9.94,6.92,.89,.34)
+     }
+   }
+   for(let n=0;n<4;n++){
+     const y=49+n*32
+     b.box(iron,x,y,0,22.6,2.5,21.6)
+     b.box(0xf9c398,x,y+.51,0,22.81,.47,21.84)
+     b.box(n===0?red:ink,x,y-.78,0,22.96,.6,21.98)
+   }
+ }
  lit.box(0xffe45e,0,39.78,1,146,.92,14)
  for(const side of [-1,1]){
   b.box(indigo,0,45,side*12.1,163,8,1.12)

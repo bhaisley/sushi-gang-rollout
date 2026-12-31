@@ -3,7 +3,7 @@
 // a loop. Never interpolate a reset, a rescue cut or a change of deck.
 import {clamp,frame,laneDelta,laneOrigin,wrap,CIRCLE,inPipe,mix} from './sky-track.js'
 
-function slide(old,next,p,ratio){
+export function slide(old,next,p,ratio){
  Object.assign(p,next)
  if(!old||old.cutID!==next.cutID||!!old.dead!==!!next.dead||
    Math.abs(old.s-next.s)>11||old.s===next.s&&old.lane===next.lane&&old.h===next.h)return p

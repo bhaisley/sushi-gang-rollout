@@ -1,3 +1,4 @@
+import {printLabel} from './print.js'
 // Shop paintings, drink labels, order tickets and small kitchen machinery.
 // One locally drawn atlas serves both the large mural and the tiny paper goods.
 import * as T from './vendor/three.module.js'
@@ -103,7 +104,7 @@ function label(c,k){
   oval(c,'#217251',148,84,31,16,-.45,paper,5)
  }
  c.font='900 89px '+textFont;c.textAlign='center';c.textBaseline='middle'
- c.fillStyle=blue;c.fillText(name,128,274,221)
+ c.fillStyle=blue;printLabel(c,16+k,name,128,274,221)
  c.fillStyle=col;c.fillRect(42,329,172,6)
  c.fillStyle=blue;c.font='italic 1000 42px Arial,sans-serif';c.fillText(en,128,373,205)
 }
@@ -111,12 +112,12 @@ function ticket(c,k){
  c.fillStyle=paper;c.fillRect(0,0,256,448)
  c.fillStyle=[ruby,blue,'#167b7f'][k];c.fillRect(0,0,256,113)
  c.font='900 54px '+textFont;c.fillStyle=paper;c.textAlign='center';c.textBaseline='middle'
- c.fillText(['注文','寿司','出前'][k],128,75,195)
+ printLabel(c,21+k,['注文','寿司','出前'][k],128,75,195)
  c.fillStyle=blue;c.font='italic 1000 128px "Arial Black",Arial,sans-serif'
  c.fillText(['27','08','15'][k],128,209,224)
  for(let j=0;j<4;j++){c.fillRect(33,293+j*31,130-j%2*31,8);c.fillRect(193,293+j*31,30,8)}
  oval(c,'#dd30304f',174,356,51,51,0,ruby,9)
- c.fillStyle=ruby;c.font='900 57px '+textFont;c.fillText('済',174,357,76)
+ c.fillStyle=ruby;c.font='900 57px '+textFont;printLabel(c,24,'済',174,357,76)
 }
 export function printShop(){
  const map=canvasTexture(2048,1024,c=>{

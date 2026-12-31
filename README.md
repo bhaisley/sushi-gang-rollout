@@ -16,18 +16,20 @@ Use the arrows beside the course tour on the race setup screen to scout the trac
 
 Hold the gas through the loop. Take the left fork for a risky kitchen shortcut, or the wide dining-room route to avoid the moving plates. In the delivery tube hold left or right to climb the wall, then release steering once upside down. Ceiling boosts are worth the climb. Aim for the bright stripes at the exit. Use the reset button if you get turned around. A fall or a knockout brings the driver’s family running with a potion.
 
-**Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. On the final approach, the lap counter counts down the last 220 metres. Finish times lock at the line. Drivers who finish within one tenth of a second of each other get a third decimal place on the scoreboard. If you finish before another player, your view shows live standings while they keep driving. Once all humans have finished, any remaining computer cars are ranked by their distance.
+**Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. On the final approach, the lap counter counts down the last 220 metres. Finish times lock at the line. The clock interpolates each car’s centre crossing within a simulation step. Close finishes show extra digits. If two drivers tie down to the microsecond, they share a place. Both drivers get trophies in a tie for first. If you finish before another player, your view shows live standings while they keep driving. Once all humans have finished, any remaining computer cars are ranked by their distance.
+
+**Finish replay** on the results screen shows the last ten seconds before the winner crossed. Choose any driver’s portrait, pause and scrub the time bar, or cycle playback between full, half and quarter speed. **Line cam** follows the last 1.21 seconds from above at quarter speed and freezes as the winning car crosses. **Results** takes you back to the scores. The replay stays in memory for this race. In PYH each driver can watch independently and the host can still start a rematch.
 
 Open **Trophies** on the title screen to see your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of laps, rival difficulty and steering help.
 
-| Driver | Number | Speciality |
-| --- | --- | --- |
-| Maki | 01 | Balanced grip and pace |
-| Nori | 07 | Quick turns |
-| Ebi | 22 | Fast launches |
-| Kani | 33 | Stronger shoves and impact resistance |
-| Wasabi | 46 | Faster recovery |
-| Same | 88 | Straight-line speed |
+| Driver | Number | Signature car | Speciality |
+| --- | --- | --- | --- |
+| Maki | 01 | Salmon GT | Balanced grip and pace |
+| Nori | 07 | Seaweed RC | Quick turns |
+| Ebi | 22 | Tempura GP | Fast launches |
+| Kani | 33 | Claw Crusher | Stronger shoves and impact resistance |
+| Wasabi | 46 | Leaf Climber | Faster recovery |
+| Same | 88 | Shark Dash | Straight-line speed |
 
 Choosing a driver restores their signature car. Use **Garage** to mix chassis and paints, drag the model to rotate it, or choose **Signature car** to restore the original. Matching paints and chassis are welcome. Drivers keep their own trim, numbers and traits. If two players on the same screen pick the same character they trade places. The race uses six different drivers.
 
@@ -43,7 +45,7 @@ Choosing a driver restores their signature car. Use **Garage** to mix chassis an
 | Boost | left Shift | backslash | N | minus | D-pad up |
 | Roll Check / brace | G / V | ] and apostrophe | B / semicolon | equals / grave accent | Press left / right stick |
 
-Press **Esc**, the pause icon, or **Menu / Options** on a controller to pause. The pit stop shows the running order and lets you switch controls, change the mix or restart. Click once or press a key if your browser asks for an audio gesture. Use **Settings → Audio** to balance music and effects. Settings also includes graphics quality, reduced motion, the garage and saved controls.
+Press **Esc**, the pause icon, or **Menu / Options** on a controller to pause. The pit stop shows the running order and lets you switch controls, change the mix or restart. If your browser asks for a sound gesture, tap the sound button or press a key once, even when using a controller. Use **Settings → Audio** to balance music and effects. Settings also includes graphics quality, reduced motion, the garage and saved controls.
 
 - **Touch** supports simultaneous fingers. In **Touch layout**, tap two controls to exchange them, switch sides or reset just that player. Landscape gives more room.
 - **Couch play** works with a standard gamepad. On a fresh title screen, press A or × to use it as Player 1. In menus use the stick or D-pad to move, A or × to choose, and B or ○ to go back. Shoulder buttons step through the buttons. Menu / Options starts a race from setup, pauses, resumes or chooses a rematch. If a controller drops out of a local race, reconnect it or use **Controls** in the pit stop to switch. Release held inputs after a pause, reconnection or focus change.
