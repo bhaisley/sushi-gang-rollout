@@ -3,7 +3,7 @@
 // Color history, depth, transforms, sample jitter and validity belong to a slot.
 import * as T from './vendor/three.module.js'
 import {createSurfaces} from './render-materials.js'
-import {createPrintPasses,velocityVertex,velocityFragment} from './render-post.js'
+import {createPrintPasses} from './render-post.js'
 
 const names=['low','balanced','high']
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
@@ -12,11 +12,10 @@ const samples=Array.from({length:8},(_,i)=>{
  return [halton(i+1,2)-.5,halton(i+1,3)-.5]
 })
 
-function target(name,w,h,depth=false,count=1,nearest=false){
- const filter=nearest?T.NearestFilter:T.LinearFilter
+function target(name,w,h,depth=false,count=1){
  const rt=new T.WebGLRenderTarget(w,h,{
   depthBuffer:depth,count,type:T.HalfFloatType,format:T.RGBAFormat,
-  minFilter:filter,magFilter:filter,generateMipmaps:false
+  minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false
  })
  rt.texture.name=name
  if(depth){
@@ -33,13 +32,12 @@ function target(name,w,h,depth=false,count=1,nearest=false){
 
 function createBuffers(w,h){
  const qw=Math.max(1,Math.ceil(w/4)),qh=Math.max(1,Math.ceil(h/4))
- const main=target('Scene radiance',w,h,true)
- const motion=target('Moving object vectors',w,h,false,1,true)
+ const main=target('Scene radiance',w,h,true,2)
  const edges=target('Ink and occlusion',w,h,false,2)
  const glow=target('Bloom isolate',qw,qh),soft=target('Bloom blur',qw,qh)
- return {main,motion,edges,glow,soft,pixel:new T.Vector2(1/w,1/h),
+ return {main,edges,glow,soft,pixel:new T.Vector2(1/w,1/h),
   dx:new T.Vector2(1/qw,0),dy:new T.Vector2(0,1/qh),
-  dispose(){for(const t of [main,motion,edges,glow,soft])t.dispose()}}
+  dispose(){for(const t of [main,edges,glow,soft])t.dispose()}}
 }
 
 function createSlot(w,h){
@@ -49,71 +47,120 @@ function createSlot(w,h){
   dispose(){for(const t of history)t.dispose()}}
 }
 
-// A sparse velocity pass draws only rigid meshes whose model matrix changed.
-// Testing against the original camera depth makes occluded fragments ineligible.
-// Rigid body, wheels and independent character pieces therefore retain their
-// own motion, even when the camera follows the car almost perfectly.
-function movingObjects(renderer){
- const scene=new T.Scene(),cache=new Map(),moved=[]
- const uniforms={lastModel:{value:null},lastVP:{value:null},sceneDepth:{value:null},pixel:{value:null}}
- const material=new T.ShaderMaterial({
-  name:'Rigid velocity',uniforms,vertexShader:velocityVertex,fragmentShader:velocityFragment,
-  depthTest:false,depthWrite:false,side:T.DoubleSide,blending:T.NoBlending,toneMapped:false
- })
- const clear=new T.Color()
- function inspect(o){
-  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.material||o.material.transparent||o.material.depthWrite===false)return
-  let state=cache.get(o)
-  if(!state){
-   state={mesh:o,last:o.matrixWorld.clone(),proxy:null}
-   cache.set(o,state)
-  }
-  if(state.last.equals(o.matrixWorld))return
-  if(!state.proxy){
-   const proxy=state.proxy=new T.Mesh(o.geometry,material)
-   proxy.matrixAutoUpdate=proxy.matrixWorldAutoUpdate=false
-   proxy.matrixWorld=o.matrixWorld
-   proxy.onBeforeRender=()=>{
-    uniforms.lastModel.value=state.last
-    material.uniformsNeedUpdate=true
+// Share a small transform palette per material. Each rigid part contributes
+// three affine rows. Its vertex id indexes the palette, so the visible fragment
+// writes its own true previous projection alongside this frame's color.
+function movingObjects(){
+ // WebGL 2 guarantees 256 vertex uniform vectors. Reserve enough for the
+ // scene matrices, key shadow, normal and material transform uniforms.
+ const limit=64
+ const main=/void\s+main\s*\(\s*(?:void\s*)?\)\s*\{/
+ const palettes=new WeakMap()
+ const bodies=[],undo=[],pixel={value:new T.Vector2()},prevVP={value:new T.Matrix4()}
+ function attach(m,palette,reactive=false){
+  const previous=m.onBeforeCompile,key=m.customProgramCacheKey,tag=key.call(m)
+  m.onBeforeCompile=function(shader,renderer){
+   previous.call(this,shader,renderer)
+   const prefix='layout(location=1) out highp vec4 priorMotion;\n'
+   if(palette){
+    shader.uniforms.oldRows=palette
+    shader.uniforms.priorClip=prevVP
+    shader.uniforms.pixelStep=pixel
+    shader.vertexShader=`
+     uniform mat4 priorClip;
+     uniform vec4 oldRows[${limit*3}];
+     attribute float rigidPart;
+     varying vec4 oldPosition;
+    `+shader.vertexShader.replace(main,`void main() {
+     oldPosition=vec4(0.);
+     if(rigidPart>.5){
+      int i=(int(rigidPart+.5)-1)*3;
+      vec4 P=vec4(position,1.);
+      oldPosition=priorClip*vec4(dot(P,oldRows[i]),dot(P,oldRows[i+1]),dot(P,oldRows[i+2]),1.);
+     }`)
+    shader.fragmentShader=prefix+'uniform vec2 pixelStep; varying vec4 oldPosition;\n'+shader.fragmentShader.replace(main,`void main() {
+     priorMotion=vec4(0.);
+     if(oldPosition.w>.01){
+       vec2 offset=.5+.5*oldPosition.xy/oldPosition.w-gl_FragCoord.xy*pixelStep;
+       priorMotion=vec4(clamp(offset,-2.,2.),oldPosition.w,1.);
+     }`)
+   }else{
+    // Confetti and pooled debris can change identity from one frame to
+    // the next. Their negative marker rejects obsolete temporal history.
+    const value=reactive?'vec4(0.,0.,0.,-1.)':'vec4(0.)'
+    shader.fragmentShader=prefix+shader.fragmentShader.replace(main,'void main() { priorMotion='+value+';')
    }
-   scene.add(proxy)
   }
-  state.proxy.geometry=o.geometry
-  moved.push(state)
+  m.customProgramCacheKey=()=>tag+(palette?'|moving':reactive?'|reactive':'|still')
+  m.needsUpdate=true
+  undo.push(()=>{m.onBeforeCompile=previous;m.customProgramCacheKey=key;m.needsUpdate=true})
  }
- function isVisible(mesh){
-  for(let p=mesh;p;p=p.parent)if(!p.visible)return false
-  return true
+ function tag(mesh,row){
+  // Wheel and character instances share their buffers. Keep the
+  // per-draw ordinal local without copying any vertex or index data.
+  const original=mesh.geometry,g=new T.BufferGeometry()
+  g.index=original.index;g.attributes={...original.attributes}
+  g.boundingBox=original.boundingBox;g.boundingSphere=original.boundingSphere
+  g.drawRange=original.drawRange;g.groups=original.groups
+  g.setAttribute('rigidPart',new T.BufferAttribute(new Uint8Array(g.attributes.position.count).fill(row),1))
+  mesh.geometry=g
+  undo.push(()=>{g.dispose();mesh.geometry=original})
  }
- function draw(scratch,view,camera){
-  if(!moved.length)return false
-  let count=0
-  for(const state of moved){
-   state.proxy.visible=isVisible(state.mesh)
-   if(state.proxy.visible)count++
+ function prepare(scene){
+  const materials=new Map(),also=[],reactive=new Set()
+  scene.updateMatrixWorld(true)
+  scene.traverse(mesh=>{
+   if(!mesh.material||!mesh.geometry)return
+   const m=mesh.material
+   if(Array.isArray(m)){for(const mat of m)if(!materials.has(mat))materials.set(mat,[]);return}
+   if(!materials.has(m))materials.set(m,[])
+   if(!m.transparent&&mesh.userData.effects)reactive.add(m)
+   const fixed=!mesh.isMesh||mesh.isInstancedMesh||mesh.isSkinnedMesh||m.transparent||!m.depthWrite
+     ||m.userData.wood||m.userData.road
+     ||!mesh.matrixAutoUpdate&&!mesh.userData.owned&&!mesh.userData.gang&&mesh.parent?.parent?.isScene
+   if(fixed){also.push(mesh);return}
+   materials.get(m).push(mesh)
+  })
+  for(const [mat,list] of materials){
+   if(!list.length){attach(mat,null,reactive.has(mat));continue}
+   const original=mat.onBeforeCompile,key=mat.customProgramCacheKey
+   for(let first=0;first<list.length;first+=limit){
+    const batch=list.slice(first,first+limit),material=first?mat.clone():mat
+    if(first){
+     material.onBeforeCompile=original;material.customProgramCacheKey=key
+     for(const mesh of batch)mesh.material=material
+     undo.push(()=>{for(const mesh of batch)mesh.material=mat;material.dispose()})
+    }
+    // Three caches a linked shader on the shared material. Reuse its
+    // uniform object across model swaps and race restarts, even when
+    // this batch contains a different number or order of parts.
+    let palette=palettes.get(material)
+    if(!palette){palette={value:null};palettes.set(material,palette)}
+    palette.value=new Float32Array(12*batch.length)
+    batch.forEach((mesh,row)=>{
+     tag(mesh,row+1)
+     bodies.push({mesh,palette,row,prev:new T.Matrix4()})
+    })
+    attach(material,palette)
+   }
   }
-  if(!count)return false
-  uniforms.lastVP.value=view.lastVP
-  uniforms.sceneDepth.value=scratch.main.depthTexture
-  uniforms.pixel.value=scratch.pixel
-  const alpha=renderer.getClearAlpha()
-  renderer.getClearColor(clear)
-  renderer.setRenderTarget(scratch.motion)
-  renderer.setClearColor(0,0);renderer.clearColor()
-  renderer.setClearColor(clear,alpha)
-  renderer.render(scene,camera)
-  return true
+  for(const mesh of also)if(materials.get(mesh.material)?.length)tag(mesh,0)
+  finish(true)
+ }
+ function finish(force=false){
+  let moved=0
+  for(const s of bodies)if(force||!s.prev.equals(s.mesh.matrixWorld)){
+   moved++;s.prev.copy(s.mesh.matrixWorld)
+   const e=s.prev.elements,data=s.palette.value
+   let i=s.row*12
+   for(let k=0;k<3;k++){data[i++]=e[k];data[i++]=e[k+4];data[i++]=e[k+8];data[i++]=e[k+12]}
+  }
+  return moved
  }
  return {
-  scan(source){source.traverse(inspect)},
-  draw,
-  finish(){
-   for(const s of moved){s.last.copy(s.mesh.matrixWorld);s.proxy.visible=false}
-   moved.length=0
-  },
-  clear(){scene.clear();cache.clear();moved.length=0;uniforms.sceneDepth.value=null},
-  get count(){return moved.length}
+  prepare,finish,
+  update(view,step){pixel.value.copy(step);prevVP.value.copy(view.lastVP)},
+  clear(){for(const reset of undo)reset();undo.length=bodies.length=0}
  }
 }
 
@@ -121,23 +168,24 @@ export function createPipeline(renderer){
  const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
  const reduce=matchMedia('(prefers-reduced-motion: reduce)')
  const mobile=matchMedia('(pointer: coarse)').matches
- const surfaces=createSurfaces(renderer,hdr),passes=createPrintPasses(),motion=movingObjects(renderer)
+ const surfaces=createSurfaces(renderer,hdr),passes=createPrintPasses(),motion=movingObjects()
  const cameras=[],buffers=new Map(),vp=new T.Matrix4(),oldFromClip=new T.Matrix4()
  const inverseClip=new T.Vector2(),lens=new T.Vector4(),jitterShift=new T.Vector2()
  const position=new T.Vector3(),quaternion=new T.Quaternion()
  const clear=new T.Color()
+ const warmEffects=[]
  let coldRace=false
  let requested='auto',autoLevel=mobile?1:2,level=autoLevel,layout='',scale=1,spanX=1,spanY=1
  let night=false,studio=false,frame=0,frameDt=1/60,scanned=false,moving=0,baseClearAlpha=0,wasAuto=true
  let reduced=reduce.matches||localStorage.rollingMotion==='reduce'
- let budgetFrames=0,budgetMisses=0,good=0
+ let budgetFrames=0,budgetMisses=0,good=0,settle=4,lastRise=-Infinity
  renderer.toneMapping=hdr?T.NoToneMapping:T.ACESFilmicToneMapping
  renderer.toneMappingExposure=.8
 
  function setQuality(q){
   if(q!=='auto'&&!names.includes(q))return
   requested=q
-  budgetFrames=budgetMisses=good=0
+  budgetFrames=budgetMisses=good=0;settle=4;lastRise=-Infinity
   level=q==='auto'?autoLevel:names.indexOf(q)
  }
  function setReduced(value){reduced=!!value}
@@ -146,23 +194,26 @@ export function createPipeline(renderer){
  }
  function release(scene){
   reset()
-  surfaces.release(scene)
   motion.clear()
+  surfaces.release(scene)
  }
  function prepare(scene,isNight,mode){
   night=!!isNight
   studio=mode==='preview'||mode==='garage'
   renderer.setRenderTarget(null);renderer.setScissorTest(false)
-  surfaces.prepare(scene,night,mode,names[level])
+  warmEffects.length=0
   coldRace=mode==='orbit'
-  if(coldRace){
+  if(coldRace||studio){
    // The first projectile lazily allocates instanceColor. Allocate it with a
    // neutral multiplier now so its exact material compiles on the grid.
    const white=new T.Color(0xffffff)
    scene.traverse(o=>{
-    if(o.isInstancedMesh&&o.userData.effects&&!o.instanceColor&&!o.material.vertexColors&&o.instanceMatrix.count)o.setColorAt(0,white)
+    if(!o.isInstancedMesh||!o.userData.effects||!o.instanceMatrix.count)return
+    if(!o.instanceColor&&!o.material.vertexColors)o.setColorAt(0,white)
+    if(coldRace)warmEffects.push(o)
    })
   }
+  surfaces.prepare(scene,night,mode,names[level],hdr?motion.prepare:null)
   reset()
  }
  function clearBuffers(){
@@ -173,12 +224,25 @@ export function createPipeline(renderer){
  function tune(dt){
   if(requested!=='auto'||dt<=0||document.hidden)return
   if(dt>.024)budgetMisses++
-  if(++budgetFrames<120&&(budgetFrames<30||budgetMisses<budgetFrames*.8))return
-  if(budgetMisses>33){
-   autoLevel=Math.max(0,autoLevel-1)
+  budgetFrames++
+  // A sustained miss can exhaust the budget before the full 120-frame
+  // window. In that case respond after 30 frames even at a steady 30 Hz.
+  const severe=budgetFrames>=30&&budgetMisses>=budgetFrames*.8
+  if(!severe&&budgetFrames<120)return
+  const cap=mobile?1:2
+  if(severe||budgetMisses>33){
+   if(autoLevel>0){
+    // If a higher resolution immediately missed its budget, back off
+    // before retrying. Avoid repeated jumps in density on marginal GPUs.
+    if(frame-lastRise<241)settle=Math.min(32,settle*2)
+    lastRise=-Infinity;autoLevel--
+   }
+   good=0
+  }else if(autoLevel===cap){
+   if(frame-lastRise>1200)settle=4
    good=0
   }else if(budgetMisses<3){
-   if(++good>=4){autoLevel=Math.min(mobile?1:2,autoLevel+1);good=0}
+   if(++good>=settle){autoLevel++;good=0;lastRise=frame}
   }else good=0
   level=autoLevel
   budgetFrames=budgetMisses=0
@@ -274,23 +338,38 @@ export function createPipeline(renderer){
   inverseClip.set(1/camera.near,1/camera.far)
   lens.set(1/me[0],1/me[5],me[8],me[9])
   renderer.setScissorTest(false)
+  motion.update(view,pixel)
   renderer.setRenderTarget(main)
+  renderer.autoClear=true
   if(coldRace){
    coldRace=false
    renderer.compile(scene,camera)
-  }
-  renderer.autoClear=true
-  renderer.render(scene,camera)
+   // Compile alone defers the backend pipeline for an empty instance pool.
+   // Submit a clipped instance for each pool once, during the countdown.
+   const parked=new T.Matrix4().makeTranslation(0,-10000,0),saved=[]
+   for(const mesh of warmEffects){
+    if(mesh.count)continue
+    const first=new T.Matrix4()
+    mesh.getMatrixAt(0,first);saved.push({mesh,first,visible:mesh.visible})
+    mesh.visible=true;mesh.count=1;mesh.setMatrixAt(0,parked);mesh.instanceMatrix.needsUpdate=true
+   }
+   try{renderer.render(scene,camera)}
+   finally{
+    for(const {mesh,first,visible} of saved){
+     mesh.visible=visible;mesh.count=0;mesh.setMatrixAt(0,first);mesh.instanceMatrix.needsUpdate=true
+    }
+    warmEffects.length=0
+   }
+  }else renderer.render(scene,camera)
   renderer.autoClear=false
-  if(!scanned){motion.scan(scene);scanned=true;moving=motion.count}
-  const vectors=valid&&motion.draw(scratch,view,camera)
+  scanned=true
   me[8]=x0;me[9]=y0
   camera.projectionMatrixInverse.copy(proj).invert()
 
   renderer.setRenderTarget(edges)
   passes.run(renderer,'surface',{
-   source:main.texture,zBuffer:main.depthTexture,objectVelocity:vectors?scratch.motion.texture:main.texture,
-   oldFromClip,pixel,inverseClip,lens,nearWeight:level===0?.88:.99,quality:level,moving:vectors,valid
+   source:main.texture,zBuffer:main.depthTexture,objectVelocity:main.textures[1],
+   oldFromClip,pixel,inverseClip,lens,nearWeight:level===0?.88:.99,quality:level,valid
   })
   const previous=view.history[view.read],next=view.history[1-view.read]
   renderer.setRenderTarget(next)
@@ -312,7 +391,7 @@ export function createPipeline(renderer){
    source:next.texture,velocity:edges.textures[1],glow:level>0?glow.texture:next.texture,
    focus:studio&&level>0?Math.max(0,-viewMatrix[6]*1.45-viewMatrix[14]):0,
    shutter:reduced||!valid||!level?0:clamp(.00435/frameDt,.065,.53),
-   bloom:!level?0:night?.165:.083,quality:level,pixel,jitterShift,toneMappingExposure:night?.91:.81
+   bloom:!level?0:night?.165:studio?.083:.131,quality:level,pixel,jitterShift,toneMappingExposure:night?.91:.81
   })
   view.eye.copy(position);view.rotation.copy(quaternion)
   view.jitter.set(jx,jy)
@@ -320,7 +399,7 @@ export function createPipeline(renderer){
   view.valid=true;view.read=1-view.read;view.samples++
  }
  function finish(){
-  if(scanned)motion.finish()
+  moving=scanned?motion.finish():0
   renderer.setRenderTarget(null)
   renderer.setScissorTest(false)
   renderer.setClearColor(clear,baseClearAlpha)

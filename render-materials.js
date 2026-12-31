@@ -1,7 +1,7 @@
 // Linear lighting for the toy set. All probe and surface pixels are generated locally.
 // No fetches, LDR photographs or display-space grading between the lights and the lens.
 import * as T from './vendor/three.module.js'
-import {trackLighting,sparkResponse} from './render-accents.js'
+import {trackLighting,sparkResponse,pendantLighting} from './render-accents.js'
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
 const tau=Math.PI*2
@@ -182,8 +182,32 @@ const toon=`
    #ifdef GRAND_COURSE
     // Warm bounce off buildings below the overhead track and pipe.
     vec3 worldN=transformNormalByInverseViewMatrix(nonPerturbedNormal,viewMatrix);
+    #ifdef FINISHED_PART
+     // Indigo bounce outlines the pilot and wheel arches in warm pools.
+     float cool=max(0.,dot(worldN,vec3(-.811,.49,-.313)));
+     float thin=smoothstep(.38,.89,rim)*(.49+.73*cool);
+     outgoingLight+=vec3(.088,.222,.382)*thin*(1.-.81*smoothstep(.39,.84,material.roughness));
+    #endif
+    #ifdef LACQUER
+     // Box-projected practical lights on the varnish. Intersect the mirror
+     // ray with the actual ceiling diffuser plane, then broaden its footprint
+     // in proportion to surface roughness and reflected distance.
+     vec3 worldRay=transformDirectionByInverseViewMatrix(reflect(-geometryViewDir,normal),viewMatrix);
+     if(worldRay.y>.126&&coat>.01){
+      vec3 bodyPoint=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      float travel=max(0.,(156.7-bodyPoint.y)/worldRay.y);
+      vec2 tile=vec2(104.,88.),start=vec2(-251.,-462.);
+      vec2 p=bodyPoint.xz+worldRay.xz*travel;
+      vec2 center=start+tile*clamp(floor(.5+(p-start)/tile),vec2(0.),vec2(4.,7.));
+      vec2 span=vec2(15.72,7.1);
+      float spread=.87+travel*(.008+.265*pow2(material.roughness));
+      vec2 coverage=1.-smoothstep(span-spread,span+spread,abs(p-center));
+      float lobe=coverage.x*coverage.y/(1.+.0041*spread*spread);
+      outgoingLight+=vec3(6.79,6.95,7.17)*lobe*coat*(.041+.87*pow(rim,5.));
+     }
+    #endif
     float under=1.-smoothstep(-.65,.58,worldN.y);
-    outgoingLight+=diffuseColor.rgb*under*(1.-metalnessFactor)*vec3(.178,.163,.155);
+    outgoingLight+=diffuseColor.rgb*under*(1.-metalnessFactor)*vec3(.15,.132,.16);
    #endif
    #ifdef NEON_LIGHTS
     // Isolate the lantern, strip and rail pigments in the instanced night set.
@@ -222,7 +246,7 @@ const corrected=`
     vec3 strip=textureLod(practicalMap,reflectVec,roughnessToMip(roughness)*.88).rgb;
     return mix(envMapColor.rgb,strip,localProjection*.29)*envMapIntensity;`)
 
-function materialHook(m,style,hasSurface,floatTargets,night,large,projection,race){
+function materialHook(m,style,hasSurface,floatTargets,night,large,projection,race,pendant){
  const orig=m.onBeforeCompile,cache=m.customProgramCacheKey
  const tag=cache.call(m)
  const road=style==='road',scenery=style==='scenery',paint=style==='paint',pet=hasSurface&&!paint
@@ -258,7 +282,15 @@ function materialHook(m,style,hasSurface,floatTargets,night,large,projection,rac
      #include <map_fragment>`)
   }
   if(race&&(road||m.userData.tube))race.bind(shader)
+  pendant?.(shader)
   if(road){
+   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     // Polished conveyor rubber, with scuffed broad bands down each lane.
+     #ifdef USE_ROUGHNESSMAP
+       float lane=sin(12.56637*vRoughnessMapUv.x);
+       roughnessFactor*=.91-.095*lane*lane;
+     #endif`)
    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      #ifdef USE_ROUGHNESSMAP
@@ -272,13 +304,13 @@ function materialHook(m,style,hasSurface,floatTargets,night,large,projection,rac
      ${floatTargets?'gl_FragColor.a=clamp(material.roughness,.055,1.);':''}
     #endif`)
  }
- m.customProgramCacheKey=()=>[tag,'print',style,hasSurface,night,large,!!projection,!!m.userData.tube].join('|')
+ m.customProgramCacheKey=()=>[tag,'print',style,hasSurface,night,large,!!projection,!!pendant,!!m.userData.tube].join('|')
  m.needsUpdate=true
  return ()=>{m.onBeforeCompile=orig;m.customProgramCacheKey=cache}
 }
 
 export function createSurfaces(renderer,floatTargets){
- const maps=new Map(),probes=new Map()
+ const maps=new Map(),probes=new Map(),paper=pendantLighting()
  const restored=[],originals=[],converted=new Map(),patched=new Set()
  const cast=[],levels=[],lights=[]
  let race=null,originalEnv=null,environmentIntensity=1,shadowSize=0,atmosphere=null,sun=null
@@ -291,10 +323,11 @@ export function createSurfaces(renderer,floatTargets){
   shadow.mapSize.set(shadowSize,shadowSize)
   renderer.shadowMap.needsUpdate=true
  }
- function prepare(scene,night,mode,quality){
+ function prepare(scene,night,mode,quality,linkMotion){
   const large=mode==='showcase'||mode==='orbit'||mode==='skyway'
   const studio=mode==='preview'||mode==='garage'
   race=large?trackLighting(scene):null
+  const pendant=large?paper.collect(scene,restored):null
   const projection=floatTargets&&(studio||large)?{value:0}:null
   originalEnv=scene.environment
   environmentIntensity=scene.environmentIntensity
@@ -309,7 +342,7 @@ export function createSurfaces(renderer,floatTargets){
    atmosphere=scene.fog.clone()
    if(scene.fog.isFogExp2){
     scene.fog.density=large?.00175:studio?.023:night?.0098:.0078
-    if(large)scene.fog.color.setHex(0xad8679)
+    if(large)scene.fog.color.setHex(0x9f787e)
    }
   }else{
    atmosphere=null
@@ -318,7 +351,7 @@ export function createSurfaces(renderer,floatTargets){
   const key=sun=scene.children.find(l=>l.isDirectionalLight&&l.castShadow)
   if(key){
    if(large){
-    key.color.setHex(0xffe4c3)
+    key.color.setHex(0xffe7c9)
     const center=new T.Vector3(-34,32,-155)
     key.position.copy(key.position.clone().sub(key.target.position).normalize().multiplyScalar(645).add(center))
     key.target.position.copy(center);key.target.updateMatrixWorld()
@@ -348,16 +381,16 @@ export function createSurfaces(renderer,floatTargets){
    key.shadow.bias=large?-.000047:-.00017
    key.shadow.normalBias=large?.13:studio?.012:.044
    levels.push([key,key.intensity])
-   key.intensity=studio?2.58:large?3.19:night?2.64:3.06
+   key.intensity=studio?2.58:large?2.73:night?2.64:3.06
   }
   for(const light of scene.children){
    if(light.isHemisphereLight){
     levels.push([light,light.intensity])
     if(studio||large){
-     light.color.setHex(studio?0xfff3e5:0x96c9ff)
-     light.groundColor.setHex(studio?0xd69473:0xcbadab)
+     light.color.setHex(studio?0xfff3e5:0x87bdff)
+     light.groundColor.setHex(studio?0xd69473:0xd19293)
     }
-    light.intensity=floatTargets?(studio?.76:large?1.01:night?.57:.78):(night?1.52:2.05)
+    light.intensity=floatTargets?(studio?.76:large?.84:night?.57:.78):(night?1.52:2.05)
    }
   }
   scene.traverse(o=>{
@@ -398,7 +431,7 @@ export function createSurfaces(renderer,floatTargets){
      m.normalScale.setScalar(road?.53:paint?.108:wood?.33:.19)
     }
     m.roughnessMap??=textures.rough
-    const undo=materialHook(m,style,!!o.geometry.attributes.surface,floatTargets,night,large,projection,race)
+    const undo=materialHook(m,style,!!o.geometry.attributes.surface,floatTargets,night,large,projection,race,pendant)
     if(base.isMeshStandardMaterial)restored.push(()=>{
      undo()
      m.normalMap=oldNormal;m.roughnessMap=oldRough;m.normalScale.copy(scale)
@@ -411,18 +444,27 @@ export function createSurfaces(renderer,floatTargets){
    if(base.userData.noShadow||o.userData.noShadow)o.castShadow=false
    else if(!road&&!wood&&!base.isMeshStandardMaterial)o.castShadow=true
   })
+  linkMotion?.(scene)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.needsUpdate=true
   if(projection){
    const name=studio?'portrait':'counter'
-   if(!probes.has(name))probes.set(name,venueProbe(renderer,scene,large))
+   if(!probes.has(name)){
+    const stage=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,count:2})
+    renderer.setRenderTarget(stage)
+    renderer.compile(scene,new T.PerspectiveCamera())
+    renderer.setRenderTarget(null)
+    stage.dispose()
+    probes.set(name,venueProbe(renderer,scene,large))
+   }
    scene.environment=probes.get(name).texture
    scene.environmentIntensity=studio?.73:.77
    projection.value=1
    renderer.shadowMap.needsUpdate=true
   }
+  race?.shadows(key,restored)
  }
  function release(scene){
   for(const [o,base,m] of originals)if(o.material===m)o.material=base
@@ -437,5 +479,5 @@ export function createSurfaces(renderer,floatTargets){
   cast.length=levels.length=restored.length=originals.length=0
   converted.clear();patched.clear();race=null;sun=null;shadowSize=0
  }
- return {prepare,release,setQuality,update:camera=>race?.update(camera),stats:()=>({mapped:patched.size,meshes:cast.length,shadowSize,probes:probes.size})}
+ return {prepare,release,setQuality,update:camera=>race?.update(camera),stats:()=>({mapped:patched.size,meshes:cast.length,shadowSize,probes:probes.size,...(race?paper.stats():{})})}
 }

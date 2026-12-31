@@ -83,6 +83,29 @@ export function trackLighting(scene){
   if(o.userData.pet)feet.push(o)
   if(o.userData.effects&&o.geometry?.type==='SphereGeometry'&&o.material?.isMeshStandardMaterial)shots=o
  })
+ // Three can restrict a light's shadow camera to its own layers. The first
+ // split may have hidden a car that is right under another player's camera.
+ // Reuse that car's far silhouette in the key pass only, once per frame.
+ const proxies=[]
+ function shadows(key,restore){
+  if(!key)return
+  const layers=key.shadow.camera.layers,was=layers.mask
+  layers.enable(30)
+  for(const car of cars){
+   const distant=car.userData.far
+   if(!distant?.isMesh)continue
+   const proxy=new T.Mesh(distant.geometry,distant.material)
+   proxy.layers.set(30);proxy.visible=false;proxy.castShadow=true
+   proxy.matrixAutoUpdate=proxy.matrixWorldAutoUpdate=false
+   proxy.matrixWorld=distant.matrixWorld
+   proxy.name='Offscreen silhouette'
+   scene.add(proxy);proxies.push({car,proxy})
+  }
+  restore.push(()=>{
+   layers.mask=was
+   for(const p of proxies)p.proxy.removeFromParent()
+  })
+ }
  const uniforms={
   carCount:{value:0},originLength:{value:vectors(6)},directionWidth:{value:vectors(6)},throttle:{value:vectors(6)},
   helpers:{value:0},helper:{value:vectors(9)},
@@ -95,6 +118,7 @@ export function trackLighting(scene){
    .replace('#include <opaque_fragment>','outgoingLight=raceLight(outgoingLight);\n#include <opaque_fragment>')
  }
  function update(camera){
+  for(const {car,proxy} of proxies)proxy.visible=!car.visible&&!car.userData.rescuing
   eye.setFromMatrixPosition(camera.matrixWorld)
   let i=0
   for(const m of cars){
@@ -132,7 +156,7 @@ export function trackLighting(scene){
   }
   uniforms.shots.value=i
  }
- return {bind,update}
+ return {bind,update,shadows}
 }
 
 // Mark short-lived flashes as reactive. Their visible width is often a single
@@ -150,4 +174,175 @@ export function sparkResponse(m){
  m.customProgramCacheKey=()=>tag+'|spark'
  m.needsUpdate=true
  return ()=>{m.onBeforeCompile=hook;m.customProgramCacheKey=key;m.needsUpdate=true}
+}
+
+// A tiny, static world-space light grid for the warm paper pendants. Each
+// closed cell keeps every emitter whose falloff sphere touches the cell,
+// regardless of which player is looking. No sorting or reassignment on pans.
+const lanternShader=`
+uniform highp sampler3D paperGrid;
+uniform vec4 paperLantern[48];
+`
+const lanternLight=`
+ vec3 positionBar=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+ ivec3 cell=ivec3(floor((positionBar+vec3(312.,66.,558.))/12.));
+ if(all(greaterThanEqual(cell,ivec3(0)))&&all(lessThan(cell,ivec3(50,20,68)))){
+  ivec4 ids=ivec4(texelFetch(paperGrid,cell,0)*255.+.5);
+  for(int lamp=0;lamp<8;lamp++){
+   if(lamp==4)ids=ivec4(texelFetch(paperGrid,cell+ivec3(0,0,68),0)*255.+.5);
+   int id=ids[lamp%4]-1;
+   if(id<0)break;
+   vec4 pendant=paperLantern[id];
+   vec3 toPaper=pendant.xyz-positionBar;
+   float d2=max(.00001,dot(toPaper,toPaper));
+   float rho2=d2/(pendant.w*pendant.w);
+   if(rho2>=56.25)continue;
+   IncidentLight ray;
+   ray.direction=mat3(viewMatrix)*toPaper*inversesqrt(d2);
+   if(dot(geometryNormal,ray.direction)<=0.)continue;
+   // Inverse square with the luminous radius as a finite source. Broaden
+   // the GGX lobe by the angular extent of the paper rather than reflecting
+   // a pinprick, then let the surface's own metal and Fresnel respond.
+   float aperture=inversesqrt(1.+rho2);
+   float flux=18.7*aperture*aperture*(1.-smoothstep(15.,56.25,rho2));
+   ray.visible=true;
+   ray.color=vec3(1.,.368,.134)*flux;
+   PhysicalMaterial surface=material;
+   surface.roughness=sqrt(min(1.,material.roughness*material.roughness+.34*aperture));
+   RE_Direct_Physical(ray,geometryPosition,geometryNormal,geometryViewDir,
+    geometryClearcoatNormal,surface,reflectedLight);
+   #ifdef LACQUER
+    // The polished outer varnish resolves the actual lantern disk, distinct
+    // from the wider lobe of the colored enamel underneath. Convolve its
+    // solid angle with the clearcoat, attenuating as its angular size falls.
+    float clear=1.-smoothstep(.32,.55,material.roughness);
+    vec3 mirror=reflect(-geometryViewDir,geometryNormal);
+    float angle2=max(0.,2.*(1.-dot(ray.direction,mirror)));
+    float size2=aperture*aperture;
+    float width2=.00087+size2+1.62*pow4(material.roughness);
+    float footprint=size2*exp(-angle2/(1.05*width2))/width2;
+    float varnish=.043+.957*pow(1.-saturate(dot(geometryViewDir,geometryNormal)),5.);
+    reflectedLight.directSpecular+=vec3(12.24,6.85,2.91)*(footprint*clear*varnish*(1.-smoothstep(15.,56.25,rho2)));
+   #endif
+
+  }
+ }
+`
+
+export function pendantLighting(){
+ const w=50,h=20,d=68,bytes=new Uint8Array(w*h*d*8)
+ const grid=new T.Data3DTexture(bytes,w,h,d*2)
+ grid.name='Counter Escape • paper lantern grid'
+ grid.minFilter=grid.magFilter=T.NearestFilter
+ grid.generateMipmaps=false
+ const uniforms={paperGrid:{value:grid},paperLantern:{value:new Float32Array(48*4)}}
+ let count=0,overlap=0
+ function collect(scene,restore){
+  const positions=scene.children.find(o=>o.userData.lanterns)?.userData.lanterns
+  if(!positions?.length)return null
+  dressLights(scene,positions,restore)
+  count=Math.min(positions.length,48)
+  overlap=0;bytes.fill(0)
+  for(let j=0;j<count;j++){
+   const pos=positions[j]
+   uniforms.paperLantern.value.set(pos,j*4)
+   const x=(pos[0]+312)/12,y=(pos[1]+66)/12,z=(pos[2]+558)/12,r=pos[3]*.625
+   for(let k=Math.max(0,Math.floor(z-r));k<Math.min(d,z+r);k++){
+    const dz=Math.max(0,Math.abs(k+.5-z)-.5)
+    for(let v=Math.max(0,Math.floor(y-r));v<Math.min(h,y+r);v++){
+     const dy=Math.max(0,Math.abs(v+.5-y)-.5)
+     for(let u=Math.max(0,Math.floor(x-r));u<Math.min(w,x+r);u++){
+      const dx=Math.max(0,Math.abs(u+.5-x)-.5)
+      if(dx*dx+dy*dy+dz*dz>=r*r)continue
+      const start=4*((k*h+v)*w+u)
+      const second=start+4*w*h*d
+      let n=0
+      while(n<8&&bytes[n<4?start+n:second+n-4])n++
+      overlap=Math.max(overlap,n+1)
+      if(n<8)bytes[n<4?start+n:second+n-4]=j+1
+     }
+    }
+   }
+  }
+  grid.needsUpdate=true
+  return bind
+ }
+ function bind(shader){
+  Object.assign(shader.uniforms,uniforms)
+  shader.fragmentShader=lanternShader+shader.fragmentShader.replace('#include <lights_fragment_end>',
+   '#include <lights_fragment_end>\n'+lanternLight)
+ }
+ return {collect,stats:()=>({lanterns:count,lightOverlap:overlap})}
+}
+
+// The lantern material keeps the illustrated ribs while letting light fall
+// off through the curved paper. The same shader covers the shoji and roof
+// diffusers. Its coordinates are baked per panel, independent of the camera.
+const paperGlow=`
+ vec3 v=vPaperLocal.xyz;
+ float edge=dot(v.xy,v.xy);
+ if(vPaperLocal.w<1.5){
+  vec3 normalPaper=normalize(vec3(v.x,.32*v.y,v.z));
+  float heightPaper=abs(v.y)*.74074;
+  float facingPaper=abs(dot(normalPaper,normalize(vPaperEye)));
+  float litPaper=(1.-smoothstep(.21,.99,heightPaper))*(.18+.82*facingPaper);
+  float rib=1.-smoothstep(.068,.15,abs(fract(v.y*13.3333+.5)-.5));
+  float visiblePaper=1.-smoothstep(.1,.51,fwidth(v.y*13.3333));
+  float fibre=.97+.021*sin(v.y*133.)+.009*sin(v.y*76.+19.*v.x);
+  vec3 redPaper=outgoingLight*vec3(.83,.47,.31)*(.61+.58*facingPaper);
+  vec3 hotPaper=vec3(4.28,1.34,.29)*litPaper*litPaper+outgoingLight*.47*litPaper;
+  outgoingLight=(redPaper+hotPaper)*mix(1.,fibre-.097*rib,visiblePaper);
+ }else if(vPaperLocal.w<2.5){
+  float p=v.y+.31;
+  float lamp=exp(-.63*v.x*v.x-1.61*p*p);
+  float fibre=1.+.031*sin(v.y*114.+6.*v.x)+.016*sin(v.x*72.+v.y*157.);
+  vec3 orange=outgoingLight*vec3(.49,.21,.19)+vec3(.026,.009,.011);
+  outgoingLight=mix(orange,1.25*outgoingLight,lamp)*fibre;
+ }else{
+  outgoingLight*=.74+1.51*exp(-1.07*edge);
+ }
+`
+function dressLights(scene,positions,restore){
+ let paper
+ const emitters=[]
+ scene.traverse(mesh=>{
+  if(!mesh.isMesh||!mesh.material?.isMeshBasicMaterial)return
+  const part=mesh.name==='Paper lanterns'?1:mesh.name==='Warm paper screens'?2:mesh.name==='Paper ceiling lights'?3:0
+  if(!part)return
+  if(!paper){
+   paper=mesh.material.clone()
+   paper.customProgramCacheKey=()=>'paper light'
+   paper.onBeforeCompile=shader=>{
+    const vars='varying vec4 vPaperLocal; varying vec3 vPaperEye;\n'
+    shader.vertexShader=vars+'attribute vec4 paperLocal;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     #include <project_vertex>
+     vPaperEye=cameraPosition-(modelMatrix*vec4(transformed,1.)).xyz;
+     vPaperLocal=paperLocal;`)
+    shader.fragmentShader=vars+shader.fragmentShader.replace('#include <opaque_fragment>',paperGlow+'\n#include <opaque_fragment>')
+   }
+  }
+  const {position:p,uv}=mesh.geometry.attributes
+  const data=new Float32Array(p.count*4)
+  for(let j=0;j<p.count;j++){
+   if(part===1){
+    const x=p.getX(j),y=p.getY(j),z=p.getZ(j)
+    let best=Infinity
+    for(const a of positions){
+     const dx=x-a[0],dy=y-a[1],dz=z-a[2],q=dx*dx+dy*dy+dz*dz
+     if(q>=best)continue
+     best=q
+     data[4*j]=dx/a[3];data[4*j+1]=dy/a[3];data[4*j+2]=dz/a[3]
+    }
+   }else{
+    data[4*j]=uv.getX(j)*2-1;data[4*j+1]=uv.getY(j)*2-1
+   }
+   data[4*j+3]=part
+  }
+  mesh.geometry.setAttribute('paperLocal',new T.BufferAttribute(data,4))
+  emitters.push([mesh,mesh.material]);mesh.material=paper
+ })
+ if(paper)restore.push(()=>{
+  for(const [mesh,material] of emitters)mesh.material=material
+  paper.dispose()
+ })
 }

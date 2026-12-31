@@ -5,6 +5,7 @@ import {Batch,canvasTexture,ink,red,cream,brass,lemon} from './sky-paint.js'
 import {frame,markers as M,TAU,clamp,mix} from './sky-track.js'
 import {makeDish,plateKinds} from './sky-food.js'
 import {details,animateDetails} from './sky-details.js'
+import {printShop,banner,teaBar,tickets,hotplate,cook} from './sky-kitchen.js'
 
 const PI=Math.PI,{sin,cos}=Math
 const wood=0xd19052,edge=0x663f32,mahogany=0x552e25,indigo=0x182b51,stool=0xbf2936,iron=0x4a4f64,steel=0xb1c0c6,ceramic=0xffefd0
@@ -198,6 +199,7 @@ function noren(stage,x,y,z,w,h,yaw,n=5,words=[1,8,0,9,1]){
  }
  b.finish('Indigo noren')
  text.finish('Noren crests',false)
+ if(w/h>2.8&&w/h<5.6)banner(stage,x,y,z,w,h,yaw,n)
 }
 
 function island(stage,x,y,z,w,d,trim=red){
@@ -217,19 +219,32 @@ function island(stage,x,y,z,w,d,trim=red){
 }
 
 function stools(stage){
- for(const [x,z,n,dx,dz] of [[-165,-190,4,0,35],[-35,-165,4,0,37],[74,-298,7,0,42],[-94,-412,5,45,0],[-256,-211,5,0,43]]){
+ for(const [x,z,n,dx,dz,yaw] of [[-97,40,3,0,35,-PI/2],[-23,144,4,37,0,0],[74,-298,7,0,42,-PI/2],[-102,-456,3,0,41,-PI/2],[-256,-211,5,0,43,-PI/2]]){
   const b=new Batch(stage.root,stage.toy)
   for(let j=0;j<n;j++){
     const px=x+j*dx,pz=z+j*dz
-    b.origin(px,0,pz,j*.25)
+    b.origin(px,0,pz,yaw+.06*sin(j*3.81))
     b.cyl(iron,0,-57,0,12,1.5)
     b.cyl(steel,0,-31,0,2.4,52)
     b.cyl(iron,0,-35,0,8,1.3)
     b.cyl(mahogany,0,-6.7,0,14,3.15)
     b.cyl(stool,0,-3.88,0,13.8,4.2)
     b.cyl(0xef5652,0,-1.8,0,13.28,.71)
-    b.box(mahogany,0,1.18,12.7,18,18,2.19)
-    b.box(stool,0,8.77,12.11,21,7,4.05)
+    // Curved lacquer backrest, open below the cushion and edged in piping.
+    for(const d of [-1,1])b.box(steel,8.7*d,1.25,9.81,1.28,16.2,1.54,.12)
+    for(let step=0;step<5;step++){
+     const a=-.815+step*.326
+     const p=(r,h,da=0)=>[r*sin(a+da),h,r*cos(a+da)]
+     for(const r of [11.12,14.4]){
+      b.quad(stool,p(r,5.28),p(r,5.28,.326),p(r,11.96,.326),p(r,11.96))
+      b.quad(0xffa875,p(r,11.96),p(r,11.96,.326),p(r,12.42,.326),p(r,12.42))
+     }
+     for(const h of [5.28,12.42])b.quad(h===5.28?mahogany:0xee5652,p(11.12,h),p(11.12,h,.326),p(14.4,h,.326),p(14.4,h))
+     if(step===0||step===4){
+       const d=step===0?0:.326
+       b.quad(0xee5145,p(11.12,5.28,d),p(11.12,12.42,d),p(14.4,12.42,d),p(14.4,5.28,d))
+     }
+    }
   }
   b.finish('Counter stools').userData.serviceRange=168
  }
@@ -237,13 +252,18 @@ function stools(stage){
 
 function candles(stage){
  const positions=[
+  [-118,31.65,-176,5.1],[-82,31.65,-176,5.1],
   [-126,29,-119,4.6],[-74,29,-119,4.6],[-123,32,-90,6],[-77,32,-90,6],
   [-129,55,-39,7.1],[-44,59,-39,7.1],[-146,86,-18,10],[-24,92,-36,10],
   [-106,79,28,8.8],[-22,74,22,8.1],[31,74,95,6.5],[86,77,109,6.5],
-  [145,58,48,8.6],[101,56,36,7.3],[-170,42,-223,7.3],[-207,49,-79,7.3]
+  [145,58,48,8.6],[101,56,36,7.3],[-170,42,-223,7.3],[-207,49,-79,7.3],
+  [-109,69,-56,6.2],[-55,69,-56,6.2],
+  [-35,25,72,5.5],[9,24,45,5.35],[63,25.7,76,5.57],
+  [98,45,-414,6.4],[67,60,-426,6.6],[5,70,-419,6.5]
  ]
  for(let i=0;i<7;i++)positions.push([186,63,-37-i*47,6.3],[84,56,-39-i*47,6.3])
  for(let i=0;i<7;i++)positions.push([-92+i*36,91,-488,8.2])
+ stage.root.userData.lanterns=positions
  for(let k=0;k<positions.length;k+=9){
   const b=new Batch(stage.root,stage.toy),lit=new Batch(stage.root,stage.light)
   for(const [x,y,z,r] of positions.slice(k,k+9))lantern(b,lit,x,y,z,r)
@@ -259,9 +279,19 @@ function conveyor(stage,x,y,z,length,yaw,speed,count,scale=1){
   b.box(steel,d*8.51*scale,.31,0,.61,.64,length)
   b.box(0xe09c4a,d*8.51*scale,.66,0,.48,.13,length)
   const end=length*.5*d
-  b.box(ink,0,4.55,end,18*scale,11,3.3)
-  b.box(red,0,10.41,end,19*scale,1.56,4.1)
-  b.box(brass,0,8.87,end,18*scale,.72,3.61)
+  b.box(0x101022,0,4.55,end+1.74*d,18*scale,11,1.56)
+  for(const side of [-1,1]){
+    const u=side*8.39*scale
+    b.box(ink,u,4.55,end-2.02*d,1.17*scale,10.7,8.64)
+    b.box(red,u,4.89,end-6.4*d,1.31*scale,9.93,.69)
+    b.box(red,side*8.95*scale,4.89,end-1.69*d,.14,5.05,7.62)
+    b.box(cream,side*9.08*scale,4.89,end-1.69*d,.15,.43,6.16)
+    for(const h of [1.54,8.03])b.dot(brass,u,h,end-6.76*d,.36,.36,.21)
+  }
+  b.box(red,0,10.41,end-2.02*d,19*scale,1.56,9.43)
+  b.box(brass,0,9.03,end-2.02*d,18.4*scale,.94,9.04)
+  b.box(ink,0,10.41,end-6.81*d,8.83,1.86,.42)
+  for(let k=-1;k<=1;k++)b.box(k===1?0x44efb4:cream,k*2.51,10.41,end-7.03*d,1.57,.64,.28)
  }
  for(let d=-length/2;d<length/2;d+=3.2){
    const r=8.4*scale
@@ -289,37 +319,21 @@ function kitchen(stage){
    b.cyl(iron,x,6.16,0,7.55,1.31)
    b.box(steel,x,-7,13.5,18,17,.69)
    b.cyl(red,x,-6,14.5,2.35,2.64,PI/2)
-   addFood(stage,i%2?'miso':'tea',28+x,6.82,29,i%2?1.01:1.4,0)
+   if(i===-3||i===2)addFood(stage,'miso',28+x,6.82,29,1.18,0)
  }
  b.box(iron,0,41,0,165,2,26)
  b.box(steel,0,46,0,150,9,19)
  for(let j=0;j<3;j++)b.box(steel,-53+j*53,96,0,21,103,19)
  lit.box(0xffe45e,0,39.78,1,146,.92,14)
+ for(const side of [-1,1]){
+  b.box(indigo,0,45,side*12.1,163,8,1.12)
+  b.box(red,0,42,side*12.69,162,.45,.15)
+  for(let k=-5;k<=5;k++)b.box(brass,k*14,46,side*12.69,8,.55,.25)
+ }
  b.finish('Hot kitchen and extractor');lit.finish('Burners',false)
+ tickets(stage);hotplate(stage)
 }
 
-function bar(stage){
- const b=new Batch(stage.root,stage.toy).origin(6,0,-509)
- const lit=new Batch(stage.root,stage.light).origin(6,0,-509)
- const rand=random(123)
- b.box(indigo,0,25,0,285,225,6)
- for(let i=0;i<4;i++){
-   const y=2+i*28
-   b.box(edge,0,y,7,270,2.51,20.4)
-   lit.box(0xffba63,0,y+2,7.7,269,2.22,15.2)
-   for(let j=0;j<21;j++){
-    const x=-117+j*11.62
-    const top=11+5.1*rand(),col=[0x1b6654,0x42497f,0xad5425,0x447faa,0x255e45][Math.floor(rand()*5)]
-    b.box(col,x,y+top*.5+2.99,9,7.8,top,7.66)
-    b.box(col,x,y+top+5.15,9,3.78,5.64,3.65)
-    b.box(j%2===0?brass:red,x,y+top+8.01,9,4.31,1.71,4.31)
-    b.box(j%3===0?cream:j%3===1?red:lemon,x,y+top*.5+3.46,12.76,5.02,7,.64)
-    b.box(ink,x+.08,y+top*.5+3.46,13.13,1.56,4.5,.35)
-   }
- }
- b.finish('Tea and soda display')
- lit.finish('Backlit shelves',false)
-}
 function delivery(stage){
  // Bright, numbered cubbies give the transparent tube a stable vertical cue.
  const b=new Batch(stage.root,stage.toy).origin(183,0,-182)
@@ -379,6 +393,7 @@ export function buildVenue(stage){
  stage.timber=woodMaterial()
  stage.light=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});stage.light.color.multiplyScalar(1.8)
  stage.boards=boardsMaterial()
+ stage.prints=printShop()
  stage.food=[];stage.steam=[]
  ceiling(stage)
  wall(stage,-18,249,584,0)
@@ -400,13 +415,15 @@ export function buildVenue(stage){
  noren(stage,-134,69,-320,157,51,PI,4,[6,4,1,10])
  noren(stage,168,99,-199,261,41,PI/2,7,[8,9,5,10,14,11,15])
  noren(stage,-253,73,-146,236,54,-PI/2,6,[1,6,2,14,13,3])
- candles(stage);kitchen(stage);bar(stage);delivery(stage)
+ noren(stage,26,42,163,178,25,0,7,[1,2,10,0,8,2,1])
+ noren(stage,-17,91,-392,132,38,PI,5,[3,9,1,8,3])
+ candles(stage);kitchen(stage);teaBar(stage);delivery(stage)
  conveyor(stage,-121,13.78,-131,140,0,-6.7,8)
  conveyor(stage,-79,13.78,-140,122,0,7.2,7)
  conveyor(stage,103,10.4,-181,345,0,11,16)
  conveyor(stage,150,10.4,-181,345,0,-12.3,16)
  conveyor(stage,-211,6.26,-153,165,0,-8.3,8)
- conveyor(stage,26,5,84,186,PI/2,9.8,9)
+ conveyor(stage,21,5,84,166,PI/2,9.8,8)
  conveyor(stage,28,5.45,-466,174,PI/2,-6.4,9)
  for(const [kind,x,z,a,s] of [
   ['soy',-137,-143,.55,1.26],['tea',-135,-168,0,1.54],['miso',-63,-148,.5,1.26],
@@ -426,6 +443,7 @@ const matrix=new T.Matrix4(),q=new T.Quaternion(),yAxis=new T.Vector3(0,1,0),xyz
 export function animateVenue(stage,g){
  const t=g.t,cars=g.drivers
  animateDetails(stage,t)
+ cook(stage,t)
  for(const item of stage.food){
    let x=item.x,z=item.z,angle=item.angle,size=item.scale
    if(item.length){
@@ -433,7 +451,7 @@ export function animateVenue(stage,g){
     const l=(f+.5)%1
     const d=((l+1)%1-.5)*item.length
     x+=sin(item.yaw)*d;z+=cos(item.yaw)*d
-    size*=clamp((item.length*.5-Math.abs(d))/9,0,1)
+    size*=clamp((item.length*.5-Math.abs(d))/7.3,0,1)
    }
    item.cx=x;item.cz=z;item.size=size
  }

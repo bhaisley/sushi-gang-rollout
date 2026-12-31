@@ -2,24 +2,6 @@
 // to one player's render target. No atlas filtering across split boundaries.
 import * as T from './vendor/three.module.js'
 
-export const velocityVertex=`
-uniform mat4 lastModel;
-uniform mat4 lastVP;
-varying vec4 prevClip;
-void main(){
- prevClip=lastVP*lastModel*vec4(position,1.);
- gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-}`
-export const velocityFragment=`
-uniform sampler2D sceneDepth;
-uniform vec2 pixel;
-varying vec4 prevClip;
-void main(){
- vec2 uv=gl_FragCoord.xy*pixel;
- if(abs(gl_FragCoord.z-texture2D(sceneDepth,uv).r)>.000003)discard;
- gl_FragColor=vec4(.5+.5*prevClip.xy/max(.001,prevClip.w)-uv,prevClip.w,1.);
-}`
-
 const vertexShader=`
 precision highp float;
 in vec3 position; out vec2 uv;
@@ -49,7 +31,6 @@ uniform vec2 inverseClip;
 uniform vec4 lens;
 uniform float nearWeight;
 uniform int quality;
-uniform bool moving;
 uniform bool valid;
 float eyeDepth(float d){
  return 1./max(1.e-7,inverseClip.x*(1.-d)+inverseClip.y*d);
@@ -145,8 +126,9 @@ void main(){
  }
  layer=vec4(color,z);
  if(!valid){motion=vec4(0.);return;}
- vec4 obj=moving?texture(objectVelocity,uv):vec4(0.);
- if(obj.a>.5){motion=obj;return;}
+ vec4 obj=texture(objectVelocity,uv);
+ if(obj.a<-.5){motion=vec4(0.);return;}
+ if(obj.a>.5&&d<.999999){motion=obj;return;}
  // Camera motion from this view's exact current and previous clip transforms.
  vec4 prior=oldFromClip*(vec4(uv*2.-1.,d*2.-1.,1.)*z);
  motion=vec4(.5+.5*prior.xy/max(.001,prior.w)-uv,prior.w,1.);
@@ -348,7 +330,7 @@ export function createPrintPasses(){
    depthWrite:false,depthTest:false,blending:T.NoBlending,toneMapped:false})
  }
  const stages={
-  surface:make('Ink, contacts and motion',surface,{source:null,zBuffer:null,objectVelocity:null,oldFromClip:null,pixel:null,inverseClip:null,lens:null,nearWeight:1,quality:2,moving:false,valid:false}),
+  surface:make('Ink, contacts and motion',surface,{source:null,zBuffer:null,objectVelocity:null,oldFromClip:null,pixel:null,inverseClip:null,lens:null,nearWeight:1,quality:2,valid:false}),
   temporal:make('Temporal resolve',temporal,{source:null,history:null,velocity:null,pixel:null,jitterShift:null,quality:2,valid:false}),
   threshold:make('Radiance isolation',threshold,{source:null,pixel:null}),
   gaussian:make('Soft bloom',gaussian,{source:null,stride:null}),

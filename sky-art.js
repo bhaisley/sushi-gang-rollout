@@ -1,7 +1,8 @@
 import * as T from './vendor/three.module.js'
 import {buildVenue,animateVenue,focusVenue} from './sky-venue.js'
+import {routeSigns,changeLights} from './sky-signs.js'
 import {makeDish} from './sky-food.js'
-import {markers as M,frame,cycle,clamp,gap,mix,inPipe,widthAt,boostStrips,jumps,hazards,swingAt,TRACK_CHUNKS,lowRoute,highRoute,CIRCLE,TAU,gridLane} from './sky-track.js'
+import {markers as M,frame,advance,cycle,clamp,gap,mix,inPipe,widthAt,boostStrips,jumps,hazards,swingAt,TRACK_CHUNKS,lowRoute,highRoute,CIRCLE,TAU,gridLane,smooth} from './sky-track.js'
 import {Batch,sign,skyPlace,solidMaterial,surfaceMaterial,disposeTree,ink,navy,red,brass,lemon,cream,teal,pink} from './sky-paint.js'
 export {skyPlace}
 let current
@@ -193,26 +194,34 @@ function roadMarkings(stage){
 
 function portal(stage,s,label,color=red,width=12,branch=false){
  const p=frame(s,branch,0,s===0?-1.14:0)
- const b=new Batch(stage.root,stage.toy).at(p)
+ const top=new T.Group()
+ const posts=[]
+ stage.root.add(top)
  for(const d of [-1,1]){
+  const b=new Batch(stage.root,stage.toy).at(p)
   b.cyl(ink,width*d,3.5,0,.85,14)
   b.cyl(color,width*d,5.2,0,.89,9.1)
   for(let y of [1,1.64,7.8,9.2])b.cyl(brass,width*d,y,0,.99,.29)
+  b.box(ink,width*d,1.2,0,1.92,1.7,1.92)
+  posts.push({o:b.finish(label+' post'),x:width*d})
+ }
+ const b=new Batch(top,stage.toy).at(p)
+ for(const d of [-1,1]){
   b.box(color,width*d,10.3,0,3.3,1.72,1.68,0,0,.31*d)
   b.oval(brass,width*d,11.3,0,.69,.98,.69)
-  b.box(ink,width*d,1.2,0,1.92,1.7,1.92)
  }
  b.box(ink,0,10.36,0,width*2+5,.74,2.42)
  b.box(brass,0,9.84,0,width*2+4,.45,1.95)
  b.box(color,0,8.22,0,width*2+3,.55,1.45)
  b.box(ink,0,9.1,0,width*1.52,3.22,1.3)
  b.finish(label+' portal')
- sign(stage.root,anchor(p,0,8.74,-1.34),label,width*1.5,2.83)
+ sign(top,anchor(p,0,8.74,-1.34),label,width*1.5,2.83)
+ stage.portals.push({s,p,top,posts})
 }
 function architecture(stage){
  portal(stage,0,'COUNTER ESCAPE',red)
  portal(stage,M.loop-14,'CONVEYOR LOOP',0x267fb8)
- portal(stage,M.fork-14,'← CUT   /   DINING →',red,13)
+ portal(stage,M.fork-14,'← KITCHEN   /   DINING →',red,13)
  portal(stage,M.join+22,'RIDE THE WALLS',0x138bab,12)
  portal(stage,M.out+33,'TEA BAR',0x138bab,12)
  portal(stage,M.home+163,'LAST ORDER',red,12)
@@ -231,7 +240,7 @@ function architecture(stage){
 export function buildSky(scene,g){
  disposeSky(scene)
  const stage=current={scene,root:new T.Group(),road:surfaceMaterial(),short:surfaceMaterial('cut'),rubber:surfaceMaterial('pipe'),
-  toy:solidMaterial(),glow:solidMaterial(true),hazards:[]}
+  toy:solidMaterial(),glow:solidMaterial(true),hazards:[],portals:[]}
  stage.pipe=new T.MeshStandardMaterial({transparent:true,opacity:.25,roughness:.17,metalness:.13,color:0x91dcff,
   side:T.DoubleSide,depthWrite:false})
  stage.pipe.forceSinglePass=true;stage.pipe.userData.noShadow=true;stage.pipe.userData.tube=true
@@ -241,7 +250,7 @@ export function buildSky(scene,g){
    const count=Math.ceil(c.count/184)
    for(let j=0;j<count;j++)roadGeometry(stage,c,mix(c.s,c.end,j/count),mix(c.s,c.end,(j+1)/count))
  }
- roadMarkings(stage);architecture(stage);buildVenue(stage)
+ roadMarkings(stage);architecture(stage);routeSigns(stage);buildVenue(stage)
  skyUpdate(g,0)
 }
 export function disposeSky(scene){
@@ -252,6 +261,7 @@ export function disposeSky(scene){
 export function skyUpdate(g,dt){
  if(!current||!g.sky)return
  animateVenue(current,g)
+ changeLights(current,g)
  for(const {pivot,s,branch,j} of current.hazards){
    const p=frame(s,branch,swingAt(j,g.t))
    skyPlace(pivot,p)
@@ -260,19 +270,88 @@ export function skyUpdate(g,dt){
 }
 
 const cameras=new WeakMap()
-const A=new T.Vector3(),U=new T.Vector3(),F=new T.Vector3(),L=new T.Vector3(),look=new T.Vector3(),a0=new T.Vector3()
+export function focusDemo(c,width){
+ if(!current)return
+ focusVenue(current,c,width)
+ for(const {top,posts} of current.portals){
+  top.position.set(0,0,0);top.visible=true
+  for(const {o} of posts)o.visible=true
+ }
+ current.startLamps.visible=current.pods.visible=true
+ for(const {pivot} of current.hazards)pivot.visible=true
+}
+// Move each overhead crest out through the top of THIS viewport before the
+// camera passes the beam. A split-screen rival still sees the normal gate.
+function protectChase(stage,p){
+ const facing=Math.cos(p.yaw||0)<0?-1:1
+ const crash=p.launch||p.dead
+ for(const gate of stage.portals){
+   const ahead=gap(p.s,gate.s)*facing
+   const near=ahead>-19&&ahead<11
+   const lift=near?5.1*smooth((11-ahead)/12):0
+   const {ux,uy,uz}=gate.p
+   gate.top.position.set(lift*ux,lift*uy,lift*uz)
+   gate.top.visible=!(near&&(ahead<-.5||crash||ahead<8&&Math.abs(Math.sin(p.yaw||0))>.41))
+   let clear=true
+   for(const {o,x} of gate.posts){
+     o.visible=!(near&&ahead<3&&Math.abs(p.lane-x)<(crash?8:5.1))
+     clear=clear&&o.visible
+   }
+   if(gate.s===0)stage.startLamps.visible=stage.pods.visible=clear
+ }
+ for(const item of stage.hazards){
+   const d=gap(p.s,item.s)*facing
+   item.pivot.visible=!(d<1.2&&d>-14&&!!item.branch===!!p.branch&&
+     Math.abs(swingAt(item.j,stage.time)-p.lane)<(crash?12:5))
+ }
+ if(crash){
+  const m=cycle(p.s)
+  for(const {o,start,end} of stage.arrowBoards)if(m>start-15&&m<end+15)o.visible=false
+ }
+}
+const A=new T.Vector3(),U=new T.Vector3(),F=new T.Vector3(),L=new T.Vector3(),look=new T.Vector3()
+const sight={},behind={}
+// When turning across a lane the chase camera can reach the neighbouring
+// counter before the tyres reach the curb. Follow the actual ribbon back
+// through the fork and move the camera inward and up by just the excess.
+function keepClear(position,p,back){
+ const s=cycle(p.s)
+ if(s>M.pipe&&s<M.out)return
+ sight.s=p.s;sight.branch=p.branch;sight.lane=p.lane
+ advance(sight,-back/clamp(1-p.kl*p.lane,.66,1.57))
+ const m=cycle(sight.s)
+ if(m>M.pipe&&m<M.out)return
+ const a=frame(sight.s,sight.branch,0,0,behind)
+ const side=(position.x-a.x)*a.lx+(position.y-a.y)*a.ly+(position.z-a.z)*a.lz
+ const margin=widthAt(m,sight.branch)-.26
+ const excess=Math.abs(side)-margin
+ if(excess>0){
+  const d=-Math.sign(side)*excess
+  position.x+=a.lx*d;position.y+=a.ly*d;position.z+=a.lz*d
+  position.addScaledVector(U,excess*.69)
+ }
+ // The downhill face of the conveyor loop stands immediately beside the
+ // banked dining bridge. Lift along the bank while clearing its rollers.
+ const bridge=smooth(1-Math.abs(m-M.city-167)/56)
+ const dz=-11.44-16*(1-bridge)-position.z
+ if(bridge&&dz>0){
+  position.z+=dz;position.y+=dz*(.27-U.z/U.y)
+  return true
+ }
+ return excess>0
+}
 export function skyCamera(c,p,g,dt,width,height,j=0){
  let state=cameras.get(c)
- const cut=!state||state.g!==g||state.i!==p.i||state.cutID!==p.cutID||Math.abs(state.s-p.s)>26
+ const rawYaw=(p.yaw||0)*(g.cfg.assist!==false?.53:1)
+ const cut=!state||state.g!==g||state.i!==p.i||state.cutID!==p.cutID||Math.abs(state.s-p.s)>26||state.rescue!==!!p.dead
  if(cut){
-   state={g,i:p.i,cutID:p.cutID,roll:0,yaw:p.yaw||0,zoom:0}
+   state={g,i:p.i,cutID:p.cutID,rescue:!!p.dead,yaw:rawYaw,zoom:0}
    cameras.set(c,state);c.userData.cut=true
  }
  state.s=p.s
  const aspect=width/height,truck=p.model===2||p.model===4
  const fast=clamp((Math.abs(p.v)-15)/62,0,1),boost=clamp(p.boost*3,0,1)
  state.zoom=mix(state.zoom,fast+boost*.42,1-Math.exp(-dt*7))
- const rawYaw=(p.yaw||0)*(g.cfg.assist!==false?.53:1)
  state.yaw+=Math.atan2(Math.sin(rawYaw-state.yaw),Math.cos(rawYaw-state.yaw))*(1-Math.exp(-dt*9))
  const cy=Math.cos(state.yaw),sy=Math.sin(state.yaw)
  A.set(p.x,p.y,p.z)
@@ -283,12 +362,25 @@ export function skyCamera(c,p,g,dt,width,height,j=0){
  const back=p.dead?8.5:(truck?9.7:9.08)*(aspect<1.05?1.16:1)
  const lift=p.dead?3.5:(truck?5.98:5.4)
  c.position.copy(A).addScaledVector(U,lift).addScaledVector(F,-back)
+ const constrained=keepClear(c.position,p,back*cy)
  c.up.copy(U)
- look.copy(A).addScaledVector(F,p.dead?0:4.4).addScaledVector(U,p.dead?1.3:1.53)
+ if(constrained){
+   // Preserve the screen height of the pilot as the camera swings up
+   // during a manual U-turn. Blend toward the nose at a bird's-eye angle
+   // to keep the horizon from flipping when the lens is directly above it.
+   const depth=A.dot(F)-c.position.dot(F)
+   c.up.addScaledVector(F,clamp(1-depth/back,0,1.52)).normalize()
+ }
+ look.copy(A).addScaledVector(F,p.dead||constrained?0:4.4).addScaledVector(U,p.dead?1.3:1.53)
  c.lookAt(look)
+ if(constrained&&!p.dead)c.rotateX(Math.atan2(lift-1.53,back)-Math.atan2(lift-1.53,back+4.4))
  c.clearViewOffset()
  c.near=p.dead?2.35:2.25;c.far=610;c.aspect=aspect
  c.fov=p.dead?50:57.5+state.zoom*10.8
  c.updateProjectionMatrix()
- if(current)focusVenue(current,c,width)
+ if(current){
+   current.time=g.t
+   focusVenue(current,c,width)
+   protectChase(current,p)
+ }
 }

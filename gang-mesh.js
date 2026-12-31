@@ -3,9 +3,9 @@
 import * as T from './vendor/three.module.js'
 
 export const PI=Math.PI, TAU=2*PI
-export const ink=0x15132d, charcoal=0x211f38, white=0xfff9e8, blush=0xff7361, gold=0xffb11b, neon=0x31e2ff
+export const ink=0x15132d, white=0xfff9e8, blush=0xff7361, gold=0xffb11b, neon=0x31e2ff
 export const plush=[.63,.015], vinyl=[.32,.04], enamel=[.25,.36], chrome=[.23,.85], lens=[.13,.14], glass=[.12,.62], rubber=[.83,.02]
-export const V=(...v)=>new T.Vector3(...v)
+const V=(...v)=>new T.Vector3(...v)
 export const group=(parent,x=0,y=0,z=0)=>{
  const g=new T.Group();parent?.add(g);g.position.set(x,y,z);return g
 }

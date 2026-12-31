@@ -1,10 +1,10 @@
 // Six original three-dimensional sculpts. Geometry is shared by all members of
 // a cheering family, and the animated hero keeps separate eyes and hands.
 import * as T from './vendor/three.module.js'
-import {PI,TAU,Sculpt,group,material,tint,blend,ink,white,blush,gold,neon,plush,vinyl,lens,chrome,enamel} from './gang-mesh.js'
-import {crewFaces,rescueFace} from './gang-faces.js'
+import {PI,TAU,Sculpt,group,material,tint,blend,white,blush,gold,neon,plush,vinyl,lens,chrome,enamel} from './gang-mesh.js'
+import {crewFaces,rescueFace,setExpression} from './gang-faces.js'
 
-const coral=0xff4b20, ruby=0xc72929, butter=0xffdb90, choco=0x31171e
+const coral=0xff4b20, ruby=0xc72929, choco=0x31171e
 const green=0x29982b, spring=0x59c136
 const {sin,cos,abs,max,min,pow,sqrt}=Math
 const signPow=(n,e)=>Math.sign(n)*pow(abs(n),e)
@@ -47,18 +47,19 @@ function happyFace(ctx,x,y,z,r,iris,depth){
  }
  if(ctx.crew)return
  // Open smile with raised corners.
+ const voice=ctx.voice||b
  const smile=(t,q)=>{
   const top=.553+.103*sin(PI*t),bottom=.589+1.026*pow(max(0,sin(PI*t)),.52)
   const a=x+r*1.478*(t-.5)
   return [a,y-r*(top+(bottom-top)*q),depth(a)+.02]
  }
- b.grid(ctx.tiny?6:12,ctx.tiny?1:3,(u,v)=>smile(u,1-v),0x541b24)
+ voice.grid(ctx.tiny?6:12,ctx.tiny?1:3,(u,v)=>smile(u,1-v),0x541b24)
  if(ctx.tiny)return
- b.grid(8,3,(u,v)=>{
+ voice.grid(8,3,(u,v)=>{
   const a=smile(.18+.64*u,.997-v*.364*sin(PI*u))
   a[2]+=.004;return a
  },0xff7b81)
- b.tube(seq(12,t=>smile(t,0)),.008,darkInk,plush,4)
+ voice.tube(seq(12,t=>smile(t,0)),.008,darkInk,plush,4)
 }
 function knowingEye(e,x,y,z,a,sclera,upper,r,depth=1){
  e.push(x,y,z,0,0,a,1,1,depth)
@@ -86,7 +87,7 @@ function slyFace(ctx,x,y,r,cap){
   e.tube([[.051,.123,.012],[.157,.193,.006],[.239,.162,-.029]],[.013,.019,.008],0x5f2b0d)
  })
  const b=ctx.body
- if(!ctx.crew)b.tube(seq(10,t=>{
+ if(!ctx.crew)(ctx.voice||b).tube(seq(10,t=>{
   const a=x-.086+.19*t,v=y-.145+.09*t-.044*sin(PI*t)
   return [a,v,faceZ(a,v)+.008]
  }),[.007,.011,.011,.012,.012,.013,.012,.012,.011,.006],choco)
@@ -114,7 +115,7 @@ function nori(ctx){
  const nx=ctx.tiny?11:28,ny=ctx.tiny?14:37
  for(let side of sides){
   const leafTone=(u,v)=>{
-   const edge=max(abs(2*u-1),abs(2*v-1)),band=sin(19*u+sin(9*v)*1.82)+.32*sin(53*u-v*22)
+   const band=sin(19*u+sin(9*v)*1.82)+.32*sin(53*u-v*22)
    return tint(blend(0x0c5628,0x36aa22,.48+.324*band+.138*cos(v*8)),1.05+.18*cos(64*u-9*v)+.14*sin(53*v))
   }
   b.grid(nx,ny,(u,v)=>f(u,v,side),leafTone,plush,{reverse:side<0})
@@ -257,23 +258,26 @@ function rootShape(ctx,ebi){
   a.oval(.086,-.194,.202,.091,.085,.101,skin)
  })
 }
+function sweep(a,points,widths,density,c){
+ if(a.simple){a.tube(points,widths,c,vinyl,9);return}
+ const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+ const n=(points.length-1)*density+1
+ const shape=seq(n,t=>curve.getPoint(t).toArray())
+ const radii=seq(n,t=>{
+  const k=t*(widths.length-1),i=Math.floor(k)
+  return widths[i]+((widths[i+1]??widths[i])-widths[i])*(k-i)
+ })
+ a.tube(shape,radii,c,vinyl,12)
+}
+function thumb(a){
+ sweep(a,[[-.094,.078,0],[.041,.121,.044],[.104,.213,.069],[.134,.325,.059],[.102,.463,.044]], [.137,.148,.123,.088,.009],3,coral)
+}
 function pincer(a,small=false){
  // Full pincers have a rigid crescent and a blunt, hinged second jaw.
- const sweep=(points,widths,density,c)=>{
-  if(a.simple){a.tube(points,widths,c,vinyl,9);return}
-  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-  const n=(points.length-1)*density+1
-  const shape=seq(n,t=>curve.getPoint(t).toArray())
-  const radii=seq(n,t=>{
-   const k=t*(widths.length-1),i=Math.floor(k)
-   return widths[i]+((widths[i+1]??widths[i])-widths[i])*(k-i)
-  })
-  a.tube(shape,radii,c,vinyl,12)
- }
  a.oval(-.013,.099,.011,.201,.194,.161,coral,vinyl,14,8)
- sweep([[-.02,.08,0],[-.142,.122,.003],[-.211,.233,.005],[-.244,.36,.019],[-.21,.524,.035],[-.131,.651,.034],[-.019,.736,.023],[.064,.733,.014]],
+ sweep(a,[[-.02,.08,0],[-.142,.122,.003],[-.211,.233,.005],[-.244,.36,.019],[-.21,.524,.035],[-.131,.651,.034],[-.019,.736,.023],[.064,.733,.014]],
   [.137,.17,.174,.152,.128,.095,.058,.009],2,small?ruby:coral)
- sweep([[-.094,.078,0],[.041,.121,.044],[.104,.213,.069],[.134,.325,.059],[.102,.463,.044]], [.137,.148,.123,.088,.009],3,coral)
+ if(a.simple||small)thumb(a)
  if(!a.simple){
   for(let [x,y] of [[-.068,.323],[-.086,.45],[-.048,.551],[.003,.64]])a.oval(x,y,.026,.038,.051,.054,ruby,vinyl,8,5)
   a.tube([[-.31,.237,.133],[-.314,.37,.151],[-.293,.484,.131],[-.202,.609,.102],[-.115,.688,.089]], [.009,.018,.017,.012,.002],0xff925e)
@@ -305,13 +309,22 @@ function kani(ctx){
   knowingEye(e,-.194,-.008,.017,-.18,0xffffdf,coral,.168)
   knowingEye(e,.194,.049,.021,.414,0xffffdf,coral,.168)
  })
- if(!ctx.crew)b.tube(seq(10,t=>[-.041+t*.18,-.051+.02*t-.028*sin(PI*t),.427]),.012,choco)
- ctx.part('left',-.411,-.183,.16,a=>{
+ if(!ctx.crew)(ctx.voice||b).tube(seq(10,t=>[-.041+t*.18,-.051+.02*t-.028*sin(PI*t),.427]),.012,choco)
+ const claw=ctx.part('left',-.411,-.183,.16,a=>{
   a.oval(-.097,.061,.07,.168,.176,.142,ruby)
   a.push(-.197,.094,.097,-.075,0,-.178,1.089,1.086,1.081)
   pincer(a)
   a.pop()
  })
+ if(claw){
+  const finger=new Sculpt()
+  thumb(finger)
+  const jaw=finger.mesh(claw,claw.material)
+  jaw.name='jaw'
+  jaw.position.set(-.197,.094,.097)
+  jaw.rotation.set(-.075,0,-.178,'YXZ')
+  jaw.scale.set(1.089,1.086,1.081)
+ }
  ctx.part('right',.46,-.159,.02,a=>{
   a.tube([[0,0,0],[.134,-.022,.024],[.219,-.131,.131]],.079,ruby)
   a.push(.229,-.137,.147,-.245,.2,-2.648,.57,.494,.611);pincer(a,true);a.pop()
@@ -365,17 +378,30 @@ function fillings(b){
 }
 function maki(ctx){
  const b=ctx.body
- const rings=[[-.689,.514],[-.664,.608],[-.59,.651],[-.505,.661],[.483,.661],[.556,.651],[.598,.623],[.601,.599],[.512,.595]]
+ // The toasted wrap folds over itself on the back of the roll. Break up
+ // the large cylindrical highlight with small ridges under the paper grain.
+ const rings=[[-.689,.514],[-.664,.608],[-.59,.651],[-.505,.661]]
+ if(!ctx.tiny)for(let i=1;i<13;i++)rings.push([-.505+i*.076,.661])
+ rings.push([.483,.661],[.556,.651],[.598,.623],[.601,.599],[.512,.595])
+ const wrap=(a,y,r)=>{
+  const mask=max(0,.26-.74*cos(a))*ease(.57,.47,abs(y))
+  const seam=a-PI-.438+.182*y
+  const overlap=max(0,1-abs(seam)*11)
+  const crinkle=.009*sin(17*a+y*13)+.005*cos(29*a+sin(y*16))+.004*sin(47*a+y*56)
+  return r+mask*(crinkle+.025*overlap)
+ }
  b.grid(ctx.tiny?14:36,rings.length-1,(u,v)=>{
   const [y,r]=rings[Math.round(v*(rings.length-1))]
-  return [r*sin(u*TAU),y,r*.925*cos(u*TAU)]
- },(u,v)=>tint(0x201e29,.93+.195*sin(56*u)+.107*cos(v*35+u*19)),plush,{wrapX:true})
- if(!ctx.tiny)for(let j=0;j<38;j++){
-  const angle=h(j+14)*4.65+.819,y=-.45+.87*h(j+61)
-  b.tube(seq(6,t=>{
-   const a=angle+.006*sin(t*12+j)+t*.022
-   return [.659*sin(a),y+t*.08,.614*cos(a)]
-  }),[.003,.005,.009,.008,.006,.002],j%3?0x2f2a37:0x18141d,plush,3)
+  const a=u*TAU,w=wrap(a,y,r)
+  return [w*sin(a),y,w*.925*cos(a)]
+ },(u,v)=>tint(0x201e29,1+.196*sin(56*u+v*7)+.183*cos(v*35+u*19)),plush,{wrapX:true,tileX:3})
+ if(!ctx.tiny)for(let j=0;j<17;j++){
+  const angle=h(j+14)*4.65+.819,y=-.45+.79*h(j+61)
+  b.tube(seq(4,t=>{
+   const a=angle+.009*sin(t*9+j)+t*.059
+   const z=y+t*(.073+.074*h(j+7)),r=wrap(a,z,.663)
+   return [r*sin(a),z,r*.929*cos(a)]
+  }),[.004,.013,.009,.003],j%4?0x353143:0x171728,plush,3)
  }
  b.rod([0,-.691,0],[0,-.61,0],.57,darkInk,plush,14)
  b.push(0,0,0,0,0,0,1,1,.924)
@@ -407,9 +433,9 @@ function maki(ctx){
    a.oval(s*.145,.013,.083,.103,.119,.13,white,plush)
   })
  }
- b.rod([.549,.461,.281],[.648,.435,.286],.021,gold,chrome,7)
- ctx.part('crest',.631,.434,.285,a=>{
-  a.push(.032,-.188,.012,0,.49,0,1.106,1.08,1.113)
+ b.rod([.549,.461,.281],[.716,.456,.233],.023,gold,chrome,7)
+ ctx.part('crest',.699,.453,.234,a=>{
+  a.push(.031,-.205,.006,0,.421,0,1.238,1.215,1.184)
   crabCharm(a)
   a.pop()
  })
@@ -426,9 +452,10 @@ function same(ctx){
  b.oval(0,.411,.194,.37,.177,.276,blue,vinyl,18,10)
  b.oval(0,.315,.251,.399,.141,.253,ice,vinyl,22,11)
  const mouth=(x,y)=>[x,.272+.092*(x/.30)**2-y*(.14-.12*(x/.30)**2),.519-.945*x*x-.059*y*y]
- if(!ctx.crew)b.grid(16,5,(u,v)=>mouth((u-.5)*.593,1-v),0x531c32,plush)
- if(!ctx.crew)b.tube(seq(17,t=>mouth((t-.5)*.597,0)),seq(17,t=>.006+.008*sin(PI*t)),0x33192c)
- if(!ctx.crew)b.grid(9,4,(u,v)=>{
+ const voice=ctx.voice||b
+ if(!ctx.crew)voice.grid(16,5,(u,v)=>mouth((u-.5)*.593,1-v),0x531c32,plush)
+ if(!ctx.crew)voice.tube(seq(17,t=>mouth((t-.5)*.597,0)),seq(17,t=>.006+.008*sin(PI*t)),0x33192c)
+ if(!ctx.crew)voice.grid(9,4,(u,v)=>{
   const x=(u-.5)*.29
   const p=mouth(x,1-v*.35*(1-(x/.151)**2))
   p[2]+=.009;return p
@@ -436,7 +463,7 @@ function same(ctx){
  if(!ctx.crew)for(let j=-3;j<=3;j++){
   const x=j*.072
   const line=(dx,y)=>{let v=mouth(x+dx,y);v[2]+=.009;return v}
-  b.face([line(-.033,0),line(0,.279+(j%2?0:.092)),line(.033,0)],0xffffff,lens)
+  voice.face([line(-.033,0),line(0,.279+(j%2?0:.092)),line(.033,0)],0xffffff,lens)
  }
  for(let s of sides){
   b.oval(s*.072,.399,.462,.014,.011,.011,navy,vinyl,7,4)
@@ -506,8 +533,8 @@ function same(ctx){
 // Hands are fitted to the turning rim at runtime; expressive non-driving
 // hands, e.g. Ebi's cup and Wasabi's raised finger, remain free to gesture.
 export const wheelMount=[
- [.266,-.292,.348], [.269,-.309,.455], [.274,-.251,.498],
- [.277,-.318,.452], [.318,-.401,.601], [.248,-.107,.398]
+ [.266,-.319,.348], [.269,-.309,.455], [.274,-.216,.474],
+ [.277,-.318,.452], [.318,-.344,.581], [.248,-.107,.398]
 ]
 const drivingArm=(id,key)=>key==='right'||key==='left'&&(id===0||id===4||id===5)
 function pilotArm(a,id,key,x,y,z){
@@ -541,17 +568,27 @@ const rimTarget=new T.Vector3(),inverseHead=new T.Quaternion(),wristTurn=new T.Q
 const extend=new T.Matrix4(),gesture=new T.Quaternion()
 // Rotate the shoulder and stretch only down the arm's original length axis.
 // This preserves the bent elbows and avoids a skinned draw for every mitten.
-export function steerPet(pet,rim,weight){
+export function steerPet(pet,rim,grip){
  const {hands}=pet.userData
  if(!hands)return
  const radius=wheelMount[pet.userData.id][0]
  inverseHead.copy(pet.quaternion).invert()
  for(const data of hands){
-  const {arm,side,rest,length}=data
+  const {arm,side,rest,length,target,reach}=data
+  const weight=reach+grip*(1-reach)
   if(weight<=.001){arm.matrixAutoUpdate=true;continue}
   arm.matrixAutoUpdate=false
   rimTarget.set(radius*side,0,0).multiply(rim.scale).applyQuaternion(rim.quaternion).add(rim.position)
-    .sub(pet.position).applyQuaternion(inverseHead).divide(pet.scale).sub(arm.position)
+    .sub(pet.position).applyQuaternion(inverseHead).divide(pet.scale)
+  if(reach){
+   rimTarget.lerp(target,reach/weight)
+   // Sweep beside the cheek on the way over the windscreen. The wider roll
+   // needs an extra hand-width of clearance during a shoulder check.
+   const arc=reach*(1-reach)*4
+   rimTarget.y+=arc*(pet.userData.id===4?.216:.169)
+   rimTarget.x+=side*arc*(pet.userData.id===4?.193:pet.userData.id===5?.106:.151)
+  }
+  rimTarget.sub(arm.position)
   const k=(rimTarget.length()/length-1)*weight
   wristTurn.setFromUnitVectors(rest,rimTarget.normalize())
   gesture.copy(arm.quaternion).slerp(wristTurn,weight)
@@ -610,16 +647,19 @@ export function distantPilot(b,id){
 function build(id,tiny,driving,crew){
  const base=new Sculpt(tiny,plush),mat=material()
  const root=group(null)
- const ctx={tiny,driving,crew,body:base,part:(key,x,y,z,draw)=>{
+ const voice=driving&&!tiny?new Sculpt(false,plush):null
+ const ctx={tiny,driving,crew,body:base,voice,part:(key,x,y,z,draw)=>{
   if(crew&&key==='eyes')return
   if(driving&&drivingArm(id,key))draw=s=>pilotArm(s,id,key,x,y,z)
   if(tiny){base.push(x,y,z);draw(base);base.pop();return}
   const b=new Sculpt(false,plush);draw(b)
   const m=b.mesh(root,mat);m.position.set(x,y,z);m.name=key
+  return m
  }}
  sculptors[id](ctx)
  const body=base.mesh(root,mat);body.name='body'
- if(crew)crewFaces(root,mat,id)
+ if(voice)voice.mesh(root,mat).name='voice'
+ if(crew||voice)crewFaces(root,mat,id)
  return root
 }
 export function makePet(parent,id,small=false,driving=false){
@@ -632,13 +672,16 @@ export function makePet(parent,id,small=false,driving=false){
  parent?.add(g)
  g.userData={id,small}
  for(let m of g.children)g.userData[m.name]=m
+ if(id===2&&!small)g.userData.jaw=g.userData.left.getObjectByName('jaw')
  if(!small&&driving){
   const [r,y,z]=wheelMount[id]
-  g.userData.hands=[]
+  g.userData.hands=[];g.userData.mood=''
   for(const key of ['left','right'])if(drivingArm(id,key)){
    const arm=g.userData[key],side=key==='left'?-1:1
    const rest=new T.Vector3(side*r,y,z).sub(arm.position),length=rest.length()
-   g.userData.hands.push({arm,side,rest:rest.normalize(),length})
+   const hand={arm,side,rest:rest.normalize(),length,target:new T.Vector3(),reach:0}
+   g.userData.hands.push(hand)
+   g.userData[key+'Hand']=hand
   }
  }
  if(family){
@@ -673,11 +716,7 @@ export function animatePet(g,t,pose='idle',role=1,phase=0){
  if(eyes){
   eyes.scale.y=hurt?.157:brace?.682:Math.min(1,.041+abs(blink-.137)*16)
   eyes.rotation.z=brace?-.075:strike?.053:0
- }else if(g.userData.mood!==expression&&g.userData[expression]){
-  g.userData[g.userData.mood].visible=false
-  g.userData[expression].visible=true
-  g.userData.mood=expression
- }
+ }else setExpression(g,expression)
  const mood=happy?.67+.34*sin(11*time):hurt?-.29:racing?-.065:0
  const sway=sin(time*4.352),energy=happy?.61:racing?.061:.184
  left.rotation.y=.12+energy*.37*sway
@@ -749,4 +788,6 @@ export function animatePet(g,t,pose='idle',role=1,phase=0){
   cup.rotation.x=.056*sin(time*7)
   cup.rotation.z=.083*cos(time*4)
  }
+ if(g.userData.jaw)g.userData.jaw.rotation.z=-.181+(happy?.257:crewGrip(pose))*pow(.5+.5*sin(time*(happy?13:6)),2)
 }
+const crewGrip=pose=>pose==='attack'||pose==='brace'?.371:.116

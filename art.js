@@ -2,6 +2,8 @@ import * as T from './vendor/three.module.js'
 import {createPipeline} from './pipeline.js'
 import {buildSky,disposeSky,skyUpdate,skyCamera,skyPlace} from './sky-art.js'
 import {makePet,animatePet,setPetDetail,makeCar,animateCar,setCarDetail,disposeGarage} from './gang.js'
+import {celebrate} from './prizes.js'
+import {tourCamera} from './tour.js'
 import {seatRoom} from './counter.js'
 import {Batch} from './sky-paint.js'
 import {gap,clamp,laneDelta,frame} from './sky-track.js'
@@ -11,7 +13,7 @@ const pi=Math.PI,ink=0x182139,milk=0xfffbe9,gold=0xffbc23
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#world'),antialias:false,alpha:false})
 const scene=new T.Scene(),cams=Array.from({length:4},()=>new T.PerspectiveCamera(58,1,.16,610))
 const pipe=createPipeline(renderer)
-let prepared=false,models=[],spectators=[],parcels=[],cones=[],fx=null,viewRects=[]
+let party=null,prepared=false,models=[],spectators=[],parcels=[],cones=[],fx=null,viewRects=[]
 let reduced=localStorage.rollingMotion?localStorage.rollingMotion==='reduce':matchMedia('(prefers-reduced-motion: reduce)').matches
 pipe.setReduced(reduced)
 export function setMotion(v){reduced=v;localStorage.rollingMotion=v?'reduce':'full';pipe.setReduced?.(v)}
@@ -30,12 +32,12 @@ function family(p){
   pet.scale.setScalar(.84)
   a.userData.pet=pet
   if(j===0){
-   b.oval(0x00dea6,-.67,.21,.71,.423,.48,.396)
-   b.cyl(0x37dfc6,-.67,.69,.71,.21,.33)
-   b.cyl(gold,-.67,.89,.71,.23,.15)
-   b.box(milk,-.67,.27,1.12,.53,.147,.062)
-   b.box(milk,-.67,.27,1.12,.147,.53,.062)
-   b.oval(milk,-.88,.5,.94,.048,.083,.04)
+   b.oval(0x00dea6,-.805,.21,.71,.423,.48,.396)
+   b.cyl(0x37dfc6,-.805,.69,.71,.21,.33)
+   b.cyl(gold,-.805,.89,.71,.23,.15)
+   b.box(milk,-.805,.27,1.12,.53,.147,.062)
+   b.box(milk,-.805,.27,1.12,.147,.53,.062)
+   b.oval(milk,-1.015,.5,.94,.048,.083,.04)
   }else{
    b.rod(ink,[j*.54,-.19,0],[j*.93,1.45,0],.042)
    for(let x=0;x<4;x++)for(let y=0;y<3;y++)b.box((x+y)%2?colors[p.paint]:milk,j*(.88+x*.22),1.29-y*.21-x*.031,0,.23,.216,.06,0,0,-j*.14)
@@ -69,7 +71,7 @@ function makeCone(){
 }
 export function build(g){
  if(prepared)pipe.release(scene)
- disposeSky(scene);disposeGarage(scene);fx?.dispose()
+ disposeSky(scene);disposeGarage(scene);fx?.dispose();party?.dispose();party=null
  scene.traverse(o=>{if(o.shadow)o.shadow.dispose();if(o.userData.owned)o.geometry.dispose()})
  scene.clear();viewRects=[]
  const sun=new T.DirectionalLight(0xffe5bf,2.3)
@@ -84,6 +86,7 @@ export function build(g){
  spectators=g.preview?[]:g.drivers.map(family)
  cones=g.cones.map(makeCone);parcels=g.pickups.map(parcel)
  fx=g.preview?null:makeEffects(scene,g)
+ if(g.win&&!reduced)party=celebrate(scene)
  cams.forEach(c=>{c.up.set(0,1,0);c.clearViewOffset();c.far=610;c.userData.cut=true})
  update(g,performance.now()/1000,0,g.preview?'home':'')
  pipe.prepare(scene,false,g.preview?'preview':'orbit');prepared=true
@@ -109,7 +112,7 @@ function update(g,t,dt,show){
      skyPlace(m,p,0,-p.h,0).rotateY(p.yaw+(p.spin/1.12)*2*pi+(p.launch&&!reduced?p.launch.t*pi*3:0))
      if(!reduced&&p.check>0)m.rotateZ(-p.checkSide*.14*Math.sin(pi*p.check/.28))
    }
-   animateCar(m,p,t,dt,{show,ground:g.sky?.024:0,height:g.sky?p.h:0,time:show?t:g.t,reduced})
+   animateCar(m,p,t,dt,{show,ground:g.sky?.024:0,height:g.sky?p.h:0,time:show?t:g.t,lead:g.leader===p.i,reduced})
    if(show)continue
    const o=spectators[p.i],phase=2.8-p.dead
    if(p.dead){
@@ -126,6 +129,7 @@ function update(g,t,dt,show){
    })
  }
  fx?.update(g,t,dt,reduced)
+ party?.update(t)
 }
 let orbit=0
 export function orbitGarage(delta){orbit+=delta}
@@ -140,7 +144,15 @@ function displayCamera(c,p,g,w,h,t,show){
  c.lookAt(0,y,0);c.fov=36;c.near=.18;c.far=72;c.aspect=w/h
  c.setViewOffset(w,h,vertical?0:-w*(garage?.224:.216),h*(vertical?.171:garage?.073:.134),w,h);c.updateProjectionMatrix()
 }
+function behindDriver(p,obj){
+ const d=gap(p.s,obj.s)
+ return d<.3&&d>-13.6&&Math.abs(laneDelta(p,obj))<4.18&&Math.abs(obj.y-p.y)<12
+}
 function visible(g,p,c,show){
+ if(!show){
+   parcels.forEach((o,j)=>o.visible=g.pickups[j].ready<=g.t&&!behindDriver(p,g.pickups[j]))
+   cones.forEach((o,j)=>o.visible=!behindDriver(p,g.cones[j]))
+ }
  for(const q of g.drivers){
    const m=models[q.i],d=show?0:Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
    const behind=show?0:gap(q.s,p.s)
@@ -153,13 +165,26 @@ function visible(g,p,c,show){
  }
 }
 renderer.info.autoReset=false
+const projected=new T.Vector3()
+// Project a road-relative point with this player's previous complete camera.
+// The DOM marker is never sampled by the temporal resolve or the blur pass.
+export function projectDriver(i,p){
+ const j=viewRects.findIndex(v=>v.i===i),c=cams[j]
+ if(!c)return
+ projected.set(p.x+p.ux*3.3,p.y+p.uy*3.3,p.z+p.uz*3.3).project(c)
+ const {x,y,z}=projected
+ if(z<0||z>1||x<-.85||x>.85||y<-.43||y>.58)return
+ return [(x+1)*50,(1-y)*50]
+}
 export const metrics=()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,...renderer.info.memory,pipeline:pipe.stats()})
 export function render(g,dt,views=[0],show='',t=performance.now()/1000){
  const w=innerWidth,h=innerHeight
  const ratio=renderer.getPixelRatio()
  if(renderer.domElement.width!==Math.floor(w*ratio)||renderer.domElement.height!==Math.floor(h*ratio))renderer.setSize(w,h,false)
  renderer.info.reset()
- update(g,t,dt,show)
+ const tour=show==='tour'
+ if(tour&&!reduced)g.t+=dt
+ update(g,t,dt,tour?'':show)
  const many=views.length,stacked=many===2&&w/h<1.35,triple=many===3&&w/h<.9
  pipe.start(w,h,views,dt)
  for(let j=0;j<views.length;j++){
@@ -168,12 +193,19 @@ export function render(g,dt,views=[0],show='',t=performance.now()/1000){
   const col=cols===1?0:(many===3?j-1:j)%2,row=triple?j:many===3?+!!j:stacked?j:Math.floor(j/2)
   const vx=Math.floor(w*col/cols),vy=h-Math.floor(h*(row+1)/rows),width=Math.floor(w*(col+1)/cols)-vx,height=h-Math.floor(row*h/rows)-vy
   viewRects[j]={x:vx,y:h-vy-height,width,height,i}
-  if(show)displayCamera(c,p,g,w,h,t,show)
+  if(tour)tourCamera(c,g,w,h,t,reduced)
+  else if(show)displayCamera(c,p,g,w,h,t,show)
   else{
     skyCamera(c,p,g,dt,width,height,j)
     if(!reduced)fx.kick(c,p,g)
   }
-  visible(g,p,c,show)
+  if(tour){
+    for(let k=0;k<models.length;k++){
+      const distance=models[k].position.distanceTo(c.position)
+      models[k].visible=distance<140;setCarDetail(models[k],distance*.55)
+      spectators[k].visible=spectators[k].position.distanceTo(c.position)<110
+    }
+  }else visible(g,p,c,show)
   pipe.draw(scene,c,j,vx,vy,width,height)
  }
  pipe.finish()
