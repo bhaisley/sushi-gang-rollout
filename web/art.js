@@ -183,6 +183,7 @@ function update(g,t,dt,show){
  }
  for(const p of g.drivers){
    const m=models[p.i]
+   if(show)m.rotation.y=show==='garage'?-orbit:0
    if(!show){
      skyPlace(m,p,0,-p.h,0).rotateY(p.yaw+(p.spin/1.12)*2*pi+(p.launch&&!reduced?p.launch.t*pi*3:0))
      if(!reduced&&p.check>0){
@@ -207,14 +208,21 @@ let orbit=0
 export function orbitGarage(delta){orbit+=delta}
 export function resetOrbit(){orbit=0}
 function displayCamera(c,p,g,w,h,t,show){
- const garage=show==='garage',win=show==='win',vertical=w/h<1.05
- const angle=garage?orbit+.54:win?.43+.34*Math.sin(t*.93):.69+(reduced?0:.105*Math.sin(t*.7))
+ const garage=show==='garage',win=show==='win',ratio=w/h,vertical=ratio<1.05
+ // Keep the lens inside the counter. Widen the field of view for long
+ // portrait canvases and turn the toy in place, clear of the lanterns.
+ const angle=garage?.54:win?.43+(reduced?0:.34*Math.sin(t*.93)):.69+(reduced?0:.105*Math.sin(t*.7))
  const truck=p.model===2||p.model===4
- const distance=(truck?8.7:7.94)*(vertical?Math.max(1.38,.92/(w/h)):Math.max(1,1.5/(w/h)))
- const y=truck?1.77:1.4
+ const distance=truck?8.7:7.94,y=truck?1.77:1.4
+ const bodyRoom=p.model>=2?1.085:1
+ const magnify=vertical?Math.max(garage||win?1.92:1.48,.97/ratio)*bodyRoom:Math.max(1,(garage?1.72:1.56)*bodyRoom/ratio)
+ const offsetY=vertical?(garage||win?.302:.117):garage?.073:.134
  c.position.set(distance*Math.sin(angle),y+distance*(garage?.357:.279),distance*Math.cos(angle))
- c.lookAt(0,y,0);c.fov=36;c.near=.18;c.far=72;c.aspect=w/h
- c.setViewOffset(w,h,vertical?0:-w*(garage?.224:.216),h*(vertical?.171:garage?.073:.134),w,h);c.updateProjectionMatrix()
+ c.lookAt(0,y,0)
+ c.fov=2*Math.atan(Math.tan(pi/10)*magnify)*180/pi
+ c.near=.18;c.far=72;c.aspect=ratio
+ c.setViewOffset(w,h,vertical?0:-w*(garage?.232:.216),h*offsetY,w,h)
+ c.updateProjectionMatrix()
 }
 function behindDriver(p,obj){
  const d=gap(p.s,obj.s)

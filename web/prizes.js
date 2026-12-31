@@ -12,6 +12,12 @@ const category=cfg=>[cfg.expert?'expert':'family',cfg.laps,cfg.assist===false?'m
 export function placeSummary(cfg){
  return (cfg.expert?'Expert':'Family')+' · '+cfg.laps+(cfg.laps===1?' lap':' laps')+' · '+(cfg.assist===false?'Manual':'Steering help')
 }
+// Finishing order uses the simulation's interpolated crossing times. Give
+// a close pair the extra digit so side-by-side finishes remain legible.
+export function elapsed(driver,order){
+ const close=order.some(other=>other.i!==driver.i&&other.finish&&Math.abs(other.finish-driver.finish)<.1)
+ return driver.finish.toFixed(close?3:2)+'s'
+}
 export const wins=i=>records[i].wins
 export function award(g,list,views){
  const record=category(g.cfg),rewards=[]

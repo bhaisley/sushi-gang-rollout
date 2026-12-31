@@ -29,7 +29,7 @@ WebGL 2 is required. Without floating-point color attachments, direct rendering 
 
 Explore the [frame pipeline](web/pipeline.js), [materials](web/render-materials.js), [local lights](web/render-accents.js) and [post-processing](web/render-post.js).
 
-## Four-player playtest
+## Playtest measurements
 
 Hardware-accelerated headless Chrome 159 on an Apple M5 Max ran two real-time six-driver races. Four keyboard seats shared a 1512 × 982 viewport at 2× density. Auto held High at 1084 × 704 shading pixels per camera.
 
@@ -38,4 +38,14 @@ Hardware-accelerated headless Chrome 159 on an Apple M5 Max ran two real-time si
 | Race | 3,147 | 60.00 per second | 17.4 / 17.6 / 19.7 ms |
 | Rematch | 2,912 | 60.00 per second | 17.5 / 17.7 / 17.8 ms |
 
-Both runs reached the podium without browser or WebGL errors. Post-processing targets used an estimated 73.5 MiB across the four views, excluding shadows, geometry and other textures. These figures measure frame submission on this Mac. Physical display latency and iPad performance remain unmeasured.
+Both runs reached the podium without browser or WebGL errors.
+
+A follow-up on the same machine used simulated gamepads, Expert rivals, steering help off and live sound. These times measure successive animation callbacks during driving, including captures for inspection.
+
+| Race | Active frames | High resolution per camera | Average rate | p95 / p99 / worst | Frames over 24 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Solo, 1 lap | 2,508 | 2167 × 1407 | 59.96 | 18.3 / 18.8 / 33.4 ms | 2 |
+| Four views, 2 laps | 6,047 | 1084 × 704 | 59.99 | 17.8 / 18.6 / 32.6 ms | 1 |
+| Four views, 2 laps, second run | 6,048 | 1084 × 704 | 60.00 | 17.8 / 18.5 / 21.0 ms | 0 |
+
+Both four-view runs stayed on High for the full 100.8 seconds. Post-processing targets used an estimated 73.5 MiB across the four views and 154.1 MiB for solo, excluding shadows, geometry and other textures. These figures measure frame submission on this Mac. Physical display latency and iPad performance remain unmeasured.

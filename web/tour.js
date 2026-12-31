@@ -32,8 +32,8 @@ export function tourCamera(c,g,w,h,t,reduced){
  }
  c.position.set(...eye)
  c.up.set(0,1,0);c.lookAt(...target)
- c.fov=angle;c.near=.56;c.far=660;c.aspect=w/h
- c.setViewOffset(w,h,v?0:-w*.243,h*(v?.26:.055),w,h)
+ c.fov=v&&which===0?Math.min(78,63+Math.max(0,.72-w/h)*48):angle;c.near=.56;c.far=660;c.aspect=w/h
+ c.setViewOffset(w,h,v?0:-w*.243,h*(v?(which===0?.35:.32):.055),w,h)
  c.updateProjectionMatrix()
  focusDemo(c,w)
 }

@@ -1,7 +1,7 @@
 // Playback is unlocked synchronously in the first click or key gesture.
 let bank,stem,popClip,ctx,musicBus,fx,master,loop,room=4,playing=-1,serial=0,lastCount=0
 // Garage, podium, final dash, race and title, all original local ACE cues.
-const themes=['crown','victory','express','welcome','sprint'],gain=[.53,.53,.43,.476,.58],cache={}
+const themes=['crown','victory','express','welcome','sprint'],gain=[.65,.67,.72,.68,.68],cache={}
 export let music=localStorage.rollingMusic!=='off',sound=localStorage.rollingFx!=='off'
 export const levels={music:.68,effects:.83}
 try{
@@ -160,30 +160,52 @@ export function drive(drivers=[],count=-2,active=false){
 // Sample offsets in the original SuperCollider bank, plus local gain and
 // minimum retrigger interval. Multiple views don't multiply the same impact.
 const bankCues={
- bump:[0,.49,.065],hit:[1,.51,.052],smack:[2,.89,.048],rebound:[3,1,.043],pop:[4,1,.07],
- brace:[5,.57,.09],boost:[6,.68,.12],fire:[7,.34,.056],bounce:[8,.29,.115],land:[9,.76,.075],
+ bump:[0,.49,.065],hit:[1,.45,.055],smack:[2,.89,.048],rebound:[3,1,.043],pop:[4,1,.07],
+ brace:[5,.57,.09],boost:[6,.5,.12],fire:[7,.31,.068],bounce:[8,.22,.135],land:[9,.76,.075],
  revive:[10,.82,.19],grab:[11,.7,.12],earn:[12,.79,.1],special:[13,.85,.09],miss:[14,.64,.15],
  tick:[15,.84,.09],go:[16,.9,.22],finish:[17,.97,.6],graze:[18,.77,.09],shift:[19,.29,.08],
  jump:[20,.72,.14],check:[21,.58,.07],swing:[22,.92,.093],cone:[23,.9,.06],
- return:[11,.42,.12],inverted:[18,.3,.85],lead:[12,.32,3]
+ return:[29,.72,.12],pour:[32,.72,.18],menu:[33,.53,.074],choose:[34,.61,.116],lastOrder:[35,.64,.6],inverted:[18,.3,.85],lead:[12,.32,3]
 }
-let lastPlayed={},cueCounts={}
+const throws=[[24,.92,.09],[25,.72,.09],[26,.91,.09],[27,.77,.09],[28,.81,.09]]
+const impacts=[[31,.76,.056],[30,.64,.059],[1,.27,.05],[2,.51,.06],[1,.23,.07]]
+const lastPlayed={},cueCounts={},slots={}
+// Leave the first launch and single ricochets clear. As the room fills
+// with fire, tuck repeated background transients under the engines, the
+// melody, and the less frequent attacks that need a player's attention.
+const chatter={bounce:.55,fire:.45,shift:.31,boost:.25,hit:.27,lead:.42,revive:.22,earn:.24,land:.15}
+let activity=0,busyAt=0
 export function cue(k,vol=1,side=0,pet=4,kind=-1){
  if(!ctx||!sound)return
- const entry=bankCues[k]
+ const entry=(k==='special'?throws[kind]:k==='hit'?impacts[kind]:null)||bankCues[k]
  if(!entry)return
  const [slot,volume,gate]=entry,t=ctx.currentTime
- if(t-(lastPlayed[k]??-10)<gate)return
+ const elapsed=t-(lastPlayed[k]??-10)
+ if(elapsed<gate)return
+ activity*=Math.exp(-4.3*(t-busyAt))
+ const density=Math.min(1,Math.max(0,(activity-1.1)/3.4))
+ if(chatter[k])vol*=1-density*chatter[k]
+ if(k==='fire'&&elapsed<.325)vol*=.73
+ if(k==='bounce'&&elapsed<.42)vol*=.68
+ if(k==='boost'&&elapsed<.52)vol*=.73
+ if(k==='pop'&&elapsed<.46)vol*=.73
+ busyAt=t;activity+=Math.min(1,vol*1.6)
  lastPlayed[k]=t
  if(bank){
    const source=ctx.createBufferSource(),pan=ctx.createStereoPanner()
    const timbre=([1.09,1.22,.76,.95,1,.86][pet]||1)
-   const shift=k==='fire'?timbre*(.965+.07*Math.random()):k==='special'?[1.08,.82,1.22,1.44,.66][kind]||1:k==='tick'||k==='go'||k==='finish'?1:.93+.14*Math.random()
+   // Tiny variations on rapid repeats. Important start and finish signals
+   // stay at concert pitch and each special uses its own physical sound.
+   const shift=k==='fire'?timbre*(.965+.07*Math.random()):
+      k==='choose'||k==='pop'?(.56+.44*timbre)*(.984+.032*Math.random()):
+      ['tick','go','finish','lastOrder'].includes(k)?1:
+      k==='special'?.965+.07*Math.random():.93+.14*Math.random()
    pan.pan.value=side
    source.buffer=bank;source.playbackRate.value=shift
    source.connect(pan);pan.connect(bus(fx,volume*vol))
    source.start(t,.092+1.25*slot,1.209)
    cueCounts[k]=(cueCounts[k]||0)+1
+   slots[slot]=(slots[slot]||0)+1
  }
  if(k==='pop'&&popClip)play(popClip,fx,.29*vol)
  if(!bank&&k==='tick'){
@@ -194,7 +216,7 @@ export function cue(k,vol=1,side=0,pet=4,kind=-1){
 }
 export function meters(){
  if(!ctx)return {}
- const result={context:ctx.state,cues:{...cueCounts},bank:!!bank,theme:themes[playing],loop:loop?[loop.loopStart,loop.loopEnd]:[],motors:motors.map(m=>({pitch:m.body.source?.playbackRate.value,brake:m.brakes.level.gain.value,gear:m.gear+1,shifts:m.shifts,road:m.tires.level.gain.value,skid:m.skid.level.gain.value}))}
+ const result={context:ctx.state,cues:{...cueCounts},slots:{...slots},bank:!!bank,theme:themes[playing],loop:loop?[loop.loopStart,loop.loopEnd]:[],motors:motors.map(m=>({pitch:m.body.source?.playbackRate.value,brake:m.brakes.level.gain.value,gear:m.gear+1,shifts:m.shifts,road:m.tires.level.gain.value,skid:m.skid.level.gain.value}))}
  for(let [k,v] of Object.entries({music:musicBus,effects:fx,mix:master})){
     if(!v.meter){v.meter=ctx.createAnalyser();v.connect(v.meter)}
     const data=new Float32Array(2048);v.meter.getFloatTimeDomainData(data)

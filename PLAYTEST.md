@@ -18,6 +18,8 @@
 - A simulated Xbox-style controller drove Same through the menus and garage, raced the loop and ceiling, paused, disconnected, reconnected, finished first in 35.92 s and started a rematch. Held gas and fire were blocked across focus loss and pause until released. Another run mixed two simulated pads, a keyboard and touch. Four simulated pads also accelerated and fired independently.
 - Six simultaneous browser touches exercised four separate touch layouts with two shooters. Per-player swaps, side changes, reload and reset were checked in tablet emulation.
 - In a separate accelerated check of loop boundaries, all five music sources played across their joins with a live signal. After the short cue change fades only one theme source was left playing.
+- In an Expert race with steering help off, a simulated controller drove Nori from last to first. The race had ten lead changes. Nori passed into first 42 m from the line and finished in 41.84 s.
+- Four scripted controllers using the Gamepad API took alternating routes in a two-lap Expert race with steering help off. The simulation and browser produced the same finish order, shot counts, hits, pops and crossing times to a millisecond. Wasabi won after 36 lead changes. Same beat Nori to second by just 13 milliseconds. The audio log included all five special throws, returning Tempura, potion pours and the final-lap signal.
 
 ## Driving differences
 

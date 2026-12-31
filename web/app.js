@@ -3,7 +3,7 @@ import {start,step,names,cars,colors,ranking,course,traits,tuning,chassis,raceNu
 import {render,build,metrics,setQuality,setMotion,limitedMotion,resetView,orbitGarage,resetOrbit} from './art.js'
 import {burst} from './lettering.js'
 import {LENGTH} from './sky-track.js'
-import {cup,award,cabinet,wins,placeSummary} from './prizes.js'
+import {cup,award,cabinet,wins,placeSummary,elapsed} from './prizes.js'
 import {stops} from './tour.js'
 import {playback} from './playback.js'
 import {chips,explanations} from './power.js'
@@ -25,6 +25,7 @@ const persist=()=>{if(!net)localStorage.rollingGame=JSON.stringify(cfg)}
 let g,screen='home',views=[0],last=performance.now(),acc=0,garagePlayer=0,returnTo='home',toastID,latest=0,net=null
 let hideAfterRender=true,frozen=false,editingPlayer=0,missingPause=false
 let garageBack='home',controlsBack='settings',previewKey='',huds=[],seed=0,finalLap=false
+const pouring=new Set()
 let quality=localStorage.rollingQuality||'auto'
 const qualities=['auto','high','balanced','low']
 const qualityNames=['Auto','High','Balanced','Fast']
@@ -179,10 +180,19 @@ function setup(){
  bar(btn(cfg.assist?'Steering help · On':'Steering help · Off','assist',cfg.assist?'mint small':'small'),level(),counter('Laps','laps',cfg.laps,1,5)),
  btn(icon('race')+' Start race '+icon('arrow'),'start','primary play'))+tour,true)
 }
+function runningOrder(){
+ if(!g||g.preview||!g.drivers?.length)return ''
+ const list=ranking(g)
+ const label=g.count>0?'Starting grid':'Running order'
+ const clock=g.t.toFixed(1)+' s'
+ return '<section class="pitOrder">'+bar('<h3>'+label+'</h3>','<small>'+clock+'</small>')+
+  '<ol>'+list.map((q,i)=>'<li style="--pilot:'+accents[q.char]+'"><em>'+(i+1)+'</em>'+badges[q.char]+'<b>'+names[q.char]+
+   '</b><small>'+(q.ai?'CPU':'P'+(q.i+1))+'</small></li>').join('')+'</ol></section>'
+}
 function pause(){
  input.stopHeld()
  if(net){if(!net.i)send('pause');else action('guestMenu');return}
- page('pause',panel(bar(title('Pit stop'),btn('Resume','resume','primary')),missingText(),row(btn('Restart','restart','grow'),btn('Controls','pitDevices','blue grow')),audioBtns(),btn('Volume','volume'),btn('How to play','help'),btn('Main menu','home')))
+ page('pause',panel(bar(title('Pit stop'),btn('Resume','resume','primary')),missingText(),runningOrder(),row(btn('Restart','restart','grow'),btn('Controls','pitDevices','blue grow')),audioBtns(),btn('Volume','volume'),btn('How to play','help'),btn('Main menu','home')))
 }
 function help(){
  page('help',panel(title('How to play'),...Array.from({length:humans()},(_,i)=>'<div class="sub stack"><b>P'+(i+1)+' · '+input.deviceName(i)+'</b><p>'+(input.device(i)===1?'Open Touch layout in Settings to swap buttons. Hold Brake to reverse.':input.actions.map((a,j)=>input.labels[j]+' <strong>'+escapeHTML(input.button(i,a))+'</strong>').join('　'))+'</p></div>'),
@@ -204,7 +214,7 @@ function results(){
  winnerView.win=true
  previewKey='';build(winnerView);audio.theme(1);audio.cue('finish')
  page('results',panel(bar(title(names[best.char]+' wins!'),'<div class="wreath">'+cup+(views.includes(best.i)?wins(best.char):stamp(best))+'</div>'),
- '<table class="standings"><thead><tr><th>Place</th><th>Driver</th><th>Time</th><th>Shots</th><th>Hits</th><th>Pops</th></tr></thead><tbody>'+list.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+badges[p.char]+' '+names[p.char]+'<small>'+stamp(p)+' #'+raceNumbers[p.char]+'</small></td><td>'+(p.finish?p.finish.toFixed(2)+'s':Math.max(0,Math.min(99,Math.floor(100*p.progress/LENGTH/g.cfg.laps)))+'%')+'</td><td>'+p.shots+'</td><td>'+p.hits+'</td><td>'+p.pops+'</td></tr>').join('')+'</tbody></table>',
+ '<table class="standings"><thead><tr><th>Place</th><th>Driver</th><th>Time</th><th>Shots</th><th>Hits</th><th>Pops</th></tr></thead><tbody>'+list.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+badges[p.char]+' '+names[p.char]+'<small>'+stamp(p)+' #'+raceNumbers[p.char]+'</small></td><td>'+(p.finish?elapsed(p,list):Math.max(0,Math.min(99,Math.floor(100*p.progress/LENGTH/g.cfg.laps)))+'%')+'</td><td>'+p.shots+'</td><td>'+p.hits+'</td><td>'+p.pops+'</td></tr>').join('')+'</tbody></table>',
  (marked.some(x=>x.improved)?'<div class="newTime">New best · '+marked.filter(x=>x.improved).map(x=>names[g.drivers[x.i].char]+' '+x.mark.toFixed(2)+' s').join(' • ')+'</div>':'')+
  pill(g.changes+(g.changes===1?' lead change · ':' lead changes · ')+g.cfg.laps+(g.cfg.laps===1?' lap':' laps')),
  net?.i?row('Waiting for host',btn('Leave','leave')):row(btn('Race again','restart','primary'),btn(net?'Room':'Main menu','home')))+
@@ -227,7 +237,7 @@ function run(){
  }))
 }
 function begin(reuse=false){
- latest=0;acc=0;finalLap=false;winnerView=null
+ latest=0;acc=0;finalLap=false;winnerView=null;pouring.clear()
  frozen=true;hideAfterRender=true
  if(!reuse)build(g)
  audio.theme(3);resume(true)
@@ -246,7 +256,7 @@ function hudUpdate(){
  const list=ranking(g)
  for(let update of huds)update(list)
  if(!finalLap&&list[0].progress > LENGTH*(g.cfg.laps-(g.cfg.laps>1?1:.34))){
-   finalLap=true;audio.theme(2)
+   finalLap=true;audio.cue('lastOrder');audio.theme(2)
  }
 }
 const touchIcons={
@@ -371,6 +381,8 @@ function action(id){
  if(screen==='staging')return
  audio.unlock()
  const i=Number(id.at(-1))
+ if(id.startsWith('pilot'))audio.cue('choose',1,0,i)
+ else if(screen!=='play'&&!['music','effects','resume'].includes(id))audio.cue('menu')
  if(id==='cancelMap')return input.cancelRemap()
  if(id==='pitDevices')return pitDevices()
  if(id==='pitBack')return net?.i&&!net.paused?action('guestMenu'):net?netPause():pause()
@@ -511,6 +523,15 @@ menu.addEventListener('pointermove',e=>{
 })
 menu.addEventListener('lostpointercapture',()=>rotate=null)
 function feedback(){
+ // Follow the bottle animation on the race clock, even through a pause.
+ for(const i of views){
+   const p=g.drivers[i]
+   if(!p.dead||p.dead>1.34)pouring.delete(i)
+   else if(!pouring.has(i)&&p.dead>.44){
+    pouring.add(i)
+    audio.cue('pour',views.length>2?.74:1,views.length>1?(i%2?.25:-.25):0,p.char)
+   }
+ }
  for(let e of g.events)if(e.id>latest){
   latest=e.id
   const own=views.includes(e.i)||views.includes(e.by)||views.includes(e.target)
@@ -650,7 +671,7 @@ function netPause(){
  const waiting=!net.joined||net.away
  page('pause',panel(title('PYH · Pit stop'),
  net.i?'<p>Waiting for the host to resume.</p>':waiting?'<p>Player 2 is away. Rejoin PYH on the other device.</p>'+roomAddress():btn('Resume','resume','primary'),
- !net.i?(!waiting&&net.ready?btn('Restart','restart'):'')+btn('Choose drivers','lobby'):'',missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Leave room','leave')))
+ !net.i?(!waiting&&net.ready?btn('Restart','restart'):'')+btn('Choose drivers','lobby'):'',missingText(),waiting?'':runningOrder(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Leave room','leave')))
 }
 
 async function exchange(n){

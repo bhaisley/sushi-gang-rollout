@@ -16,7 +16,7 @@ Use the arrows beside the course tour on the race setup screen to scout the trac
 
 Hold the gas through the loop. Take the left fork for a risky kitchen shortcut, or the wide dining-room route to avoid the moving plates. In the delivery tube hold left or right to climb the wall, then release steering once upside down. Ceiling boosts are worth the climb. Aim for the bright stripes at the exit. Use the reset button if you get turned around. A fall or a knockout brings the driver’s family running with a potion.
 
-**Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. Finish times lock at the line. Once all humans have finished, any remaining computer cars are ranked by their distance.
+**Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. On the final approach, the lap counter counts down the last 220 metres. Finish times lock at the line. Drivers who finish within one tenth of a second of each other get a third decimal place on the scoreboard. If you finish before another player, your view shows live standings while they keep driving. Once all humans have finished, any remaining computer cars are ranked by their distance.
 
 Open **Trophies** on the title screen to see your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of laps, rival difficulty and steering help.
 
@@ -43,7 +43,7 @@ Choosing a driver restores their signature car. Use **Garage** to mix chassis an
 | Boost | left Shift | backslash | N | minus | D-pad up |
 | Roll Check / brace | G / V | ] and apostrophe | B / semicolon | equals / grave accent | Press left / right stick |
 
-Press **Esc**, the pause icon, or **Menu / Options** on a controller to pause. The pit stop lets you switch controls, change the mix or restart. Click once or press a key if your browser asks for an audio gesture. Use **Settings → Audio** to balance music and effects. Settings also includes graphics quality, reduced motion, the garage and saved controls.
+Press **Esc**, the pause icon, or **Menu / Options** on a controller to pause. The pit stop shows the running order and lets you switch controls, change the mix or restart. Click once or press a key if your browser asks for an audio gesture. Use **Settings → Audio** to balance music and effects. Settings also includes graphics quality, reduced motion, the garage and saved controls.
 
 - **Touch** supports simultaneous fingers. In **Touch layout**, tap two controls to exchange them, switch sides or reset just that player. Landscape gives more room.
 - **Couch play** works with a standard gamepad. On a fresh title screen, press A or × to use it as Player 1. In menus use the stick or D-pad to move, A or × to choose, and B or ○ to go back. Shoulder buttons step through the buttons. Menu / Options starts a race from setup, pauses, resumes or chooses a rematch. If a controller drops out of a local race, reconnect it or use **Controls** in the pit stop to switch. Release held inputs after a pause, reconnection or focus change.
@@ -65,6 +65,6 @@ Keep the code private. This uses ordinary HTTP on the local network. Don’t for
 
 ## Build and test
 
-Run `node test.mjs` in this directory for offline checks. Three.js and its RoundedBoxGeometry helper are bundled with their [MIT license](web/vendor/LICENSE). The course, character models, vehicle designs, drawings, materials and graphics are original game assets. Five original cues for the title, garage, race, final lap or sprint, and podium were generated locally with ACE Music V1 Flash. [SuperCollider source](audio/rollout.scd) is included for the impact and racing effects. Web Audio mixes the effects with original engine, tire, motor and pop recordings from Sound.
+Run `node test.mjs` in this directory for offline checks. Three.js and its RoundedBoxGeometry helper are bundled with their [MIT license](web/vendor/LICENSE). The course, character models, vehicle designs, drawings, materials and graphics are original game assets. Five original cues for the title, garage, race, final lap or sprint, and podium were generated locally with ACE Music V1 Flash. [SuperCollider source](audio/rollout.scd) is included for 36 effects, including five different special throws, a returning boomerang and the rescue potion. Web Audio mixes the effects with original engine, tire, motor and pop recordings from Sound.
 
 See [playtest notes](PLAYTEST.md) for scope and limitations, and [graphics](RENDERING.md) for lighting, frame timing, comparisons and quality settings. For a longer comparison of driver traits, routes, controls, weapons and rival classes, run `node sky-test.mjs --trials`.
