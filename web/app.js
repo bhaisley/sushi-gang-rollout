@@ -1,0 +1,490 @@
+import {start,step,names,cars,colors,ranking,course,traits,tuning,chassis,raceNumbers,playerColors,defaults,roster} from './sim.js'
+import {render,build,metrics,setQuality,setMotion,limitedMotion,resetView,orbitGarage,resetOrbit} from './art.js'
+import {burst} from './lettering.js'
+import {LENGTH} from './sky-track.js'
+import {createHUD} from './hud.js'
+import * as audio from './sound.js'
+import * as input from './input.js'
+import {badges,accents,personality,icon} from './badges.js'
+import {logo} from './logo.js'
+const $=s=>document.querySelector(s),menu=$('#menu'),hud=$('#hud')
+const types=['Tiny die-cast','Sports car','Monster truck','Race car','Rock crawler','Classic RC']
+const saved=JSON.parse(localStorage.rollingGame||'{}')
+const cfg={players:saved.players||1,laps:saved.laps||1,assist:saved.assist??true,expert:saved.expert??false}
+cfg.chars=roster(saved.chars||defaults,4)
+cfg.models=cfg.chars.map((c,i)=>saved.models?.[i]??chassis[c])
+cfg.paint=cfg.chars.map((c,i)=>saved.paint?.[i]??playerColors[c])
+const persist=()=>{if(!net)localStorage.rollingGame=JSON.stringify(cfg)}
+let g,screen='home',views=[0],last=performance.now(),acc=0,garagePlayer=0,returnTo='home',toastID,latest=0,net=null
+let garageBack='home',controlsBack='settings',previewKey='',huds=[],seed=0,finalLap=false
+let quality=localStorage.rollingQuality||'auto'
+const qualities=['auto','high','balanced','low']
+const qualityNames=['Auto','High','Balanced','Fast']
+function toast(str){clearTimeout(toastID);$('#toast').textContent=str;toastID=setTimeout(()=>$('#toast').textContent='',2400)}
+const btn=(name,id,cls='',attrs='')=>'<button data-id="'+id+'" class="'+cls+'" '+attrs+'>'+name+'</button>'
+const row=(...a)=>'<div class="row">'+a.join('')+'</div>'
+const bar=(...a)=>'<div class="bar">'+a.join('')+'</div>'
+const stack=(...a)=>'<div class="stack">'+a.join('')+'</div>'
+const pill=(t,c='')=>'<div class="pill '+c+'">'+t+'</div>'
+const title=t=>'<h2>'+t+'</h2>'
+function panel(...a){return '<section class="panel stack">'+a.join('')+'</section>'}
+const tab=(name,id,active)=>btn(name,id,active?'selected grow':'grow','aria-pressed="'+active+'"')
+const counter=(label,key,n,min,max)=>bar('<b>'+label+'</b>','<div class="counter">'+btn('−',key+'-','',n<=min?'disabled':'aria-label="Remove '+label+'"')+'<b>'+n+'</b>'+btn('+',key+'+','',n>=max?'disabled':'aria-label="Add '+label+'"')+'</div>')
+const humans=()=>net?2:cfg.players
+const level=()=>btn('Rivals · '+(cfg.expert?'Expert':'Family'),'level',cfg.expert?'hot small':'blue small')
+const people=()=>net?pill('PYH  ·  Two devices'):bar('<b>Players</b>','<div class="row seats">'+['one','two','three','four'].map((id,j)=>tab(j+1,id,cfg.players===j+1)).join('')+'</div>')
+const audioBtns=()=>row(btn(icon('music')+' Music '+(audio.music?'on':'off'),'music',audio.music?'mint':''),btn(icon('sound')+' Effects '+(audio.sound?'on':'off'),'effects',audio.sound?'mint':''))
+const controls=(i)=>row(btn(input.deviceName(i)+' ›','device'+i,'small grow'),input.device(i)===1?btn('Touch layout','map'+i,'blue touchSetup'):btn('Remap','map'+i,'small'))
+const garageRow=(i,buttons=true)=>{
+ const c=cfg.chars[i]
+ return '<div class="sub stack gridCard">'+btn('<b>P'+(i+1)+'</b>'+badges[c]+'<span>'+names[c]+' <em>#'+raceNumbers[c]+'</em><small>'+cars[cfg.models[i]][0]+'</small></span>'+icon('arrow'),'car'+i,'driver','style="--pilot:'+accents[c]+';--paint:'+colors[cfg.paint[i]]+'" aria-label="P'+(i+1)+' Garage · '+names[c]+'"')+(buttons?controls(i):'')+'</div>'
+}
+const playerGrid=(buttons=true)=>'<div class="playersGrid seats'+humans()+'">'+Array.from({length:humans()},(_,i)=>garageRow(i,buttons)).join('')+'</div>'
+function selectPet(i,c){
+ const from=cfg.chars.indexOf(c),was=cfg.chars[i]
+ if(c===was)return
+ if(from>=0&&from!==i){
+    if(net&&from<2)return toast(names[c]+' is already on the grid')
+    cfg.chars[from]=was
+    if(cfg.models[from]===chassis[c])cfg.models[from]=chassis[was]
+    if(cfg.paint[from]===playerColors[c])cfg.paint[from]=playerColors[was]
+ }
+ cfg.chars[i]=c
+ cfg.models[i]=chassis[c]
+ cfg.paint[i]=playerColors[c]
+ persist()
+}
+function faceStrip(i,compact=false){
+ return '<div class="faces'+(compact?' compact':'')+'">'+names.map((n,j)=>{
+    const k=cfg.chars.indexOf(j),taken=k!==i&&k!==-1&&k<humans()
+    return btn(badges[j]+'<span>'+n+'</span>'+(taken?'<b>P'+(k+1)+'</b>':''),'pilot'+j,'face'+(cfg.chars[i]===j?' chosen':''),'style="--pilot:'+accents[j]+'" aria-label="'+n+' '+raceNumbers[j]+'" aria-pressed="'+(cfg.chars[i]===j)+'"'+(net&&taken?' disabled':''))
+ }).join('')+'</div>'
+}
+function preview(i=0){
+ const c=cfg.chars[i],key=[cfg.models[i],cfg.paint[i],c,i].join(',')
+ if(previewKey===key)return
+ previewKey=key
+ g=start({preview:true,chars:[c],models:[cfg.models[i]],paint:[cfg.paint[i]]})
+ build(g);views=[0];audio.theme(4)
+}
+function page(s,html,hero=false){
+ screen=s;menu.className=(hero?'hero ':'')+'mode-'+s;menu.innerHTML=html
+ hud.innerHTML=''
+ audio.drive();input.clear()
+}
+function nameplate(i){
+ const c=cfg.chars[i]
+ return '<aside class="nameplate" style="--pilot:'+accents[c]+'"><b>#'+raceNumbers[c]+'</b><strong>'+names[c]+'</strong><small>'+traits[c][0]+'  /  '+cars[cfg.models[i]][0]+'</small></aside>'
+}
+function home(){
+ preview()
+ garagePlayer=0;resetOrbit();audio.theme(4)
+ page('home','<section class="title stack">'+logo+
+ row(btn(icon('race')+' Race '+icon('arrow'),'race','primary play'))+
+ row(btn(icon('car')+' Garage','car0'),btn(icon('settings')+' Settings','settings'))+
+ row(btn(icon('link')+' Two devices · PYH','link','dark'),btn('How to play','help','dark'))+
+ '</section><div class="corner">'+audioBtns()+'</div><div class="heroSelect">'+nameplate(0)+faceStrip(0,true)+'</div>',true)
+}
+function settings(){
+ page('settings',panel(bar(title('Settings'),btn('Done','home','primary')),people(),'<h3>Garage & controls</h3>',playerGrid(),bar('Steering help',btn(cfg.assist?'On':'Off','assist',cfg.assist?'mint':''),level()),
+ bar('Graphics',btn(qualityNames[qualities.indexOf(quality)]+' ›','quality','blue'),btn(limitedMotion()?'Reduced motion':'Full motion','motion')),
+ row(btn('How to play','help','grow'),btn(icon('sound')+' Audio','volume','grow'))))
+}
+function volume(){
+ const slider=(id,text)=>bar(btn(text+' '+((id==='music'?audio.music:audio.sound)?'on':'off'),id),
+ '<input aria-label="'+text+' volume" type="range" min="0" max="100" data-level="'+id+'" value="'+Math.round(audio.levels[id]*100)+'"><output>'+Math.round(audio.levels[id]*100)+'%</output>')
+ page('volume',panel(bar(title('Audio'),btn('Done','audioBack','primary')),slider('music','Music'),slider('effects','Effects')))
+}
+menu.addEventListener('input',e=>{
+ const id=e.target.dataset.level
+ if(!id)return
+ audio.adjust(id,Number(e.target.value)/100)
+ e.target.nextElementSibling.textContent=e.target.value+'%'
+})
+function devices(i){
+ page('devices',panel(bar(title('P'+(i+1)+' · Controls'),btn('Done','controlsBack','primary')),
+ ...input.choices(i).map((name,j)=>{const n=input.state.device.indexOf(j),occupied=n!==i&&j>=2&&n>=0&&n<humans()
+  return btn(name+(occupied?' · Swap with P'+(n+1):''),'choose'+i+j,j===input.device(i)?'mint':'')
+ }),'<p>Use separate keys on one keyboard, touch, or a controller per driver. Press a button on each controller to connect it.</p>'))
+}
+function map(i){
+ if(input.device(i)===1)return layoutEditor(i)
+ const items=input.actions.map((name,j)=>bar(input.labels[j],btn(input.button(i,name),'bind'+i+j,'blue')))
+ page('map'+i,panel(bar(title('P'+(i+1)+'  ·  '+input.deviceName(i)),btn('Done','controlsBack','primary')),'<div class="bindList">'+items.join('')+'</div>',btn('Reset bindings','default'+i)))
+}
+function garage(i){
+ garagePlayer=i;preview(i)
+ const m=cfg.models[i],c=cfg.chars[i],v=tuning(c,m),stat=(label,n)=>bar(label,'<div class="stat"><i style="width:'+Math.round(Math.min(1,Math.max(.1,n))*100)+'%"></i></div>')
+ page('garage',panel(bar(title('Garage'),btn('Done','garageBack','primary')),!net?row(...[0,1,2,3].map(j=>tab('P'+(j+1),'show'+j,j===i))):'',
+ faceStrip(i),bar('<h3>'+names[c]+' · #'+raceNumbers[c]+'</h3>',pill(traits[c][0],'small dark')),
+ bar(btn('‹','prev','blue'),stack('<h3>'+cars[m][0]+'</h3>','<p>'+types[m]+' · '+(m+1)+'/6</p>'),btn('›','next','blue')),
+ '<div class="stats sub small">'+stat('Speed',(v.speed-20)/11)+stat('Launch',(v.accel-12)/13)+stat('Turn',(v.turn-1.55)/1.25)+stat('Grip',v.grip)+stat('Armor',(v.armor-.46)/.9)+stat('Recover',(v.recover-.44)/.85)+'</div>',
+ '<div class="swatches">'+colors.map((v,k)=>btn('','paint'+k,cfg.paint[i]===k?'selected':'','style="background:'+v+'" aria-label="Paint '+(k+1)+'"')).join('')+'</div>',
+ bar('<p>'+personality[c]+'</p>',btn('Signature car','signature','small')) )+'<div class="turnplate">'+nameplate(i)+btn('↻  Rotate','orbit','dark small')+'</div>',true)
+}
+function setup(){
+ page('setup',panel(bar(title(course),btn('Back','backSetup')),
+ '<div class="trackStrip">'+icon('race')+' SIX RACERS <i>•</i> '+ (6-humans()) +' CPU <i>•</i> NO TEAMS</div>',people(),
+ net?row(...[0,1].map(i=>pill(badges[cfg.chars[i]]+' P'+(i+1)+' · '+names[cfg.chars[i]],'gridName'))):playerGrid(),
+ bar(btn(cfg.assist?'Steering help · On':'Steering help · Off','assist',cfg.assist?'mint small':'small'),level(),counter('Laps','laps',cfg.laps,1,5)),
+ '<p class="tip">Take the left fork for the shortcut. Steer onto the ceiling inside the delivery tube.</p>',
+ btn(icon('race')+' Start race '+icon('arrow'),'start','primary play')))
+}
+function pause(){
+ if(net){if(!net.i)send('pause');else action('guestMenu');return}
+ page('pause',panel(bar(title('Pit stop'),btn('Resume','resume','primary')),btn('Restart','restart'),audioBtns(),btn('Volume','volume'),btn('How to play','help'),btn('Main menu','home')))
+}
+function help(){
+ page('help',panel(title('How to play'),...Array.from({length:humans()},(_,i)=>'<div class="sub stack"><b>P'+(i+1)+' · '+input.deviceName(i)+'</b><p>'+(input.device(i)===1?'Open Touch layout in Settings to swap buttons. Hold Brake to reverse.':input.actions.map((a,j)=>input.labels[j]+' <strong>'+escapeHTML(input.button(i,a))+'</strong>').join('　'))+'</p></div>'),
+ '<p>Roll Check beside a rival to shove them. Brace when they attack to bounce them back. Boost to dodge. Tap or hold Shoot. Three hits pop a car. Every pop you earn readies one special attack. Grab gifts on the move for extra pieces. Choose Combo to use all your pieces at once.</p>',
+ '<p>Sticky Rice slows. Soy Splat spins. Lasso pulls, then Swing throws! Tempura returns and knocks cars out. Hammer pops any damaged car.</p>',btn('Got it','helpBack','primary')))
+}
+let winnerView=null
+function results(){
+ const list=ranking(g),best=list[0]
+ const stamp=p=>p.ai?'CPU':'P'+(p.i+1)
+ winnerView=start({preview:true,paint:[best.paint],models:[best.model],chars:[best.char]})
+ winnerView.win=true
+ previewKey='';build(winnerView);audio.theme(1);audio.cue('finish')
+ page('results',panel(title(names[best.char]+' wins!'),
+ '<table class="standings"><thead><tr><th>Place</th><th>Driver</th><th>Time</th><th>Shots</th><th>Hits</th><th>Pops</th></tr></thead><tbody>'+list.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+badges[p.char]+' '+names[p.char]+'<small>'+stamp(p)+' #'+raceNumbers[p.char]+'</small></td><td>'+(p.finish?p.finish.toFixed(2)+'s':Math.max(0,Math.min(99,Math.floor(100*p.progress/LENGTH/g.cfg.laps)))+'%')+'</td><td>'+p.shots+'</td><td>'+p.hits+'</td><td>'+p.pops+'</td></tr>').join('')+'</tbody></table>',
+ pill(g.changes+(g.changes===1?' lead change · ':' lead changes · ')+g.cfg.laps+(g.cfg.laps===1?' lap':' laps')),
+ net?.i?row('Waiting for host',btn('Leave','leave')):row(btn('Race again','restart','primary'),btn(net?'Room':'Main menu','home')))+
+ '<div class="champion">'+burst('やった！','YATTA!','win')+icon('cup')+stamp(best)+' · '+names[best.char]+'</div>',true)
+}
+function run(){
+ if(net){send('start',{...cfg});return}
+ persist();previewKey='';cfg.seed=seed++%5
+ g=start(cfg)
+ views=Array.from({length:g.cfg.players},(_,i)=>i)
+ begin()
+}
+function begin(){
+ latest=0;acc=0;finalLap=false;winnerView=null
+ build(g);audio.theme(3);resume()
+}
+function resume(){
+ hud.dataset.views=views.length
+ resetView()
+ screen='play';menu.innerHTML='';menu.className='';input.clear();last=performance.now()
+ hud.innerHTML=views.map(i=>'<section class="view" id="v'+i+'"></section>').join('')
+ huds=views.map(i=>createHUD($('#v'+i),g,i,touch(i),net?.i?btn('PYH','guestMenu'):btn('Ⅱ','pause','','aria-label="Pause"')))
+ hudUpdate()
+}
+function hudUpdate(){
+ const list=ranking(g)
+ for(let update of huds)update(list)
+ if(!finalLap&&list[0].progress > LENGTH*(g.cfg.laps-(g.cfg.laps>1?1:.34))){
+   finalLap=true;audio.theme(2)
+ }
+}
+const touchIcons={
+ boost:'M14 1 3 14h8l-2 9 12-14h-8Z',
+ check:'M3 6l6 6-6 6m18-12-6 6 6 6M12 2v3m0 14v3',
+ brace:'M12 2 3 5v7q2 7 9 10 7-3 9-10V5ZM8 12l3 3 6-7',
+
+ reset:'M3 5v6h6 M4 10a8.5 8.5 0 1 1 1 8',
+ mix:'M4 6h3c4 0 6 12 10 12h4m-3-3 3 3-3 3M4 18h3l2-2m6-8 2-2h4m-3-3 3 3-3 3',
+ left:'M21 12H3l8-8M3 12l8 8',right:'M3 12h18l-8-8m8 8-8 8',
+ special:'M12 2l3.2 6.6 7.2 1-5.2 5 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5 7.2-1Z',
+ swing:'M12 4C6 4 2 6 2 9s4 5 10 5 10-2 10-5-4-5-10-5Zm-1 10c0-5 5-5 5 0s-5 7-8 5',
+ grab:'M3 14q0-3 3-1l2 2V6q0-3 3-2v7-8q0-2 3 0v8-6q3-2 3 1v6-4q3-1 3 2v5q0 6-6 6h-2q-3 0-5-3Z',
+ shoot:'M12 4a8 8 0 1 1 0 16 8 8 0 1 1 0-16M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.1',
+ brake:'M5 5h14v14H5ZM10 9v6m4-6v6',
+ gas:'M4 12l8-8 8 8M4 20l8-8 8 8'
+}
+const touchColors={boost:'boostKey',brace:'braceKey',check:'checkKey',special:'primary',shoot:'hot',gas:'mint',grab:'blue'}
+function touch(i,editing=false,selected=''){
+ const {slots,flipped}=input.touchLayout(i)
+ function button(slot){
+  const a=slots[slot],label=input.labels[input.actions.indexOf(a)]
+  const attrs=editing?'data-id="swap-'+slot+'" aria-pressed="'+(slot===selected)+'"':'data-touch="'+i+'-'+a+'"'
+  const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+touchIcons[a]+'"/></svg>'
+  return '<button '+attrs+' data-slot="'+slot+'" aria-label="'+label+'" class="'+(touchColors[a]||'')+'">'+icon+'<span>'+(a==='brake'?'Brake':a==='reset'?'Reset':a==='check'?'Check':label)+'</span></button>'
+ }
+ return '<div class="touch'+(flipped?' flipped':'')+'">'+
+  stack(row(button('reset'),button('mix'),button('brace')),row(button('left'),button('right'),button('check')))+button('boost')+
+  stack(row(button('special'),button('swing'),button('grab')),row(button('shoot'),button('brake'),button('gas')))+'</div>'
+}
+function layoutEditor(i,selected='',message=''){
+ const current=input.touchLayout(i).slots[selected]
+ const hint=selected?'Swap '+input.labels[input.actions.indexOf(current)]+' with…':'Tap two buttons to swap them'
+ page('touch'+i,panel(bar(title('P'+(i+1)+' · Touch layout'),btn('Done','controlsBack','primary')),
+  '<div class="padPreview stack"><h3 aria-live="polite">'+hint+'</h3>'+touch(i,true,selected)+'</div>',
+  bar(btn('Switch sides','flipTouch','blue'),btn('Reset layout','resetTouch')),
+  '<p role="status">'+(selected?'Tap the same button to cancel.':message||'Changes save automatically for Player '+(i+1)+'.')+'</p>'))
+ menu.className='layoutEditor'
+}
+function editTouch(i,id){
+ if(id==='resetTouch'||id==='flipTouch'){
+  input.changeTouch(i,id==='resetTouch'?'reset':'flip')
+  return layoutEditor(i,'',id==='resetTouch'?'Player '+(i+1)+' is back to the original layout.':'Sides switched and saved!')
+ }
+ const first=menu.querySelector('[aria-pressed="true"]')?.dataset.slot,second=id.slice(5)
+ if(!first||first===second)return layoutEditor(i,first?'':second)
+ input.changeTouch(i,'swap',first,second)
+ layoutEditor(i,'','Swapped and saved for Player '+(i+1)+'!')
+}
+function padMenu(key){
+ const list=Array.from(menu.querySelectorAll('button:not(:disabled)'))
+ if(key==='menu')return screen==='play'?action('pause'):screen==='pause'?action('resume'):null
+ if(key==='cancel'){
+   const back=menu.querySelector('[data-id="backSetup"],[data-id="home"],[data-id="garageBack"],[data-id="resume"],[data-id="helpBack"],[data-id="controlsBack"],[data-id="settings"],[data-id="audioBack"]')
+   if(back)back.click()
+   return
+ }
+ if(!list.length)return
+ const current=list.findIndex(q=>q.classList.contains('padfocus'))
+ if(key==='ok')return list[Math.max(0,current)].click()
+ let index=(current+(key==='prev'?-1:1)+list.length)%list.length
+ list.forEach((q,j)=>q.classList.toggle('padfocus',index===j))
+ list[index].scrollIntoView({block:'nearest'})
+}
+function escapeHTML(str){return str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
+function action(id){
+ audio.unlock()
+ const i=Number(id.at(-1))
+ if(id==='host'||id==='join')return connect(id==='host')
+ if(net){
+  if(id==='leave')return leave()
+  if(id==='guestMenu')return page('guest',panel(title('PYH · Still playing'),audioBtns(),btn('Resume','resume'),btn('Leave room','leave')))
+  if(screen==='guest'&&['music','effects'].includes(id)){audio.toggle(id);return action('guestMenu')}
+  if(id==='ready')return send('ready')
+  if(id==='resume'&&screen==='pause')return send('resume')
+  if(id==='home'||id==='lobby')return net.active?send('lobby'):lobby()
+  if(id==='backSetup')return net.active?send('resume'):lobby()
+  if(id==='garageBack'||id==='settings')return lobby()
+  if(id==='restart')return send('start',g.cfg)
+ }
+ if(id==='race')return setup()
+ if(id==='home'){previewKey='';return home()}
+ if(id==='pause')return pause()
+ if(id==='resume')return resume()
+ if(id==='help'){returnTo=screen;return help()}
+ if(id==='helpBack'||id==='audioBack')return returnTo==='pause'?pause():returnTo==='home'?home():settings()
+ if(id==='controlsBack')return net?lobby():controlsBack==='setup'?setup():settings()
+ if(id==='settings')return settings()
+ if(screen.startsWith('touch')&&(id.startsWith('swap-')||id==='flipTouch'||id==='resetTouch'))return editTouch(Number(screen.at(-1)),id)
+ const seat=['one','two','three','four'].indexOf(id)
+ if(seat>=0)cfg.players=seat+1
+ if(id==='quality'){
+   quality=qualities[(qualities.indexOf(quality)+1)%qualities.length]
+   localStorage.rollingQuality=quality;setQuality(quality)
+   previewKey='';preview()
+ }
+ if(id==='volume'){returnTo=screen;return volume()}
+ if(id==='motion'){setMotion(!limitedMotion());document.body.classList.toggle('reduced',limitedMotion())}
+ if(id==='orbit'){orbitGarage(.81);resetView();return}
+ if(id.startsWith('pilot'))selectPet(garagePlayer,i)
+ if(id==='signature'){
+   cfg.models[garagePlayer]=chassis[cfg.chars[garagePlayer]]
+   cfg.paint[garagePlayer]=playerColors[cfg.chars[garagePlayer]]
+ }
+
+ if(id==='assist')cfg.assist=!cfg.assist
+ if(id==='level')cfg.expert=!cfg.expert
+ if(id.startsWith('laps'))cfg.laps=Math.max(1,Math.min(5,cfg.laps+(id.endsWith('+')?1:-1)))
+ if(id==='start'||id==='restart'){
+   if(!net)for(let n=0;n<cfg.players;n++){
+     const dev=input.device(n)
+     if(dev>=2&&input.state.device.indexOf(dev)!==n){input.choose(n,0);toast('P'+(n+1)+' switched to keyboard')}
+   }
+   return run()
+ }
+ if(id==='backSetup'){
+   return home()
+ }
+ if(id.startsWith('car')){garageBack=screen;return garage(i)}
+ if(id.startsWith('show'))return garage(i)
+ if(id==='garageBack'){
+   if(garageBack==='settings')return settings()
+   if(garageBack==='setup')return setup()
+   return home()
+ }
+ if(id.startsWith('model'))cfg.models[garagePlayer]=i
+ if(id.startsWith('paint'))cfg.paint[garagePlayer]=Number(id.slice(5))
+ if(id==='prev'||id==='next')cfg.models[garagePlayer]=(cfg.models[garagePlayer]+(id==='next'?1:5))%6
+ if(id.startsWith('device')){controlsBack=screen;return devices(i)}
+ if(id.startsWith('choose')){input.choose(Number(id[6]),i);return action('controlsBack')}
+ if(id.startsWith('map')){controlsBack=screen;return map(i)}
+ if(id.startsWith('default')){input.reset(i);return map(i)}
+ if(id.startsWith('bind')){
+   const n=Number(id[4]),a=Number(id.slice(5));input.remap(n,a,()=>map(n))
+   menu.innerHTML=panel(title('Press a new '+(input.device(n)===0?'key':'button')),input.labels[a],'<p>Esc to cancel</p>')
+   return
+ }
+ if(id==='music'||id==='effects'){audio.toggle(id);if(screen==='volume')return volume()}
+ if(id==='link')return online()
+ persist()
+ if(screen==='settings')settings()
+ else if(screen==='setup')setup()
+ else if(screen==='garage')garage(garagePlayer)
+ else if(screen==='pause')net?netPause():pause()
+ else if(screen==='lobby')lobby()
+ else if(screen==='home')home()
+}
+document.addEventListener('click',e=>{const id=e.target.closest('[data-id]')?.dataset.id;if(id)action(id)})
+document.addEventListener('pointerdown',audio.unlock,{once:true})
+onkeydown=e=>{
+ if(e.target.tagName==='INPUT'&&e.code!=='Escape'){if(e.code==='Enter'&&screen==='online')action('join');return}
+ audio.unlock()
+ if(input.down(e))return e.preventDefault()
+ if(screen!=='play'&&!e.repeat&&['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code)){
+   padMenu(['ArrowUp','ArrowLeft'].includes(e.code)?'prev':'next');e.preventDefault()
+ }
+ if(screen!=='play'&&e.code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BUTTON'){padMenu('ok');e.preventDefault()}
+ if(screen==='play'||e.code==='Escape')e.preventDefault()
+ if(e.code==='Escape'&&!e.repeat){
+   if(screen==='play')pause()
+   else if(screen==='pause'&&!net?.i||screen==='guest')action('resume')
+   else if(screen==='garage')action('garageBack')
+   else if(screen.startsWith('touch')||screen.startsWith('map')||screen==='devices')action('controlsBack')
+   else if(screen==='volume')action('audioBack')
+   else if(screen==='help')action('helpBack')
+   else if(net){if(screen==='lobby')leave();else if(!net.active)lobby()}else home()
+ }
+}
+let rotate
+menu.addEventListener('pointerdown',e=>{
+ if(screen!=='garage'||e.target.closest('.panel,button'))return
+ rotate=e.clientX;menu.setPointerCapture(e.pointerId)
+})
+menu.addEventListener('pointermove',e=>{
+ if(rotate==null)return
+ orbitGarage((e.clientX-rotate)*.013);rotate=e.clientX
+})
+menu.addEventListener('lostpointercapture',()=>rotate=null)
+function feedback(){
+ for(let e of g.events)if(e.id>latest){
+  latest=e.id
+  const own=views.includes(e.i)||views.includes(e.by)||views.includes(e.target)
+  if(own||views.some(i=>{const p=g.drivers[i];return Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z)<26}))audio.cue(e.type,own?(views.length>2?.76:1):.23,views.length>1?(e.i%2?.27:-.27):0,g.drivers[e.i]?.char,e.k)
+ }
+}
+function update(dt){
+ acc+=dt
+ while(acc>=1/60&&screen==='play'){
+  const inputs=views.map(i=>input.read(i));input.clearTaps()
+  step(g,inputs,1/60)
+  acc-=1/60
+ }
+ feedback()
+ audio.drive(views.map(i=>g.drivers[i]),g.count,!g.done&&g.count<=0)
+ hudUpdate()
+ if(g.done)results()
+}
+function frame(now){
+ const dt=Math.max(0,Math.min(.14,(now-last)/1000));last=now
+ input.poll();input.navigate(screen==='play',padMenu)
+ if(screen==='play'){
+  if(net)audio.drive([g.drivers[net.i]],g.count,!g.done&&g.count<=0)
+  else update(dt)
+ }
+ if(screen==='results'&&winnerView)render(winnerView,dt,[0],'win')
+ else render(g,dt,views,g.preview?(screen==='garage'?'garage':'home'):'')
+ requestAnimationFrame(frame)
+}
+async function post(name,data){
+ const r=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',keepalive:name==='leave'})
+ const packet=await r.json()
+ if(packet.error)throw Object.assign(new Error(packet.error),{code:r.status})
+ return packet
+}
+const local=['localhost','127.0.0.1'].includes(location.hostname)
+function online(){
+ if(net)return lobby()
+ page('online',panel(bar(title('Two devices'),btn('Back','home')),
+  local?'<p>Host on your Mac. Connect both devices to the same trusted Wi-Fi. Keep the join code between you.</p>':'<p>Ask the host for your private six-digit code.</p>',
+  local?btn('Host PYH','host','primary play'):'',
+  '<input id="roomName" maxlength="8" value="PYH" aria-label="Room name"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Join code">',btn('Join as Player 2','join','mint')))
+}
+async function connect(isHost){
+ try{
+  const data=isHost?{token:sessionStorage.rollHost}:{name:$('#roomName').value.trim().toUpperCase(),code:$('#code').value.trim(),token:sessionStorage.rollGuest}
+  const hello=await post(isHost?'host':'join',data)
+  sessionStorage[isHost?'rollHost':'rollGuest']=hello.token
+  let n=net={...hello,i:+!isHost,connected:performance.now(),round:-1,rev:-1,commands:[],before:JSON.stringify(cfg),active:false,ready:false}
+  lobby();exchange(n)
+ }catch(e){toast(e.message)}
+}
+function lobby(){
+ const i=net.i
+ preview(i)
+ page('lobby',panel(bar(title('PYH · '+(i?'Player 2':'Host')),btn('Leave','leave')),
+ !i?'<div class="sub stack"><p>Open this address on the second device</p><strong>'+net.url+'</strong>'+bar('Private code','<h2>'+net.code+'</h2>')+'</div>':'',
+ garageRow(i),!i?'<p id="partner">'+(net.ready?'Player 2 is ready!':net.joined?'Player 2 is choosing a car…':'Waiting for Player 2…')+'</p>':'<p>Choose your driver and signal when you’re ready.</p>',
+ i?btn(net.ready?'Ready · waiting for host':'Ready!','ready','mint'):net.ready?btn('Set up race','race','primary'):'',
+ audioBtns()))
+}
+function leave(){
+ const n=net;net=null
+ if(n){Object.assign(cfg,JSON.parse(n.before));post('leave',{token:n.token}).catch(()=>{})}
+ previewKey='';home()
+}
+function send(action,cfg){net.commands.push({action,cfg})}
+function netPause(){
+ page('pause',panel(title('PYH · Pit stop'),net.i?'<p>Waiting for the host to resume.</p>':btn('Resume','resume','primary'),!net.i?btn('Restart','restart')+btn('Choose drivers','lobby'):'',audioBtns(),btn('Leave room','leave')))
+}
+async function exchange(n){
+ if(n!==net)return
+ const now=performance.now(),i=n.i,playing=n.active&&screen==='play'
+ let u=playing?input.read(i):{}
+ input.clearTaps()
+ let command=n.commands.shift()
+ const data={token:n.token,round:n.round,rev:n.rev,u,car:{paint:cfg.paint[i],model:cfg.models[i],char:cfg.chars[i]},...command}
+ try{
+  const r=await post('sync',data)
+  if(n!==net)return
+  n.connected=performance.now()
+  const changed=n.ready!==r.ready||n.joined!==r.joined
+  n.ready=r.ready;n.joined=r.joined
+  if(!i&&r.cars[1]){cfg.models[1]=r.cars[1].model;cfg.paint[1]=r.cars[1].paint}
+  if(!r.state){
+    const other=r.cars[1-i]?.char
+    if(other!=null&&other!==cfg.chars[1-i]){
+      const old=cfg.chars[1-i],where=cfg.chars.indexOf(other)
+      cfg.chars[1-i]=other
+      if(where>=0)cfg.chars[where]=old
+      if(screen==='lobby')lobby()
+    }
+    if(n.active){n.active=false;n.rev=-1;previewKey='';lobby()}
+    n.round=r.round
+    if(changed&&screen==='lobby')lobby()
+  }else{
+    let fresh=n.round!==r.round||!n.active
+    if(fresh||n.rev!==r.state.rev){
+      if(!r.cfg)throw Error('Waiting for game')
+      n.round=r.round;n.rev=r.state.rev;n.active=true
+      g=start(r.cfg)
+      Object.assign(g,r.state)
+      views=[i];previewKey=''
+      if(fresh){
+        n.paused=false
+        begin()
+      }else build(g)
+    }else if(!previewKey){
+      Object.assign(g,r.state)
+    }
+    if(r.paused&&!n.paused&&screen!=='results'){
+      n.paused=true
+      netPause()
+    }else if(!r.paused&&n.paused){
+      n.paused=false
+      if(screen==='pause'||screen==='setup')resume()
+    }
+    if(screen==='play'){
+      feedback();hudUpdate()
+      if(g.done)results()
+    }
+  }
+ }catch(e){
+  if(n!==net)return
+  if(e.code===410||e.code===403||performance.now()-n.connected>12000){Object.assign(cfg,JSON.parse(n.before));net=null;previewKey='';home();toast('Room closed. Rejoin via Two devices.');return}
+  if(performance.now()-n.connected>1200)toast('Reconnecting to PYH…')
+ }
+ setTimeout(()=>exchange(n),n.active?Math.max(2,1000/35-performance.now()+now):170)
+}
+
+if(location.search.includes('check'))window.inspectGame=()=>({g,screen,metrics:metrics(),audio:audio.meters()})
+document.body.classList.toggle('reduced',limitedMotion());home();if(!local)online();requestAnimationFrame(frame)
+

@@ -1,0 +1,61 @@
+# Sushi Gang Rollout
+
+Choose a member of the Sushi Gang, race five rivals and escape the conveyor belt in **Counter Escape**. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.
+
+## Play on a Mac
+
+1. Extract the entire folder. Double-click **Play Sushi Gang Rollout.command**. Leave the Terminal window open during play.
+2. If Terminal is already serving the game, open the printed address in Chrome or Safari. Usually it’s [http://127.0.0.1:8765/](http://127.0.0.1:8765/). The launcher picks the next free port when needed.
+3. Choose **Race**, then **1**, **2**, **3** or **4**. Select each driver card to change their character, car or paint. The buttons under each card choose a device and change its controls. Choose **Start race**.
+
+The launcher needs Node.js 20 or later, and the browser needs WebGL 2. If macOS won’t open the launcher, open Terminal in this folder, run `node server.js` and visit the address it prints. On Windows or Linux use that same command. No package install, internet connection or account is required to play. Press Control-C in the server window to stop it. Keep the same browser and address to reuse your saved settings.
+
+## Try a lap
+
+Hold the gas through the loop. Take the left fork for a risky kitchen shortcut, or the wide dining-room route to avoid the moving plates. In the delivery tube hold left or right to climb the wall, then release steering once upside down. Ceiling boosts are worth the climb. Aim for the bright stripes at the exit. Use the reset button if you get turned around. A fall or a knockout brings the driver’s family running with a potion.
+
+**Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. Finish times lock at the line. Once all humans have finished, any remaining computer cars are ranked by their distance.
+
+| Driver | Number | Speciality |
+| --- | --- | --- |
+| Maki | 01 | Balanced grip and pace |
+| Nori | 07 | Quick turns |
+| Ebi | 22 | Fast launches |
+| Kani | 33 | Stronger shoves and impact resistance |
+| Wasabi | 46 | Faster recovery |
+| Same | 88 | Straight-line speed |
+
+Choosing a driver restores their signature car. Use **Garage** to mix chassis and paints, drag the model to rotate it, or choose **Signature car** to restore the original. If two players pick the same character they trade places. The race uses six different drivers.
+
+## Controls
+
+| Action | P1 | P2 | P3 | P4 | Xbox / DualSense |
+| --- | --- | --- | --- | --- | --- |
+| Drive / brake, then reverse | W / S | ↑ / ↓ | I / K | 5 / 2 | RT / LT or R2 / L2 |
+| Steer | A / D | ← / → | J / L | 1 / 3 | Left stick |
+| Shoot / grab | Space / E | Enter / right Shift | U / O | 4 / 6 | A / X or × / □ |
+| Special / swing | Q / F | / and . | Y / H | 7 / 8 | Y / B or △ / ○ |
+| Combo / reset | C / R | , and Backspace | M / P | 9 / 0 | LB / RB or L1 / R1 |
+| Boost | left Shift | backslash | N | minus | D-pad up |
+| Roll Check / brace | G / V | ] and apostrophe | B / semicolon | equals / grave accent | Press left / right stick |
+
+Press **Esc** or the pause icon to pause. Click once or press a key to enable audio. Use **Settings → Audio** to balance music and effects. Settings also includes graphics quality, reduced motion, the garage and saved controls.
+
+- **Touch** supports simultaneous fingers. In **Touch layout**, tap two controls to exchange them, switch sides or reset just that player. Landscape gives more room.
+- **Gamepads** work through the browser’s Gamepad API. Press a button to connect, then select a different pad for each player. Remapping a used input swaps the actions. A shared keyboard may drop simultaneous key combinations, especially with four players. Mix pads, keys and touch if needed.
+- **Shoot** once or hold for unlimited bouncing balls. Three ordinary hits pop a fresh car. Draft behind a rival, then boost to overtake or dodge. Check alongside another driver to shove them. A miss costs speed. A well-timed brace rebounds a check.
+- **Specials** charge when you pop a rival. Press Grab while moving past a gift to bank extra pieces. Combo toggles using all pieces together. Each attack spends the charge. Pop another rival to recharge.
+- Sticky Rice slows a target. Soy Splat spins them and briefly covers their view. Noodle Lasso pulls, then Swing throws. Tempura comes back and can strike a second racer. The Mochi Hammer leaves a fresh car on one heart and pops a damaged car.
+
+## Private two-device race
+
+Connect both devices to the same trusted Wi-Fi. On the Mac, open the local game, choose **Two devices · PYH → Host PYH** and leave it open. On the second device, visit the address shown by the host, enter **PYH** and the separate six-digit code, and choose **Join as Player 2**. Choose your driver and controls on each device. Player 2 taps **Ready!**. The host chooses **Set up race → Start race**. Both see a full-screen view of their own car. The host controls race pauses and restarts.
+
+Keep the code private. This uses ordinary HTTP on the local network. Don’t forward a port or expose it to the internet. The host opens a LAN listener only for the room. Use **Leave room** on the host to close it. Guest Wi-Fi isolation or the Mac firewall can prevent joining.
+
+## Build and test
+
+Run `node test.mjs` in this directory for offline checks. Three.js and its RoundedBoxGeometry helper are bundled with their [MIT license](web/vendor/LICENSE). The course, character models, vehicle designs, drawings, materials and graphics are original game assets. Music was generated locally with ACE Music V1 Flash. [SuperCollider source](audio/rollout.scd) is included for the impact and racing effects. Web Audio mixes the effects with original engine, tire, motor and pop recordings from Sound.
+
+See [playtest notes](PLAYTEST.md) for scope and limitations.
+

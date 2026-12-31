@@ -1,0 +1,188 @@
+import * as T from './vendor/three.module.js'
+import {Batch,skyPlace} from './sky-paint.js'
+import {frame,clamp} from './sky-track.js'
+import {colors} from './sim.js'
+const {sin,cos,abs,PI,max,min}=Math
+const scratch=new T.Object3D(),color=new T.Color(),V=new T.Vector3(),B=new T.Vector3(),UP=new T.Vector3(0,1,0)
+const vanilla=0xfff9e1,honey=0xffcf17,red=0xff4223,aqua=0x21fff3,ink=0x191431
+const basic=new T.MeshBasicMaterial(),soft=new T.MeshLambertMaterial({transparent:true,opacity:.49,depthWrite:false})
+const painted=new T.MeshStandardMaterial({roughness:.39,metalness:.14})
+const wheelTint=new T.MeshStandardMaterial({roughness:.56,vertexColors:true})
+// Keep debris behind the player out of that player's windshield. This is
+// evaluated per camera, so the very same wheel remains visible to a pursuer.
+for(const material of [basic,soft,painted,wheelTint]){
+ material.customProgramCacheKey=()=>'impactDepth'
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', `
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING
+     float centerDepth = -(modelViewMatrix * instanceMatrix[3]).z;
+     transformed *= smoothstep(3.9,7.9,centerDepth);
+    #endif
+  `)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
+    #include <clipping_planes_fragment>
+    if (gl_FragCoord.w > 0.212) discard;
+  `)
+ }
+}
+const shapes={
+ flashes:new T.OctahedronGeometry(1),bars:new T.BoxGeometry(),rice:new T.SphereGeometry(1,7,4),
+ puffs:new T.IcosahedronGeometry(1,0),ring:new T.TorusGeometry(1,.043,4,32),ball:new T.SphereGeometry(1,12,9),
+ line:new T.CylinderGeometry(1,1,1,8)
+}
+const bases=new Map()
+function template(kind){
+ if(bases.has(kind))return bases.get(kind)
+ const model=new T.Group(),b=new Batch(model,wheelTint)
+ if(kind==='tire'){
+  b.cyl(ink,0,0,0,.45,.41)
+  for(let i of [-1,1]){b.cyl(0xc5c6e0,0,i*.218,0,.308,.044);b.cyl(red,0,i*.246,0,.165,.056)}
+ }else if(kind==='tempura'){
+  for(let i of [-1,1]){b.box(honey,.38,0,i*.72,.57,.43,1.76,0,.51*i);b.box(red,.84,0,i*1.52,.68,.46,.62,0,.51*i);b.box(vanilla,.68,0,i*1.22,.69,.478,.17,0,.51*i)}
+ }else{
+  b.cyl(0xbd6038,0,1.3,0,.162,2.98);b.box(0xff9fba,0,3,0,3.1,1.69,1.69)
+  for(let i of [-1,1]){b.box(0xd42b55,i*1.05,3,0,.18,1.75,1.74);b.box(honey,i*1.53,3,0,.17,1.75,1.74)}
+ }
+ const m=b.finish(kind,false)
+ bases.set(kind,m.geometry);return m.geometry
+}
+const strength={pop:1,rebound:.72,smack:.86,bump:.25,hit:.53,cone:.32,revive:.6,grab:.26,jump:.43,land:.42,graze:.23,check:.4,brace:.18,finish:.9}
+function pool(root,kind,n,material=basic){
+ const mesh=new T.InstancedMesh(shapes[kind]||template(kind),material,n)
+ mesh.name='Effects · '+kind
+ mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ mesh.userData.effects=true
+ root.add(mesh);return mesh
+}
+function set(mesh,c){
+ if(mesh.count>=mesh.instanceMatrix.count)return
+ scratch.updateMatrix()
+ mesh.setMatrixAt(mesh.count,scratch.matrix)
+ if(c!==undefined)mesh.setColorAt(mesh.count,color.set(c))
+ mesh.count++
+}
+function place(mesh,col,p,x,y,z,w,h=w,d=w,rx=0,ry=0,rz=0){
+ skyPlace(scratch,p,x,y,z)
+ if(rx)scratch.rotateX(rx)
+ if(ry)scratch.rotateY(ry)
+ if(rz)scratch.rotateZ(rz)
+ scratch.scale.set(w,h,d);set(mesh,col)
+}
+function line(mesh,c,x,y,z,dx,dy,dz,w){
+ scratch.position.set(x+dx*.5,y+dy*.5,z+dz*.5)
+ V.set(dx,dy,dz)
+ scratch.scale.set(w,V.length(),w);scratch.quaternion.setFromUnitVectors(UP,V.normalize())
+ set(mesh,c)
+}
+export function makeEffects(scene,g){
+ const root=new T.Group()
+ scene.add(root)
+ const burst=pool(root,'flashes',380),bars=pool(root,'bars',310),rice=pool(root,'rice',230,painted),smoke=pool(root,'puffs',94,soft)
+ const ring=pool(root,'ring',100),orb=pool(root,'ball',106,painted),link=pool(root,'line',150)
+ const wheel=pool(root,'tire',24,wheelTint),tempura=pool(root,'tempura',24,wheelTint),mallet=pool(root,'hammer',12,wheelTint)
+ const where={}
+ function effects(e,age){
+  const pow=strength[e.type]||0
+  if(!pow)return
+  const p=g.drivers[e.i],big=e.type==='pop',defend=e.type==='rebound'||e.type==='brace'||e.type==='revive'
+  const damage=e.type==='hit'||e.type==='smack'||e.type==='bump',crush=pow>=.6
+  const n=big?38:crush?24:damage?13:7,duration=big?.84:crush?.51:.32
+  const k=age/duration
+  if(k>=1&&(!big||age>1.66))return
+  const point=frame(e.s??p.s,!!e.branch,e.lane??0,0,where)
+  point.x=e.x;point.y=e.y;point.z=e.z
+  // The wheel burst follows the local tangent even when its owner is inverted.
+  if(big)for(let j=0;j<4;j++){
+    const a=j*PI*.5+1.12,h=.44+abs(sin(age*5.9))*max(0,4.6-age*2.62)
+    const r=1.02+age*3.96
+    place(wheel,undefined,point,sin(a)*r,h,cos(a)*r,1,1,1,age*5.154,a+age*3.42,age*9)
+  }
+  if(k>=1)return
+  const r=1+pow*(2.9+4.6*(1-(1-k)**3))
+  if(crush||damage||e.type==='land'){
+    place(ring,defend?aqua:honey,point,0,.35+k*.65,0,r,.53*r,r,PI/2)
+    if(crush&&age<.32)place(ring,vanilla,point,0,1.3,0,r*.59,r*.53,r*.2)
+  }
+  for(let j=0;j<n;j++){
+    const a=j*2.4+e.id*.234,dist=(.93+pow*(2+j%6)*k)
+    const x=sin(a)*dist,z=cos(a)*dist,size=(1-k)*pow
+    const y=.64+sin(k*PI)*(j%4+2)*pow
+    const tone=defend?[aqua,vanilla,0x82ef4b][j%3]:[vanilla,honey,red,0xff8336][j%4]
+    place(burst,tone,point,x,y,z,size*.17,size*.17,size*(1.8+.37*(j%4)),k*.72-.45,a)
+    if(big||crush&&j%2===0)place(rice,vanilla,point,x*.91,y*1.17,z*.91,.117,.145,.28,age*9,a,j*.4)
+    if(crush&&j%3===0)place(bars,colors[(j+p.paint)%16],point,x*1.26,y*1.53,z,size*.28,size*.29,size*.04,age*9,a,age*5)
+    if(j%3===1&&age<.31&&!defend)place(smoke,0xffdc9e,point,x,.61+k,z,size*.82)
+  }
+ }
+ function update(game,t,dt,reduced){
+  g=game
+  for(const m of root.children)m.count=0
+  for(const p of g.drivers){
+    if(p.dead)continue
+    const speed=abs(p.v),boost=!!p.boost
+    if(!reduced&&(boost||speed>39||p.draft)){
+     const n=boost?18:7
+     for(let j=0;j<n;j++){
+      const a=(g.t*3.38+j*.151)%1,x=(j%2?-1:1)*(2.63+(j%6)*.47)
+      place(bars,boost?(j%3?aqua:vanilla):vanilla,p,x,.2+.52*(j%5),6-a*13,.036,.029,sin(PI*a)*(boost?4.3:1.76))
+     }
+    }
+    if(boost)for(let s of [-1,1]){
+     const v=1+.48*sin(t*61+s),len=(2.78+.51*v)*min(1,p.boost*5)
+     place(burst,0x00aaff,p,s*.47,.58,-1.68-len*.41,.26,.25,len*.76,0,p.yaw*.4)
+     place(burst,aqua,p,s*.47,.58,-1.62-len*.23,.18,.18,len*.56,0,p.yaw*.4)
+    }
+    if(p.brace||p.inv>.4){
+      place(ring,p.brace?0x5fc7ff:honey,p,0,.56,0,2.28,2.28,.97,PI/2)
+      if(p.brace)place(ring,aqua,p,0,1.34,0,2.3,2.3,.7,PI/2)
+    }
+    if(p.stuck)for(let j=0;j<5;j++)place(rice,vanilla,p,cos(j*1.26)*1.07,.9,sin(j*1.26)*1.7,.48,.61,.48)
+    if(p.hook!==-1){
+      const q=g.drivers[p.hook]
+      line(link,honey,p.x+p.ux,p.y+p.uy,p.z+p.uz,q.x+q.ux-p.x-p.ux,q.y+q.uy-p.y-p.uy,q.z+q.uz-p.z-p.uz,.13)
+    }
+    if(p.skidding&&!reduced&&p.h<.1)for(let j=0;j<8;j++){
+      const a=(t*2.88+j*.31)%1,size=sin(a*PI)*.46
+      place(smoke,vanilla,p,(j%2?-1:1)*(1+a),a+.13,-1.7-a*5,size)
+    }
+  }
+  for(const b of g.balls){
+    const p=g.drivers[b.i],c=b.k===0?vanilla:b.k===1?0x261326:b.k===3?honey:colors[p.paint]
+    if(b.k===3)place(tempura,undefined,b,0,0,0,1,1,1,.16,b.life*15,0)
+    else{
+      place(orb,c,b,0,0,0,.49)
+      place(ring,b.k===1?red:vanilla,b,0,0,0,.494,.494,2,b.life*7,b.life*9)
+    }
+    line(link,c,b.x,b.y,b.z,-b.vx*.035,-b.vy*.035,-b.vz*.035,.131)
+  }
+  for(const e of g.events){
+    const age=g.t-e.t
+    if(e.type==='special'&&e.k===4&&e.target>=0&&age<.53){
+      const victim=g.drivers[e.target]
+      place(mallet,undefined,victim,0,2.96,.14,1,1,1,min(PI*.86,age*7))
+    }
+    if(!reduced||e.type==='pop')effects(e,reduced?age*2.4:age)
+  }
+  for(const m of root.children){
+    m.visible=m.count>0
+    if(m.visible){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+  }
+ }
+ function kick(c,p,g){
+   let maxShake=0
+   for(let e of g.events){
+    const age=g.t-e.t
+    if(age>.27||!(e.i===p.i||e.target===p.i))continue
+    const power=strength[e.type]||0
+    if(power<.2)continue
+    maxShake=max(maxShake,(power-.14)*(1-age/.27)**2)
+   }
+   if(maxShake>0){
+     c.rotateZ(sin(g.t*114)*.034*maxShake)
+     c.translateX(.22*maxShake*sin(g.t*87));c.translateY(.12*maxShake*cos(g.t*73))
+   }
+ }
+ return {update,kick,dispose(){for(let m of root.children)m.dispose();root.removeFromParent()}}
+}
+

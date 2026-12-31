@@ -1,0 +1,6 @@
+/studio/
+/evidence/
+*.zip
+.DS_Store
+/audio/events.wav
+/audio/events.osc

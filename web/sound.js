@@ -1,0 +1,171 @@
+// Playback is unlocked synchronously in the first click or key gesture.
+let bank,stem,popClip,ctx,musicBus,fx,master,loop,room=4,playing=-1,serial=0,lastCount=0
+const themes=['sprint','welcome','sprint','sprint','welcome'],gain=[.5,.51,.56,.56,.48],cache={}
+export let music=localStorage.rollingMusic!=='off',sound=localStorage.rollingFx!=='off'
+export const levels=JSON.parse(localStorage.rollVolume||'{"music":0.68,"effects":0.83}')
+export function adjust(k,v){
+ levels[k]=v
+ localStorage.rollVolume=JSON.stringify(levels)
+ if(ctx)(k==='music'?musicBus:fx).gain.setTargetAtTime((k==='music'?music:sound)?v:0,ctx.currentTime,.034)
+}
+function load(name){
+ return cache[name]??=fetch(name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+}
+function bus(parent,vol=1){
+ const a=ctx.createGain();a.gain.value=vol;a.connect(parent);return a
+}
+function play(buf,out,volume,repeat=false){
+ const s=ctx.createBufferSource();s.buffer=buf;s.loop=repeat;s.connect(bus(out,volume));s.start();return s
+}
+export function unlock(){
+ if(ctx){if(ctx.state!=='running')ctx.resume();return}
+ ctx=new AudioContext()
+ ctx.resume()
+ master=ctx.createDynamicsCompressor();master.threshold.value=-10;master.knee.value=5;master.ratio.value=7
+ master.connect(ctx.destination)
+ musicBus=bus(master,music?levels.music:0);fx=bus(master,sound?levels.effects:0)
+ for(let j=0;j<4;j++)motors.push(motor(j))
+ load('strikes').then(b=>bank=b)
+ load('pop').then(b=>popClip=b)
+ theme(room)
+}
+export async function theme(n){
+ room=n
+ if(!ctx||playing===room)return
+ if(themes[playing]===themes[n]){playing=n;return}
+ let version=++serial
+ const buf=await load(themes[n])
+ if(version!==serial||room!==n)return
+ const t=ctx.currentTime
+ if(loop){
+   stem.gain.cancelScheduledValues(t)
+   stem.gain.setValueAtTime(stem.gain.value,t)
+   stem.gain.linearRampToValueAtTime(0,t+.135)
+   loop.stop(t+.14)
+ }
+ stem=bus(musicBus,0)
+ stem.gain.setValueAtTime(0,t)
+ stem.gain.linearRampToValueAtTime(gain[n],t+.21)
+ loop=play(buf,stem,1,true);playing=n
+}
+export function toggle(k){
+ unlock()
+ if(k==='music'){music=!music;localStorage.rollingMusic=music?'on':'off';musicBus.gain.setTargetAtTime(music?levels.music:0,ctx.currentTime,.02)}
+ else{sound=!sound;localStorage.rollingFx=sound?'on':'off';fx.gain.setTargetAtTime(sound?levels.effects:0,ctx.currentTime,.02);cue('grab')}
+}
+const motors=[]
+function loopPart(name,start,end,destination){
+ const level=bus(destination,0),part={level,source:null}
+ load(name).then(b=>{
+   let n=Math.floor(b.sampleRate*(end-start)),fade=Math.floor(b.sampleRate*.05),from=Math.floor(b.sampleRate*start)
+   let clip=ctx.createBuffer(1,n,b.sampleRate),out=clip.getChannelData(0),data=b.getChannelData(0)
+   for(let j=0;j<n;j++){
+    const mix=Math.min(j/fade,1)
+    out[j]=j<fade?data[from+j]*mix+data[from+j+n]*(1-mix):data[from+j]
+   }
+   part.source=play(clip,level,1,true)
+ })
+ return part
+}
+function motor(index){
+ const pan=ctx.createStereoPanner();pan.connect(fx)
+ const volume=bus(pan,0)
+ const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.Q.value=.25;filter.connect(volume)
+ const body=loopPart('engine',2.43,4.54,filter)
+ const tires=loopPart('road',1.14,5.86,volume)
+ const brakes=loopPart('brake',.43,1.83,volume)
+ const skid=loopPart('brake',.82,1.74,volume)
+ const rc=loopPart('motor',7.42,7.88,filter)
+ const growl=bus(filter),pulse=ctx.createOscillator()
+ const harmonic=[0,.8,.6,.23,.4,.16,.12,.14,.06,.1,.03,.012]
+ pulse.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(harmonic.length),new Float32Array(harmonic)))
+ pulse.connect(growl);pulse.start()
+ return {pan,volume,filter,body,tires,brakes,skid,rc,pulse,growl,gear:0,change:0,shifts:0}
+}
+function control(param,value,delay=.048){
+ param.setTargetAtTime(value,ctx.currentTime,delay)
+}
+function mixPart(part,level,pitch){
+ control(part.level.gain,level,.029)
+ if(part.source)control(part.source.playbackRate,pitch,.052)
+}
+export function drive(drivers=[],count=-2,active=false){
+ if(!ctx)return
+ const t=ctx.currentTime
+ for(let j=0;j<4;j++){
+  let m=motors[j],p=drivers[j]
+  if(!p||!active||p.dead||p.finish){
+    control(m.volume.gain,0,.03);if(!active)m.gear=0
+    continue
+  }
+  const speed=Math.abs(p.v),load=p.braking?0:Math.abs(p.throttle||0),fast=Math.min(1,speed/68)
+  const limits=[12,23,35,47,58,76]
+  let gear=m.gear
+  if(t-m.change>.25){
+   if(gear<5&&speed>limits[gear])gear++
+   if(gear>0&&speed<limits[gear-1]*.77)gear--
+   if(gear!==m.gear){m.shifts++;m.change=t;cue('shift',.55);m.gear=gear}
+  }
+  const cut=Math.max(0,1-(t-m.change)/.146)
+  const floating=p.h>.32,mult=[1.16,1,.76,1.26,.83,1.31][p.model]
+  const rpm=(.34+speed/limits[gear]*1.02+load*.23+(floating?.14:0)-cut*.182+.019*Math.sin(t*18+j))*mult
+  control(m.volume.gain,drivers.length>2?.41:drivers.length>1?.63:.89,.055)
+  control(m.pan.pan,drivers.length>1?(j%2?.38:-.38):0)
+  control(m.filter.frequency,510+load*2940+speed*24)
+  control(m.pulse.frequency,Math.max(25,91*rpm),.065)
+  control(m.growl.gain,(.026+load*.05+fast*.015)*(1-cut*.79))
+  mixPart(m.body,(.35+load*.64+fast*.17)*(1-cut*.78),Math.max(.28,rpm))
+  mixPart(m.rc,(p.model===5?2.7:.48)*load,.45+rpm*.55)
+  mixPart(m.tires,fast*(floating?.47:1.14),.83+fast*.66)
+  const brake=p.v>1&&!floating?(p.braking||0)*Math.min(1,speed/9):0
+  mixPart(m.brakes,brake*.55,.67+fast*.46)
+  mixPart(m.skid,!floating&&!brake?Math.max(0,Math.abs(p.turn)*speed-13)*.005:0,.41+fast*.22)
+ }
+ const tick=Math.ceil(count)
+ if(tick>=0&&tick!==lastCount){cue(tick?'tick':'go');lastCount=tick}
+}
+// Sample offsets in the original SuperCollider bank, plus local gain and
+// minimum retrigger interval. Multiple views don't multiply the same impact.
+const bankCues={
+ bump:[0,.49,.065],hit:[1,.51,.052],smack:[2,.89,.048],rebound:[3,1,.043],pop:[4,1,.07],
+ brace:[5,.57,.09],boost:[6,.68,.12],fire:[7,.34,.056],bounce:[8,.29,.115],land:[9,.76,.075],
+ revive:[10,.82,.19],grab:[11,.7,.12],earn:[12,.79,.1],special:[13,.85,.09],miss:[14,.64,.15],
+ tick:[15,.84,.09],go:[16,.9,.22],finish:[17,.97,.6],graze:[18,.77,.09],shift:[19,.29,.08],
+ jump:[20,.72,.14],check:[21,.58,.07],swing:[22,.92,.093],cone:[23,.9,.06],
+ return:[11,.42,.12],inverted:[18,.3,.85],lead:[12,.32,3]
+}
+let lastPlayed={},cueCounts={}
+export function cue(k,vol=1,side=0,pet=4,kind=-1){
+ if(!ctx||!sound)return
+ const entry=bankCues[k]
+ if(!entry)return
+ const [slot,volume,gate]=entry,t=ctx.currentTime
+ if(t-(lastPlayed[k]??-10)<gate)return
+ lastPlayed[k]=t
+ if(bank){
+   const source=ctx.createBufferSource(),pan=ctx.createStereoPanner()
+   const timbre=([1.09,1.22,.76,.95,1,.86][pet]||1)
+   const shift=k==='fire'?timbre*(.965+.07*Math.random()):k==='special'?[1.08,.82,1.22,1.44,.66][kind]||1:k==='tick'||k==='go'||k==='finish'?1:.93+.14*Math.random()
+   pan.pan.value=side
+   source.buffer=bank;source.playbackRate.value=shift
+   source.connect(pan);pan.connect(bus(fx,volume*vol))
+   source.start(t,.092+1.25*slot,1.209)
+   cueCounts[k]=(cueCounts[k]||0)+1
+ }
+ if(k==='pop'&&popClip)play(popClip,fx,.29*vol)
+ if(!bank&&k==='tick'){
+   const tone=ctx.createOscillator(),envelope=bus(fx,.16*vol)
+   tone.frequency.value=737;tone.connect(envelope)
+   envelope.gain.setTargetAtTime(0,t+.012,.022);tone.start(t);tone.stop(t+.2)
+ }
+}
+export function meters(){
+ if(!ctx)return {}
+ const result={context:ctx.state,cues:{...cueCounts},bank:!!bank,theme:themes[playing],motors:motors.map(m=>({pitch:m.body.source?.playbackRate.value,brake:m.brakes.level.gain.value,gear:m.gear+1,shifts:m.shifts,road:m.tires.level.gain.value,skid:m.skid.level.gain.value}))}
+ for(let [k,v] of Object.entries({music:musicBus,effects:fx,mix:master})){
+    if(!v.meter){v.meter=ctx.createAnalyser();v.connect(v.meter)}
+    const data=new Float32Array(2048);v.meter.getFloatTimeDomainData(data)
+    result[k]=Math.sqrt(data.reduce((a,b)=>a+b*b,0)/data.length)
+ }
+ return result
+}

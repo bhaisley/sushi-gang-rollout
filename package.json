@@ -1,0 +1,1 @@
+{"name":"sushi-gang-rollout","private":true,"type":"module","version":"2.0.0","scripts":{"start":"node server.js","test":"node test.mjs"},"dependencies":{"three":"0.188.0"}}

@@ -1,0 +1,181 @@
+import * as T from './vendor/three.module.js'
+import {createPipeline} from './pipeline.js'
+import {buildSky,disposeSky,skyUpdate,skyCamera,skyPlace} from './sky-art.js'
+import {makePet,animatePet,setPetDetail,makeCar,animateCar,setCarDetail,disposeGarage} from './gang.js'
+import {seatRoom} from './counter.js'
+import {Batch} from './sky-paint.js'
+import {gap,clamp,laneDelta,frame} from './sky-track.js'
+import {colors} from './sim.js'
+import {makeEffects} from './impact.js'
+const pi=Math.PI,ink=0x182139,milk=0xfffbe9,gold=0xffbc23
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('#world'),antialias:false,alpha:false})
+const scene=new T.Scene(),cams=Array.from({length:4},()=>new T.PerspectiveCamera(58,1,.16,610))
+const pipe=createPipeline(renderer)
+let prepared=false,models=[],spectators=[],parcels=[],cones=[],fx=null,viewRects=[]
+let reduced=localStorage.rollingMotion?localStorage.rollingMotion==='reduce':matchMedia('(prefers-reduced-motion: reduce)').matches
+pipe.setReduced(reduced)
+export function setMotion(v){reduced=v;localStorage.rollingMotion=v?'reduce':'full';pipe.setReduced?.(v)}
+export function limitedMotion(){return reduced}
+export function setQuality(value){pipe.setQuality(value);pipe.reset()}
+setQuality(localStorage.rollingQuality||'auto')
+export const resetView=()=>pipe.reset()
+const group=(parent,x=0,y=0,z=0)=>{let g=new T.Group();parent.add(g);g.position.set(x,y,z);return g}
+const shared=new T.MeshStandardMaterial({vertexColors:true,roughness:.41,metalness:.09})
+function castBatch(b){const m=b.finish('Pit crew');m.userData.owned=true}
+function family(p){
+ const o=group(scene)
+ for(let j of [-1,0,1]){
+  const a=group(o,j*1.68,0,0),b=new Batch(a,shared)
+  const pet=makePet(a,p.char,'family')
+  pet.scale.setScalar(.84)
+  a.userData.pet=pet
+  if(j===0){
+   b.oval(0x00dea6,-.67,.21,.71,.423,.48,.396)
+   b.cyl(0x37dfc6,-.67,.69,.71,.21,.33)
+   b.cyl(gold,-.67,.89,.71,.23,.15)
+   b.box(milk,-.67,.27,1.12,.53,.147,.062)
+   b.box(milk,-.67,.27,1.12,.147,.53,.062)
+   b.oval(milk,-.88,.5,.94,.048,.083,.04)
+  }else{
+   b.rod(ink,[j*.54,-.19,0],[j*.93,1.45,0],.042)
+   for(let x=0;x<4;x++)for(let y=0;y<3;y++)b.box((x+y)%2?colors[p.paint]:milk,j*(.88+x*.22),1.29-y*.21-x*.031,0,.23,.216,.06,0,0,-j*.14)
+  }
+  castBatch(b)
+ }
+ return o
+}
+function parcel(){
+ const o=group(scene),b=new Batch(o,shared)
+ b.box(0x00998e,0,0,0,1.8,1.52,1.8)
+ b.box(0xff5f40,0,.74,0,1.94,.24,1.94)
+ b.box(gold,0,.67,0,2,.068,2)
+ for(let s of [-1,1]){
+  b.box(milk,0,0,s*.91,.32,1.65,.054)
+  b.box(milk,s*.91,0,0,.064,1.65,.32)
+  b.oval(0xffc516,s*.34,1.09,0,.42,.235,.21,0,0,.48*s)
+ }
+ b.oval(0xfc4851,0,.98,0,.25)
+ castBatch(b);return o
+}
+const rings=Array.from({length:5},(_,i)=>new T.CylinderGeometry(.84-.134*(i+1),.84-.134*i,.408,16))
+function makeCone(){
+ const o=group(scene),toy=group(o),b=new Batch(toy,shared)
+ b.box(0xb82523,0,-.84,0,2.12,.32,2.12)
+ b.box(0xff6e15,0,-.645,0,1.93,.17,1.93)
+ for(let i=0;i<5;i++)b.mesh(rings[i],i%2?milk:0xff580c,0,-.36+i*.403,0,1,1,1)
+ b.cyl(0xac2515,0,1.47,0,.162,.04)
+ castBatch(b)
+ return o
+}
+export function build(g){
+ if(prepared)pipe.release(scene)
+ disposeSky(scene);disposeGarage(scene);fx?.dispose()
+ scene.traverse(o=>{if(o.shadow)o.shadow.dispose();if(o.userData.owned)o.geometry.dispose()})
+ scene.clear();viewRects=[]
+ const sun=new T.DirectionalLight(0xffe5bf,2.3)
+ sun.position.set(68,119,-64);sun.castShadow=true
+ Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:300})
+ sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.029
+ renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
+ scene.add(new T.HemisphereLight(0xfffaff,0xe2bfca,1.4),sun)
+ if(g.preview)seatRoom(scene)
+ else buildSky(scene,g)
+ models=g.drivers.map(p=>makeCar(scene,p))
+ spectators=g.preview?[]:g.drivers.map(family)
+ cones=g.cones.map(makeCone);parcels=g.pickups.map(parcel)
+ fx=g.preview?null:makeEffects(scene,g)
+ cams.forEach(c=>{c.up.set(0,1,0);c.clearViewOffset();c.far=610;c.userData.cut=true})
+ update(g,performance.now()/1000,0,g.preview?'home':'')
+ pipe.prepare(scene,false,g.preview?'preview':'orbit');prepared=true
+}
+function update(g,t,dt,show){
+ if(!show){
+  skyUpdate(g,dt)
+  parcels.forEach((m,i)=>{
+    const gift=g.pickups[i]
+    m.visible=gift.ready<=g.t
+    if(m.visible)skyPlace(m,gift,0,1.73+Math.sin(g.t*4+i)*.265,0).rotateY(g.t*1.57+i)
+  })
+  cones.forEach((o,i)=>{
+    const b=g.cones[i]
+    skyPlace(o,b,0,-b.h,0)
+    const toy=o.children[0]
+    toy.rotation.x=b.tilt;toy.position.y=b.h+1.046
+  })
+ }
+ for(const p of g.drivers){
+   const m=models[p.i]
+   if(!show){
+     skyPlace(m,p,0,-p.h,0).rotateY(p.yaw+(p.spin/1.12)*2*pi+(p.launch&&!reduced?p.launch.t*pi*3:0))
+     if(!reduced&&p.check>0)m.rotateZ(-p.checkSide*.14*Math.sin(pi*p.check/.28))
+   }
+   animateCar(m,p,t,dt,{show,ground:g.sky?.024:0,height:g.sky?p.h:0,time:show?t:g.t,reduced})
+   if(show)continue
+   const o=spectators[p.i],phase=2.8-p.dead
+   if(p.dead){
+     skyPlace(o,p,Math.max(0,9-phase*10),1.12,-.3).rotateY(pi)
+     o.scale.setScalar(1.36)
+   }else{
+     const point=g.path[20+p.i*5]
+     skyPlace(o,point,p.i%2?-11.2:11.2,1.03,0).rotateY(pi+(p.i%2?-.69:.69))
+     o.scale.setScalar(1.32)
+   }
+   o.children.forEach((a,j)=>{
+     setPetDetail(a.userData.pet,p.dead?0:60);animatePet(a.userData.pet,t+j*.13,p.dead?'rescue':'cheer',j,phase)
+     a.position.y=Math.abs(Math.sin(t*6+j*2))*(reduced?.08:.36);a.rotation.z=Math.sin(t*7+j)*.13
+   })
+ }
+ fx?.update(g,t,dt,reduced)
+}
+let orbit=0
+export function orbitGarage(delta){orbit+=delta}
+export function resetOrbit(){orbit=0}
+function displayCamera(c,p,g,w,h,t,show){
+ const garage=show==='garage',win=show==='win',vertical=w/h<1.05
+ const angle=garage?orbit+.54:win?.43+.34*Math.sin(t*.93):.69+(reduced?0:.105*Math.sin(t*.7))
+ const truck=p.model===2||p.model===4
+ const distance=(truck?8.7:7.94)*(vertical?Math.max(1.38,.92/(w/h)):Math.max(1,1.5/(w/h)))
+ const y=truck?1.77:1.4
+ c.position.set(distance*Math.sin(angle),y+distance*(garage?.357:.279),distance*Math.cos(angle))
+ c.lookAt(0,y,0);c.fov=36;c.near=.18;c.far=72;c.aspect=w/h
+ c.setViewOffset(w,h,vertical?0:-w*(garage?.224:.216),h*(vertical?.171:garage?.073:.134),w,h);c.updateProjectionMatrix()
+}
+function visible(g,p,c,show){
+ for(const q of g.drivers){
+   const m=models[q.i],d=show?0:Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
+   const behind=show?0:gap(q.s,p.s)
+   m.visible=!q.dead&&(show||d<167&&!(behind>1.85&&behind<10&&Math.abs(p.h-q.h)<2.69&&Math.abs(laneDelta(p,q))<2.17))
+   if(show){setCarDetail(m,0);continue}
+   const f=spectators[q.i],fd=f.position.distanceTo(c.position)
+   f.visible=fd<76&&(q.dead||fd>6.3)&&(!p.dead||p===q)
+   if(p.dead&&q!==p&&d<10)m.visible=false
+   if(m.visible)setCarDetail(m,d)
+ }
+}
+renderer.info.autoReset=false
+export const metrics=()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,...renderer.info.memory,pipeline:pipe.stats()})
+export function render(g,dt,views=[0],show='',t=performance.now()/1000){
+ const w=innerWidth,h=innerHeight
+ const ratio=renderer.getPixelRatio()
+ if(renderer.domElement.width!==Math.floor(w*ratio)||renderer.domElement.height!==Math.floor(h*ratio))renderer.setSize(w,h,false)
+ renderer.info.reset()
+ update(g,t,dt,show)
+ const many=views.length,stacked=many===2&&w/h<1.35,triple=many===3&&w/h<.9
+ pipe.start(w,h,views,dt)
+ for(let j=0;j<views.length;j++){
+  const i=views[j],p=g.drivers[i],c=cams[j]
+  const cols=many===1||stacked||triple||many===3&&j===0?1:2,rows=triple?3:many>2||stacked?2:1
+  const col=cols===1?0:(many===3?j-1:j)%2,row=triple?j:many===3?+!!j:stacked?j:Math.floor(j/2)
+  const vx=Math.floor(w*col/cols),vy=h-Math.floor(h*(row+1)/rows),width=Math.floor(w*(col+1)/cols)-vx,height=h-Math.floor(row*h/rows)-vy
+  viewRects[j]={x:vx,y:h-vy-height,width,height,i}
+  if(show)displayCamera(c,p,g,w,h,t,show)
+  else{
+    skyCamera(c,p,g,dt,width,height,j)
+    if(!reduced)fx.kick(c,p,g)
+  }
+  visible(g,p,c,show)
+  pipe.draw(scene,c,j,vx,vy,width,height)
+ }
+ pipe.finish()
+}
+
