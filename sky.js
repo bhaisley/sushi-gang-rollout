@@ -626,7 +626,9 @@ function stepCar(g,p,u,dt,cars){
  p.inverted=p.upside=p.uy<-.6
  p.sign=hint(p,m1)
  if(p.s>=LENGTH*g.cfg.laps&&!p.finish){
-   p.finish=g.t-dt*clamp((p.s-LENGTH*g.cfg.laps)/nonzero(p.s-old,1),0,1)
+   const travelled=p.s-old
+   // Measure the crossing within this tick, including a slow crawl.
+   p.finish=g.t-dt*(travelled>0?clamp((p.s-LENGTH*g.cfg.laps)/travelled,0,1):0)
    record(g,'finish',p)
  }
  if(p.finish)return

@@ -1,3 +1,4 @@
+import {printLabel} from './print.js'
 // Signature restaurant props and moving service pieces. Geometry is batched
 // per station. Only the paw, chef's chopsticks and dishes need transforms.
 import * as T from './vendor/three.module.js'
@@ -20,7 +21,7 @@ function disc(parent,x,y,z,r,text,light='#ffe08f',dark='#9e241e'){
    c.beginPath();c.arc(128,128,113,0,TAU);c.stroke()
    c.fillStyle=dark;c.textAlign='center';c.textBaseline='middle'
    c.font='900 153px "Hiragino Sans", "Noto Sans CJK JP", sans-serif'
-   c.fillText(text,128,130,168)
+   printLabel(c,text==='福'?25:26,text,128,130,168)
  })
  const mesh=new T.Mesh(new T.CircleGeometry(r,24),new T.MeshBasicMaterial({map:texture}))
  mesh.position.set(x,y,z);mesh.rotation.y=PI;parent.add(mesh)

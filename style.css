@@ -432,3 +432,55 @@ main button.padfocus,main input.padfocus,.title button.padfocus,.corner button.p
 
 .standings td:nth-child(3),.finishRow strong,.finishTop strong{font-variant-numeric:tabular-nums}
 .finishRow strong{letter-spacing:-.025em}
+/* Replay tools stay clear of the cars and the checkered stripe. */
+.standings .goldRow td{background:var(--sun)}
+.wreath .portrait{width:1.8em;height:1.8em;margin-left:-.34em}
+.recap,.filmHead,.filmControls,.cameras,#filmRider,.filmTag{display:flex;align-items:center}
+.recap{justify-content:space-between;gap:.4em}
+.recap button{font-size:.85em;padding:.51em .92em}
+.recap small{font-size:.78em}
+main.mode-review:not(:empty){justify-content:space-between;background:transparent;padding:2.4vmin 3vmin 3vmin;overflow:hidden}
+.filmHead{justify-content:space-between;width:100%;gap:.55em}
+.filmHead,.filmDeck{font-size:clamp(13px,min(1.45vw,2.4vh),24px)}
+.filmHead button,.filmDeck button{padding:.46em .82em;min-height:2.3em;box-shadow:0 .17em 0 #0a0e23}
+.filmTag,#filmRider,.filmDeck{border:.14em solid #fff3da;background:#14112eea;border-radius:.74em;color:var(--cream);box-shadow:0 .19em #0d0f26}
+.filmTag,#filmRider{min-height:2.52em;padding:.38em .86em;line-height:1.02}
+.filmTag{gap:.38em;font-style:italic;color:var(--sun);letter-spacing:.035em}
+#filmRider{justify-content:center;text-align:center;font-variant-numeric:tabular-nums}
+.filmDeck{display:grid;gap:.43em;padding:.58em .7em .37em;width:min(95%,48em)}
+.cameras{gap:.41em}
+.filmControls{gap:.53em}
+.filmDeck button{color:var(--ink);border-width:.13em;font-size:.88em;gap:.35em}
+.filmDeck .ride{flex:1;padding:.19em .34em;background:#ede7d9}
+.filmDeck .ride.active{background:var(--pet);outline:2px solid white;outline-offset:1px}
+.filmDeck .ride .portrait{width:2.35em;height:2.35em}
+.filmDeck .ride.line{background:var(--sun);padding:.2em .59em}
+.filmDeck .ride.line.active{background:var(--mint)}
+.filmDeck button.padfocus,.filmDeck input.padfocus{outline:3px solid #ffd434;outline-offset:2px}
+.filmControls button{min-width:5.1em;padding:.3em .5em}
+.filmControls input{accent-color:#f9c93b;height:2.65em;touch-action:none;background:transparent;box-shadow:none}
+#filmClock{min-width:5.4em;font-size:.91em;font-variant-numeric:tabular-nums;text-align:right}
+@media(max-width:960px){
+ .filmDeck{width:min(97%,47em)}
+ .filmDeck .ride:not(.line) b{display:none}
+ .filmDeck .ride .portrait{width:2.72em;height:2.72em}
+ .filmDeck button{min-height:32px}
+}
+@media(max-width:495px){
+ .filmHead,.filmDeck{font-size:12px}
+ .filmDeck{width:99%;gap:.65em;padding:.62em .47em}
+ .filmTag,.filmHead button,#filmRider{padding:.52em .45em}
+ .filmTag .glyph,.ride.line .glyph{display:none}
+ .filmDeck .ride{padding:.12em}
+ .cameras{gap:.2em}
+ .filmDeck .ride .portrait{width:2.45em;height:2.45em}
+ .recap button{padding:.45em .51em}
+ .recap small{font-size:.75em}
+}
+@media(max-height:510px) and (orientation:landscape){
+ main.mode-review:not(:empty){padding:2vmin}
+ .filmDeck{gap:.21em;padding:.27em .43em .17em}
+ .filmDeck .ride .portrait{width:2.3em;height:2.3em}
+ .filmControls input{height:2.35em}
+ .mode-results .panel .standings td{padding:.38em .1em}
+}

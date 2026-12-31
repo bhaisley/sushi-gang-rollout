@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.js'
 import {buildVenue,animateVenue,focusVenue} from './sky-venue.js'
 import {routeSigns,changeLights} from './sky-signs.js'
 import {makeDish} from './sky-food.js'
-import {markers as M,frame,advance,cycle,clamp,gap,mix,inPipe,widthAt,boostStrips,jumps,hazards,swingAt,TRACK_CHUNKS,lowRoute,highRoute,CIRCLE,TAU,gridLane,smooth} from './sky-track.js'
+import {markers as M,LENGTH,frame,advance,cycle,clamp,gap,mix,inPipe,widthAt,boostStrips,jumps,hazards,swingAt,TRACK_CHUNKS,lowRoute,highRoute,CIRCLE,TAU,gridLane,smooth} from './sky-track.js'
 import {Batch,sign,skyPlace,solidMaterial,surfaceMaterial,disposeTree,ink,navy,red,brass,lemon,cream,teal,pink} from './sky-paint.js'
 export {skyPlace}
 let current
@@ -344,6 +344,24 @@ function keepClear(position,p,back){
   return true
  }
  return excess>0
+}
+// The replay crane moves with the winner, then locks above the painted
+// line. In portrait, follow the ribbon up the screen to keep all lanes in.
+export function lineCamera(c,p,g,width,height){
+ const aspect=width/height,wide=aspect>1.05
+ const until=p.s-g.cfg.laps*LENGTH
+ const f=frame(Math.min(0,until+4),false,0)
+ A.set(f.x,f.y,f.z);L.set(f.lx,f.ly,f.lz);F.set(f.fx,f.fy,f.fz);U.set(f.ux,f.uy,f.uz)
+ const up=wide?L:F
+ c.up.copy(up)
+ c.position.copy(A).addScaledVector(U,22).addScaledVector(up,-(wide?7.8:5.2))
+ c.lookAt(A);c.clearViewOffset()
+ c.aspect=aspect;c.near=.9;c.far=560
+ c.fov=360/Math.PI*Math.atan((wide?15:Math.max(17,11.8/aspect))/c.position.distanceTo(A))
+ c.updateProjectionMatrix()
+ focusDemo(c,width)
+ for(const gate of current.portals)if(gate.s===0)gate.top.visible=false
+ cameras.delete(c)
 }
 export function skyCamera(c,p,g,dt,width,height,j=0){
  let state=cameras.get(c)

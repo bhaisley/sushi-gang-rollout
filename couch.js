@@ -4,12 +4,12 @@ const selectable='button:not(:disabled),input[type=range]'
 const items=menu=>Array.from(menu.querySelectorAll(selectable)).filter(el=>el.getClientRects().length)
 const keyOf=el=>el?.dataset.id||el?.dataset.level
 const firstChoice={
- home:'race',setup:'start',garage:'.chosen',pause:'resume',results:'restart',
+ review:'filmPlay',home:'race',setup:'start',garage:'.chosen',pause:'resume',results:'restart',
  settings:'car0',trophies:'race',devices:'.mint',volume:'music',guest:'resume',
  online:'host',lobby:'.driver',help:'helpBack',arsenal:'learn',pitDevices:'device0'
 }
 const back={
- setup:'backSetup',garage:'garageBack',settings:'home',pause:'resume',guest:'resume',
+ review:'backBoard',setup:'backSetup',garage:'garageBack',settings:'home',pause:'resume',guest:'resume',
  devices:'controlsBack',volume:'audioBack',trophies:'home',online:'home',
  help:'helpBack',arsenal:'learn',pitDevices:'pitBack',results:'home'
 }
@@ -45,7 +45,7 @@ export function menuMove(menu,screen,key){
  }
  const horizontal=key==='left'||key==='right',direction=key==='left'||key==='up'||key==='prev'?-1:1
  if(horizontal&&current.tagName==='INPUT'){
-   current.value=Number(current.value)+direction*5
+   current.value=Number(current.value)+direction*(screen==='review'?24:5)
    return current.dispatchEvent(new Event('input',{bubbles:true}))
  }
  const cycle=()=>list[(list.indexOf(current)+direction+list.length)%list.length]

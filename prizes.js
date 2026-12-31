@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {names,raceNumbers} from './sim.js'
+import {names,raceNumbers,clockUnit,deadHeat} from './sim.js'
 import {badges,accents} from './badges.js'
 
 const key='rolloutTrophiesV1'
@@ -15,8 +15,16 @@ export function placeSummary(cfg){
 // Finishing order uses the simulation's interpolated crossing times. Give
 // a close pair the extra digit so side-by-side finishes remain legible.
 export function elapsed(driver,order){
- const close=order.some(other=>other.i!==driver.i&&other.finish&&Math.abs(other.finish-driver.finish)<.1)
- return driver.finish.toFixed(close?3:2)+'s'
+ const time=clockUnit(driver.finish)/1e6
+ let digits=2
+ for(const other of order){
+   if(!other.finish||other.i===driver.i||Math.abs(other.finish-driver.finish)>=.1)continue
+   digits=Math.max(digits,3)
+   if(deadHeat(driver,other))continue
+   const next=clockUnit(other.finish)/1e6
+   while(digits<6&&next.toFixed(digits)===time.toFixed(digits))digits++
+ }
+ return time.toFixed(digits)+'s'
 }
 export const wins=i=>records[i].wins
 export function award(g,list,views){
@@ -24,7 +32,7 @@ export function award(g,list,views){
  for(let d of list){
   if(!views.includes(d.i)||!d.finish||d.ai)continue
   const trophy=records[d.char],before=trophy.bests[record]
-  if(list[0]===d)trophy.wins++
+  if(deadHeat(list[0],d))trophy.wins++
   if(!before||d.finish<before){
    trophy.bests[record]=d.finish
    rewards.push({i:d.i,improved:!!before,mark:d.finish})

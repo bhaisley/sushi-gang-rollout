@@ -1,12 +1,12 @@
 import {skyInit,skySpawn,skyStep,skyPrompt} from './sky.js'
 export const cars=[
  // name, top speed, acceleration, turn speed, rough grip, length, width, tire radius, axle distances, tread
- ['Pocket Rocket',25,21,2.7,.56,2.8,1.68,.37, .87,-.85,.32],
- ['Tuna GT',29,18,2.1,.52,3.65,2.02,.43,1.12,-1.12,.4],
- ['Mega Maki',23,19,2.25,.9,3.55,2.18,.77,1.22,-1.19,.73],
- ['Wasabi GP',32,16,1.92,.43,4.1,1.74,.48,1.36,-1.26,.48],
- ['Rock Roll',22,22,2.5,1.05,3.35,1.96,.64,1.18,-1.17,.54],
- ['Zip RC',27,23,2.45,.71,3.45,1.85,.48,1.12,-1.19,.48]
+ ['Shark Dash',25,21,2.7,.56,2.8,1.68,.37, .87,-.85,.32],
+ ['Salmon GT',29,18,2.1,.52,3.65,2.02,.43,1.12,-1.12,.4],
+ ['Claw Crusher',23,19,2.25,.9,3.55,2.18,.77,1.22,-1.19,.73],
+ ['Tempura GP',32,16,1.92,.43,4.1,1.74,.48,1.36,-1.26,.48],
+ ['Leaf Climber',22,22,2.5,1.05,3.35,1.96,.64,1.18,-1.17,.54],
+ ['Seaweed RC',27,23,2.45,.71,3.45,1.85,.48,1.12,-1.19,.48]
 ]
 export const course='Counter Escape'
 export const colors=['#ff493e','#16baff','#ffac16','#845bff','#2bcc76','#ff64ab','#0bc9c1','#e65518','#ff8019','#93e622','#ffc7da','#f4f7ff','#39465e','#7750ad','#3560ff','#bc8a42']
@@ -97,6 +97,19 @@ export function step(g,inputs,dt){
    p.skidding=skid
  }
 }
+// Six decimal places absorb insignificant floating-point differences
+// between engines. The rank of a car is fixed when its center crosses.
+// Driver ID only orders the pictures of co-winners on the shared podium.
+export const clockUnit=seconds=>Math.round(seconds*1e6)
+export const deadHeat=(a,b)=>!!a.finish&&!!b.finish&&clockUnit(a.finish)===clockUnit(b.finish)
+export function placeNumber(order,index){
+ while(index>0&&deadHeat(order[index],order[index-1]))index--
+ return index+1
+}
 export function ranking(g){
- return [...g.drivers].sort((a,b)=>(a.finish||1e6)-(b.finish||1e6)||b.progress-a.progress||a.i-b.i)
+ return [...g.drivers].sort((a,b)=>{
+   if(a.finish&&b.finish)return clockUnit(a.finish)-clockUnit(b.finish)||a.char-b.char
+   if(a.finish||b.finish)return a.finish?-1:1
+   return b.progress-a.progress||a.i-b.i
+ })
 }

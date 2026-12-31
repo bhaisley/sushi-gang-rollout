@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js'
 import {createPipeline} from './pipeline.js'
-import {buildSky,disposeSky,skyUpdate,skyCamera,skyPlace} from './sky-art.js'
+import {buildSky,disposeSky,skyUpdate,skyCamera,skyPlace,lineCamera} from './sky-art.js'
 import {makePet,animatePet,setPetDetail,makeCar,animateCar,setCarDetail,disposeGarage} from './gang.js'
 import {celebrate} from './prizes.js'
 import {tourCamera} from './tour.js'
@@ -21,6 +21,16 @@ export function limitedMotion(){return reduced}
 export function setQuality(value){pipe.setQuality(value);pipe.reset()}
 setQuality(localStorage.rollingQuality||'auto')
 export const resetView=()=>pipe.reset()
+export function cutReview(g){
+ pipe.reset()
+ cams[0].userData.cut=true
+ for(const p of g.drivers){
+   const u=models[p.i]?.userData
+   if(!u)continue
+   u.lastHp=p.hp;u.lastShots=p.shots;u.hurtUntil=u.fireUntil=u.passAt=-20
+   u.leading=g.leader===p.i
+ }
+}
 const group=(parent,x=0,y=0,z=0)=>{let g=new T.Group();parent.add(g);g.position.set(x,y,z);return g}
 const shared=new T.MeshStandardMaterial({vertexColors:true,roughness:.41,metalness:.09})
 function castBatch(b){const m=b.finish('Pit crew');m.userData.owned=true}
@@ -214,14 +224,14 @@ function displayCamera(c,p,g,w,h,t,show){
  const angle=garage?.54:win?.43+(reduced?0:.34*Math.sin(t*.93)):.69+(reduced?0:.105*Math.sin(t*.7))
  const truck=p.model===2||p.model===4
  const distance=truck?8.7:7.94,y=truck?1.77:1.4
- const bodyRoom=p.model>=2?1.085:1
- const magnify=vertical?Math.max(garage||win?1.92:1.48,.97/ratio)*bodyRoom:Math.max(1,(garage?1.72:1.56)*bodyRoom/ratio)
+ const bodyRoom=p.model===3?1.147:p.model===2?1.124:p.model>=2?1.085:1
+ const magnify=vertical?Math.max(garage||win?1.92:1.48,.97/ratio)*bodyRoom:Math.max(1,(garage?1.72:win?1.76:1.56)*bodyRoom/ratio)
  const offsetY=vertical?(garage||win?.302:.117):garage?.073:.134
  c.position.set(distance*Math.sin(angle),y+distance*(garage?.357:.279),distance*Math.cos(angle))
  c.lookAt(0,y,0)
  c.fov=2*Math.atan(Math.tan(pi/10)*magnify)*180/pi
  c.near=.18;c.far=72;c.aspect=ratio
- c.setViewOffset(w,h,vertical?0:-w*(garage?.232:.216),h*offsetY,w,h)
+ c.setViewOffset(w,h,vertical?0:-w*(garage||win?.24:.216),h*offsetY,w,h)
  c.updateProjectionMatrix()
 }
 function behindDriver(p,obj){
@@ -237,7 +247,7 @@ function visible(g,p,c,show){
    const m=models[q.i],d=show?0:Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)
    const behind=show?0:gap(q.s,p.s)
    m.visible=!q.dead&&(show||d<167&&!(behind>1.85&&behind<10&&Math.abs(p.h-q.h)<2.69&&Math.abs(laneDelta(p,q))<2.17))
-   if(show){setCarDetail(m,0);continue}
+   if(show){m.visible=q===p;setCarDetail(m,0);continue}
    const f=spectators[q.i],fd=f.position.distanceTo(c.position)
    f.visible=fd<76&&(p===q&&q.dead>0||!p.dead&&fd>(q.dead?16:6.3))
    if(p.dead&&q!==p&&d<10)m.visible=false
@@ -273,17 +283,18 @@ export function render(g,dt,views=[0],show='',t=performance.now()/1000){
   const col=cols===1?0:(many===3?j-1:j)%2,row=triple?j:many===3?+!!j:stacked?j:Math.floor(j/2)
   const vx=Math.floor(w*col/cols),vy=h-Math.floor(h*(row+1)/rows),width=Math.floor(w*(col+1)/cols)-vx,height=h-Math.floor(row*h/rows)-vy
   viewRects[j]={x:vx,y:h-vy-height,width,height,i}
-  if(tour)tourCamera(c,g,w,h,t,reduced)
+  if(g.lineView)lineCamera(c,p,g,width,height)
+  else if(tour)tourCamera(c,g,w,h,t,reduced)
   else if(show)displayCamera(c,p,g,w,h,t,show)
   else{
     skyCamera(c,p,g,dt,width,height,j)
     if(p.dead)c.position.addScaledVector(c.up,hover*(reduced?1:smooth((2.8-p.dead)/.63)))
     if(!reduced)fx.kick(c,p,g)
   }
-  if(tour){
+  if(tour||g.lineView){
     for(let k=0;k<models.length;k++){
       const distance=models[k].position.distanceTo(c.position)
-      models[k].visible=distance<140;setCarDetail(models[k],distance*.55)
+      models[k].visible=distance<140&&!g.drivers[k].dead;setCarDetail(models[k],distance*(g.lineView?.24:.55))
       spectators[k].visible=spectators[k].position.distanceTo(c.position)<110
     }
   }else visible(g,p,c,show)

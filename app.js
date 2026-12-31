@@ -1,6 +1,7 @@
+import {finishFilm,reviewPanel,reviewPlayer} from './finish.js'
 import {menuMove,focusMenu,backId} from './couch.js'
-import {start,step,names,cars,colors,ranking,course,traits,tuning,chassis,raceNumbers,playerColors,defaults,roster} from './sim.js'
-import {render,build,metrics,setQuality,setMotion,limitedMotion,resetView,orbitGarage,resetOrbit} from './art.js'
+import {start,step,names,cars,colors,ranking,placeNumber,deadHeat,course,traits,tuning,chassis,raceNumbers,playerColors,defaults,roster} from './sim.js'
+import {render,build,metrics,setQuality,setMotion,limitedMotion,resetView,cutReview,orbitGarage,resetOrbit} from './art.js'
 import {burst} from './lettering.js'
 import {LENGTH} from './sky-track.js'
 import {cup,award,cabinet,wins,placeSummary,elapsed} from './prizes.js'
@@ -26,6 +27,7 @@ let g,screen='home',views=[0],last=performance.now(),acc=0,garagePlayer=0,return
 let hideAfterRender=true,frozen=false,editingPlayer=0,missingPause=false
 let garageBack='home',controlsBack='settings',previewKey='',huds=[],seed=0,finalLap=false
 const pouring=new Set()
+let film=null,review=null,lastAwards=[]
 let quality=localStorage.rollingQuality||'auto'
 const qualities=['auto','high','balanced','low']
 const qualityNames=['Auto','High','Balanced','Fast']
@@ -77,6 +79,8 @@ function preview(i=0){
  build(g);views=[0];audio.theme(4)
 }
 function page(s,html,hero=false){
+ if(s!=='review')review=null
+ if(s==='home'||s==='lobby')film=null
  const oldScreen=screen,selected=menu.querySelector('.padfocus')?.dataset.id
  screen=s;menu.className=(hero?'hero ':'')+'mode-'+s;menu.innerHTML=html
  hud.innerHTML=''
@@ -186,7 +190,7 @@ function runningOrder(){
  const label=g.count>0?'Starting grid':'Running order'
  const clock=g.t.toFixed(1)+' s'
  return '<section class="pitOrder">'+bar('<h3>'+label+'</h3>','<small>'+clock+'</small>')+
-  '<ol>'+list.map((q,i)=>'<li style="--pilot:'+accents[q.char]+'"><em>'+(i+1)+'</em>'+badges[q.char]+'<b>'+names[q.char]+
+  '<ol>'+list.map((q,i)=>'<li style="--pilot:'+accents[q.char]+'"><em>'+placeNumber(list,i)+'</em>'+badges[q.char]+'<b>'+names[q.char]+
    '</b><small>'+(q.ai?'CPU':'P'+(q.i+1))+'</small></li>').join('')+'</ol></section>'
 }
 function pause(){
@@ -205,20 +209,58 @@ function arsenal(){
   '<p>Each pop charges one attack. Grab extra pieces while moving, then switch on Combo to launch them together.</p>'))
 }
 let winnerView=null
-function results(){
+function results(returning=false){
  input.stopHeld()
- const list=ranking(g),best=list[0],marked=net&&sessionStorage.rollAward===String(net.round)?[]:award(g,list,views)
- if(net)sessionStorage.rollAward=String(net.round)
+ const list=ranking(g),best=list[0]
+ if(!returning){
+   lastAwards=net&&sessionStorage.rollAward===String(net.round)?[]:award(g,list,views)
+   if(net)sessionStorage.rollAward=String(net.round)
+ }
  const stamp=p=>p.ai?'CPU':'P'+(p.i+1)
- winnerView=start({preview:true,paint:[best.paint],models:[best.model],chars:[best.char]})
- winnerView.win=true
- previewKey='';build(winnerView);audio.theme(1);audio.cue('finish')
- page('results',panel(bar(title(names[best.char]+' wins!'),'<div class="wreath">'+cup+(views.includes(best.i)?wins(best.char):stamp(best))+'</div>'),
- '<table class="standings"><thead><tr><th>Place</th><th>Driver</th><th>Time</th><th>Shots</th><th>Hits</th><th>Pops</th></tr></thead><tbody>'+list.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+badges[p.char]+' '+names[p.char]+'<small>'+stamp(p)+' #'+raceNumbers[p.char]+'</small></td><td>'+(p.finish?elapsed(p,list):Math.max(0,Math.min(99,Math.floor(100*p.progress/LENGTH/g.cfg.laps)))+'%')+'</td><td>'+p.shots+'</td><td>'+p.hits+'</td><td>'+p.pops+'</td></tr>').join('')+'</tbody></table>',
- (marked.some(x=>x.improved)?'<div class="newTime">New best · '+marked.filter(x=>x.improved).map(x=>names[g.drivers[x.i].char]+' '+x.mark.toFixed(2)+' s').join(' • ')+'</div>':'')+
- pill(g.changes+(g.changes===1?' lead change · ':' lead changes · ')+g.cfg.laps+(g.cfg.laps===1?' lap':' laps')),
+ const winners=list.filter(d=>deadHeat(d,best)),shared=winners.length>1
+ const previewCar=p=>start({preview:true,paint:[p.paint],models:[p.model],chars:[p.char]})
+ winnerView=previewCar(best)
+ for(const p of winners.slice(1)){
+   const d=previewCar(p).drivers[0]
+   d.i=winnerView.drivers.length
+   winnerView.drivers.push(d)
+ }
+ winnerView.win=true;winnerView.winners=winners;winnerView.showing=0;winnerView.since=performance.now()
+ previewKey='';build(winnerView);audio.theme(1);if(!returning)audio.cue('finish')
+ const prize=shared?winners.map(d=>badges[d.char]).join(''):views.includes(best.i)?wins(best.char):stamp(best)
+ const rows=list.map((p,i)=>{
+   const rank=placeNumber(list,i),tie=deadHeat(p,list[i-1]||{})||deadHeat(p,list[i+1]||{})
+   const time=p.finish?elapsed(p,list):Math.max(0,Math.min(99,Math.floor(100*p.progress/LENGTH/g.cfg.laps)))+'%'
+   return '<tr class="'+(rank===1?'goldRow':'')+'"><td>'+rank+(tie?'=':'')+'</td><td>'+badges[p.char]+' '+names[p.char]+
+     '<small>'+stamp(p)+' #'+raceNumbers[p.char]+'</small></td><td>'+time+'</td><td>'+p.shots+'</td><td>'+p.hits+'</td><td>'+p.pops+'</td></tr>'
+ })
+ const improved=lastAwards.filter(x=>x.improved).map(x=>names[g.drivers[x.i].char]+' '+x.mark.toFixed(2)+' s')
+ const summary=g.changes+(g.changes===1?' lead change · ':' lead changes · ')+g.cfg.laps+(g.cfg.laps===1?' lap':' laps')
+ page('results',panel(bar(title(shared?'Tie for first!':names[best.char]+' wins!'),'<div class="wreath">'+cup+prize+'</div>'),
+ '<table class="standings"><thead><tr><th>Place</th><th>Driver</th><th>Time</th><th>Shots</th><th>Hits</th><th>Pops</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>',
+ (improved.length?'<div class="newTime">New best · '+improved.join(' • ')+'</div>':'')+
+ (film?.ready?'<div class="recap"><small>'+summary+'</small>'+btn('▷ Finish replay','replay','mint')+'</div>':pill(summary)),
  net?.i?row('Waiting for host',btn('Leave','leave')):row(btn('Race again','restart','primary'),btn(net?'Room':'Main menu','home')))+
- '<div class="champion">'+burst('やった！','YATTA!','win')+cup+stamp(best)+' · '+names[best.char]+'</div>',true)
+ '<div class="champion">'+burst('やった！','YATTA!','win')+cup+'<span id="champName">'+stamp(best)+' · '+names[best.char]+'</span></div>',true)
+}
+function watchFinish(){
+ if(screen!=='results'||!film?.ready)return
+ input.stopHeld()
+ const clip=film.open(g)
+ page('review',reviewPanel(g))
+ review=reviewPlayer(menu,clip)
+ build(clip.read(clip.start))
+ audio.theme(2)
+ last=performance.now()
+}
+function reviewFrame(dt){
+ const frame=review.tick(dt),race=frame.g,p=race.drivers[frame.who]
+ if(frame.cut)cutReview(race)
+ if(!frame.paused&&!frame.cut){
+   for(const e of race.events)if(e.t>frame.last)soundEvent(e,race,[p.i])
+ }
+ audio.drive([p],-1,!frame.paused)
+ render(race,frame.dt,[p.i],'',race.t)
 }
 const veil=$('#veil')
 function loading(text){
@@ -237,6 +279,7 @@ function run(){
  }))
 }
 function begin(reuse=false){
+ film=finishFilm();review=null;lastAwards=[]
  latest=0;acc=0;finalLap=false;winnerView=null;pouring.clear()
  frozen=true;hideAfterRender=true
  if(!reuse)build(g)
@@ -329,6 +372,7 @@ function padMenu(key,which){
    else if(screen==='setup')action('start')
    else if(screen==='garage')action('garageBack')
    else if(screen==='home')action('race')
+   else if(screen==='review')action('filmPlay')
    else if(screen==='results'&&!net?.i)action('restart')
    return
  }
@@ -352,6 +396,7 @@ function missingText(){
  return i===undefined?'':'<p class="lostPad">P'+(i+1)+' · Pad '+(input.device(i)-1)+' disconnected. Reconnect or switch controls.</p>'
 }
 function leaveFocus(){
+ if(review)review.command('freeze')
  input.focus(false)
  if(screen==='play'&&!net)pause()
 }
@@ -383,6 +428,8 @@ function action(id){
  const i=Number(id.at(-1))
  if(id.startsWith('pilot'))audio.cue('choose',1,0,i)
  else if(screen!=='play'&&!['music','effects','resume'].includes(id))audio.cue('menu')
+ if(id==='replay')return watchFinish()
+ if(screen==='review')return id==='backBoard'?results(true):review.command(id)
  if(id==='cancelMap')return input.cancelRemap()
  if(id==='pitDevices')return pitDevices()
  if(id==='pitBack')return net?.i&&!net.paused?action('guestMenu'):net?netPause():pause()
@@ -505,6 +552,7 @@ onkeydown=e=>{
    else if(screen==='pause'&&!net?.i||screen==='guest')action('resume')
    else if(screen==='garage')action('garageBack')
    else if(screen.startsWith('touch')||screen.startsWith('map')||screen==='devices')action('controlsBack')
+   else if(screen==='review')action('backBoard')
    else if(screen==='pitDevices')action('pitBack')
    else if(screen==='volume')action('audioBack')
    else if(screen==='help')action('helpBack')
@@ -534,15 +582,18 @@ function feedback(){
  }
  for(let e of g.events)if(e.id>latest){
   latest=e.id
+  soundEvent(e,g,views)
+ }
+}
+function soundEvent(e,g,views){
   const own=views.includes(e.i)||views.includes(e.by)||views.includes(e.target)
   if(own||views.some(i=>{const p=g.drivers[i];return Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z)<26}))audio.cue(e.type,own?(views.length>2?.76:1):.23,views.length>1?(e.i%2?.27:-.27):0,g.drivers[e.i]?.char,e.k)
- }
 }
 function update(dt){
  acc+=dt
  while(acc>=1/60&&screen==='play'){
   const inputs=views.map(i=>input.read(i));input.clearTaps()
-  step(g,inputs,1/60)
+  step(g,inputs,1/60);film.record(g)
   acc-=1/60
  }
  feedback()
@@ -563,7 +614,17 @@ function frame(now){
   if(net)audio.drive([g.drivers[net.i]],g.count,!g.done&&g.count<=0)
   else update(dt)
  }
- if(screen==='results'&&winnerView)render(winnerView,dt,[0],'win')
+ if(screen==='review'&&review)reviewFrame(dt)
+ else if(screen==='results'&&winnerView){
+   const count=winnerView.winners.length
+   const k=count===1?0:Math.floor((performance.now()-winnerView.since)/3000)%count
+   if(winnerView.showing!==k){
+     const p=winnerView.winners[k];winnerView.showing=k
+     $('#champName').textContent=(p.ai?'CPU':'P'+(p.i+1))+' · '+names[p.char]
+     resetView()
+   }
+   render(winnerView,dt,[k],'win')
+ }
  else if(screen!=='staging'){
    const sceneGame=net?.active&&net.timeline&&!g.preview&&screen==='play'?net.timeline.draw(dt):g
    render(sceneGame,dt,views,g.tour!==undefined?'tour':g.preview?(screen==='garage'?'garage':'home'):'')
@@ -730,7 +791,7 @@ async function exchange(n){
       if(screen==='pause'||screen==='setup')resume()
     }
     if(screen==='play'){
-      feedback();hudUpdate()
+      film.record(g);feedback();hudUpdate()
       if(g.done)results()
     }
   }
@@ -744,10 +805,10 @@ async function exchange(n){
   n.backoff=Math.min(2000,(n.backoff||125)*2)
   if(performance.now()-n.connected>1200)toast('Reconnecting to PYH…')
  }
- const live=n.active&&!n.paused&&screen!=='results'
+ const live=n.active&&!n.paused&&screen!=='results'&&screen!=='review'
  setTimeout(()=>exchange(n),n.backoff||(live?Math.max(2,1000/35-performance.now()+now):170))
 }
 
-if(location.search.includes('check'))window.inspectGame=()=>({g,screen,metrics:metrics(),audio:audio.meters()})
+if(location.search.includes('check'))window.inspectGame=()=>({g,screen,metrics:metrics(),audio:audio.meters(),samples:film?.count})
 document.body.classList.toggle('reduced',limitedMotion());home();if(!local)online();requestAnimationFrame(frame)
 
