@@ -26,6 +26,11 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
  const p=g.drivers[i],touch=input.device(i)===1
  const k=name=>'<kbd>'+esc(input.button(i,name))+'</kbd>'
  const control=(a,label)=>k(a)+(touch?'':' '+label)
+ const guide=text=>(text||'').replaceAll('← or →','{left} or {right}').replace(/\{(left|right|gas)\}/g,(_,a)=>{
+   if(touch)return a==='gas'?'Gas':a==='left'?'Left':'Right'
+   if(input.device(i)>=2&&input.button(i,a).includes('Stick'))return a==='left'?'←':'→'
+   return k(a)
+ })
  v.style.setProperty('--pilot',accents[p.char])
  v.style.setProperty('--paint',colors[p.paint])
  v.classList.toggle('tablet',touch)
@@ -120,7 +125,7 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    makeMarkup(el.hand,p.bag.length?(p.attack?'<b>'+(touch?special[p.bag[0]]:control('special',special[p.bag[0]]))+' '+cards+'</b>'+(p.bag.length>1?'<small>'+control('mix','Combo')+' '+(p.mix?'ON':'OFF')+'</small>':''):'<small>'+cards+' Pop to charge</small>'):'')
    const count=g.count>0||t<.7
    const hint=p.dead?'Pit crew rescue!':p.finish?'Finished · '+p.finish.toFixed(2)+'s':p.launch?'Flying out!':p.wrong?'Wrong way!':p.hook>=0?control('swing','Swing')+'!':p.stuck?'Sticky rice!':p.soy?'Soy splat!':
-    p.braceNow&&!p.braceCD?control('brace','Brace')+'!':p.sign&&p.s%LENGTH>275&&p.s%LENGTH<370?p.sign:near?control('grab','Grab')+' '+paper[near.k]:p.warning&&!p.dash?control('boost','Dodge')+'!':p.sign||''
+    p.braceNow&&!p.braceCD?control('brace','Brace')+'!':p.sign&&p.s%LENGTH>275&&p.s%LENGTH<370?guide(p.sign):near?control('grab','Grab')+' '+paper[near.k]:p.warning&&!p.dash?control('boost','Dodge')+'!':guide(p.sign)
    makeMarkup(el.hint,count?'':hint)
    const side=p.checkNear===1?'←':'→'
    const check=t>.9&&p.v>3&&p.checkNear&&!p.checkCD&&!p.brace&&!p.dead&&!p.finish

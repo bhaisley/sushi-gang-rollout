@@ -1,9 +1,12 @@
 // Counter Escape. Run with node sky-test.mjs. Tests share the deterministic
 // browser/server simulation. No display, browser, sockets or packages needed.
 import assert from 'node:assert/strict'
-import {start,step,ranking,driverName,prompt} from './web/sim.js'
-import {frame,advance,markers as M,clamp,LENGTH,branchRatio,CIRCLE,laneDelta,lowRoute,highRoute,traceTether} from './web/sky-track.js'
+import {start,step,ranking,driverName,prompt,names} from './web/sim.js'
+import {frame,advance,markers as M,clamp,LENGTH,branchRatio,CIRCLE,laneDelta,lowRoute,highRoute,
+  traceTether,swingAt,boostStrips,hazards,inPipe,wrap,laneOrigin,roadGap,roadSide} from './web/sky-track.js'
 import {aimSpecial,specialRange,specialDistance} from './web/sky.js'
+import {skyCamera} from './web/sky-art.js'
+import {PerspectiveCamera,Vector3} from './web/vendor/three.module.js'
 
 const hz=60,dt=1/hz
 const info=(message,...data)=>console.log('✓',message,...data)
@@ -247,6 +250,64 @@ function motion(){
  info('Reverse and recovery, gravity, full left and right tube rolls, exit guide, airborne cone and both landings')
 }
 
+// Follow the on-screen prompts after a short reaction delay, including
+// opposite-side entries. Keep the accelerator down throughout.
+function instructions(){
+ for(const tube of [true,false])for(const side of [-1,1])for(const wait of [6,14]){
+   const {g,p}=fixture([[tube?697:253,-6*side,84]])
+   let press=0,release=0,roof=false,pad=false
+   for(let j=1;j<540&&p.s<(tube?M.out:403)&&!p.dead;j++){
+     if(!press&&p.sign.startsWith(tube?'Hold {left}':'Tap '))press=j+wait
+     const cue=tube?'Release steering!':side===1?'Kitchen':'Dining'
+     if(press&&!release&&p.sign.startsWith(cue))release=j+wait
+     const turn=press&&j>=press&&(!release||j<release)?side:0
+     advanceFrames(g,[{...gas,turn}])
+     roof||=p.s>M.pipe&&p.uy<-.9
+     pad||=p.pad===6
+   }
+   assert(press&&release&&!p.dead)
+   if(tube)assert(roof&&pad&&p.s>=M.out&&!event(g,'bump'))
+   else assert(p.s>=403&&p.branch===(side>0))
+ }
+ info('Prompt-driven fork choice, wall ride, ceiling boost and safe exit at full throttle')
+}
+function cameras(){
+ const {g,p,q}=fixture([[1848,-8,54],[M.pipe+156,CIRCLE/2,54]])
+ g.cfg.assist=false
+ const a=new PerspectiveCamera(),b=new PerspectiveCamera()
+ const center=new Vector3()
+ const draw=(cam,p,g)=>{
+  skyCamera(cam,p,g,dt,624,348)
+  cam.updateMatrixWorld()
+  return center.set(p.x+p.ux*1.53,p.y+p.uy*1.53,p.z+p.uz*1.53).project(cam)
+ }
+ for(const yaw of [0,.21,1.57,2.62,-2.62]){
+   p.yaw=yaw;p.cutID++
+   const v=draw(a,p,g)
+   assert(Math.abs(v.x)<.035&&v.y>-.39&&v.y<-.08&&a.userData.cut)
+   a.userData.cut=false
+   draw(a,p,g);assert(!a.userData.cut)
+   draw(b,q,g);assert(b.up.y<-.98)
+   b.userData.cut=false
+   p.dead=2.8;draw(a,p,g)
+   assert(a.userData.cut&&a.getWorldDirection(center).dot(new Vector3(p.fx,p.fy,p.fz))>.75)
+   draw(b,q,g);assert(!b.userData.cut&&b.up.y<-.98)
+   p.dead=0
+ }
+ position(p,14.8,-10.73);p.dead=1.5;p.yaw=-2.26
+ for(const [w,h] of [[720,450],[640,768],[384,512],[390,844]]){
+   skyCamera(a,p,g,dt,w,h)
+   a.updateMatrixWorld()
+   // Flag tips relative to the floating tray and its matching camera lift.
+   for(const x of [-4.85,4.85]){
+     const flag=frame(p.s,false,p.lane+x,3.58)
+     center.set(flag.x,flag.y,flag.z-.3).project(a)
+     assert(Math.abs(center.x)<.98&&Math.abs(center.y)<.94,'rescue fits '+w+'x'+h)
+   }
+ }
+ info('Independent cameras, manual U-turn framing, portrait rescues and inverted second view')
+}
+
 function race(){
  for(let players=1;players<=4;players++){
    const g=start({players,laps:1,seed:0,assist:true})
@@ -417,4 +478,204 @@ function targeting(){
  }
  info('All range limits, moving targets, grid safety, airborne and inverted pursuit, ricochet and 3D noodle')
 }
-geometry();attacks();targeting();rollChecks();motion();race();pacedLaps()
+
+function junctionShots(){
+ let shots=0,returns=0
+ for(const cut of [false,true]){
+  const x=laneOrigin(M.fork,cut),ratio=cut?branchRatio:1
+  near(laneOrigin(M.fork+LENGTH,cut),x)
+  near(laneOrigin(M.join,cut),0)
+  const cases=[
+    [357,378,x,0,false,cut,9+12*ratio],
+    [680,700,0,x,cut,false,17*ratio+3],
+    [702,681,x,0,false,cut,-5-16*ratio],
+    [377,357,0,x,cut,false,-11*ratio-9]
+  ]
+  for(const [a,b,left,right,from,to,d] of cases)for(const v of [0,23,54,70])for(let k=0;k<5;k++){
+    const {g,p,q}=fixture([[a,left,v,from],[b,right,v,to]])
+    p.attack=true;p.bag=[k]
+    near(roadGap(p,q),d);near(roadGap(q,p),-d)
+    near(roadSide(p,q),0);near(specialDistance(p,q),Math.abs(d))
+    assert.equal(aimSpecial(g,p),q)
+    if(k===2)traceTether(p,q,(x,y,z,dx,dy,dz)=>assert(Math.hypot(dx,dy,dz)<8))
+    advanceFrames(g,[{...gas,special:true},gas])
+    advanceFrames(g,[gas,gas],90)
+    assert.equal(p.hits,1);shots++
+    if(k===3){assert(event(g,'return'));returns++}
+  }
+ }
+ const {g,p,q}=fixture([[390,0,42],[400,0,42,true]])
+ p.attack=true;p.bag=[3]
+ assert.equal(aimSpecial(g,p),undefined)
+ traceTether(p,q,()=>assert.fail('tether across disconnected decks'))
+ info('Both junction mouths, separate deck isolation, '+shots+' hits and '+returns+' returns')
+}
+
+// Optional controlled playtests. Run with node sky-test.mjs --trials.
+// Each policy uses the ordinary 60 Hz inputs. Steering decisions and taps
+// update every five ticks. No driver, item or target is moved by the policy.
+const total=(rows,k)=>rows.reduce((a,r)=>a+r[k],0)
+const mean=(rows,k)=>+(total(rows,k)/rows.length).toFixed(2)
+function strategy(g,p,policy,last,frameNumber){
+ const {cut,manual,attack,defence=true}=policy
+ if(policy.hold)return gas
+ // Retain held controls; tap edge actions only at the next decision.
+ if(frameNumber%5!==0)return {gas:1,turn:last.turn,shoot:attack}
+ const m=p.s,L=laneTarget(g,p,cut)
+ let turn
+ if(inPipe(m)){
+   const side=wrap(L-p.lane-p.lv*.151,CIRCLE)
+   turn=m<M.out-94?clamp(side*.18,-1,1):0
+ }else if(manual){
+   const target=clamp(Math.atan2(L-p.lane,Math.max(10,p.v*.35)),-.44,.44)
+   turn=clamp(((target-p.yaw)*3.9+p.kl*p.v)/p.tune.turn,-1,1)
+ }else turn=clamp(.3*(L-p.lane)-p.lv*.024,-1,1)
+ const brace=!!(defence&&p.braceNow&&!p.braceCD)
+ const check=!!(attack&&p.checkNear&&!p.checkCD&&!brace&&(!turn||Math.sign(turn)===p.checkNear))
+ const boost=!!(!p.dash&&!p.boost&&g.t>.11&&(p.warning>0||p.v<25||m>LENGTH-153||p.soy||p.stuck||m>1240))
+ return {gas:1,turn,shoot:!!attack,boost,check,brace,
+   grab:!!(attack&&prompt(g,p)),swing:!!(attack&&p.hook>=0),special:!!(attack&&aimSpecial(g,p))}
+}
+function laneTarget(g,p,cut){
+ const m=p.s
+ if(m<38)return p.i%2?-3.3:5.9
+ if(m>M.exit-17&&m<M.fork)return cut?6.58:-3.6
+ if(inPipe(m))return CIRCLE/2-.09
+ if(m<M.pipe&&m>M.join)return 0
+ for(let j=0;j<hazards.length;j++){
+   const [s,alt]=hazards[j],d=(s-m)*(alt?branchRatio:1)
+   if(p.branch!==alt||d< -3||d>40)continue
+   const x=swingAt(j,g.t+d/Math.max(23,p.v))
+   return (x<0?1:-1)*(p.branch?3.21:4.41)
+ }
+ for(const [s,x,w,alt,len] of boostStrips){
+   if(!x||m<M.exit||s<=M.out&&s>=M.pipe)continue
+   if(p.branch===alt&&m>s-46&&m<s+len*.5)return x
+ }
+ return 0
+}
+
+function runTrial(char,seed,policy,braceAt){
+ const duet=braceAt!==undefined
+ const g=start({players:duet?2:1,chars:duet?[4,2]:[char],laps:1,assist:!policy.manual,seed,expert:!!policy.expert})
+ const [p,q]=g.drivers
+ let held=[],seq=0,first,split,grid
+ const r={pilot:driverName(p),seed,late:0,photo:0,top:0,cut:0,route:0,plates:0,shots:0,hits:0,
+    smack:0,miss:0,checked:0,counter:0,cpuShots:0,cpuBoost:0}
+ for(let k=0;k<7800;k++){
+  const changes=g.changes,inputs=[]
+  for(let i=0;i<g.cfg.players;i++){
+    let u=strategy(g,g.drivers[i],policy,held[i]||gas,k)
+    if(duet&&g.t<1.45){
+       const tick=Math.round(g.t*hz)
+       u={gas:1,check:i===0&&tick===51,brace:i===1&&tick===braceAt}
+    }
+    inputs.push(u)
+  }
+  held=inputs
+  // The live UI shows results as soon as all humans finish. For elapsed
+  // gaps only, keep stepping until all AI cross too. Finished cars are
+  // excluded from new attacks, drafting and collisions by the game itself.
+  if(g.done)g.done=false
+  step(g,inputs,dt)
+  if(!first){
+   const front=g.drivers[g.leader]
+   if(g.changes>changes){
+    if(front.s>LENGTH*.75)r.late++
+    if(front.s>LENGTH-150)r.photo=1
+   }
+   if(front?.finish)first=front.finish
+  }
+  if(!p.finish){
+    if(!split&&p.s>=M.fork){split=g.t;r.cut=+p.branch}
+    if(split&&!r.route&&p.s>=M.join)r.route=g.t-split
+    if(p.s>M.pipe&&p.s<M.out&&p.uy<-.89)r.top=1
+  }
+  if(duet&&!grid&&g.t>1.037)grid=[p.v,q.v].map(x=>+x.toFixed(2))
+  for(const e of g.events)if(e.id>seq){
+   if(e.i===0){
+    if(e.type==='fire')r.shots++
+    if(e.type==='smack')r.smack++
+    if(e.type==='miss')r.miss++
+    if(e.type==='rebound')r.counter++
+    if(e.type==='bump'&&e.hazard!==undefined)r.plates++
+   }
+   if(e.type==='hit'&&e.by===0)r.hits++
+   if(e.type==='smack'&&e.target===0)r.checked++
+   if(!first&&g.drivers[e.i]?.ai){
+     if(e.type==='fire')r.cpuShots++
+     if(e.type==='boost')r.cpuBoost++
+   }
+  }
+  seq=g.seq
+  if(g.drivers.every(d=>d.finish))break
+ }
+ const finish=ranking(g)
+ assert(finish.length===6&&finish.every(d=>d.finish),'all six drivers must finish')
+ const rank=finish.indexOf(p)+1
+ return {...r,rank,win:+(rank===1),time:p.finish,first,gap:finish[1].finish-first,
+  changes:g.changes,grid,qTime:+q.finish.toFixed(3),qRank:finish.indexOf(q)+1}
+}
+
+// Isolate each signature on its stock chassis. Matching initial conditions
+// separate driver handling from the tactics and timing of the race trials.
+function drill(char){
+ const fresh=(s=0,lane=0,v=0,cut=false)=>{
+   const g=start({players:1,chars:[char],assist:false}),p=g.drivers[0]
+   g.drivers.length=1;g.cones=[];g.count=0
+   position(p,s,lane,v,cut)
+   return {g,p}
+ }
+ const a=fresh(),b=fresh(12,0,42),c=fresh(M.fork+84,0,45,true),d=fresh(4,0,42),e=fresh(M.pipe+27,7,54)
+ while(a.p.v<30&&a.g.t<2)advanceFrames(a.g,[gas])
+ advanceFrames(b.g,[{gas:1,turn:1}],18)
+ c.g.t=2*Math.PI/1.54
+ advanceFrames(c.g,[gas])
+ assert(event(c.g,'bump')?.hazard===0)
+ while(!d.p.dead&&d.g.t<4)advanceFrames(d.g,[{gas:1,turn:1}])
+ assert(d.p.dead)
+ const time=d.g.t
+ while(d.p.dead&&d.g.t<time+4)advanceFrames(d.g,[gas])
+ advanceFrames(e.g,[gas],82)
+ return {pilot:names[char],launch:+a.g.t.toFixed(3),angle:+(b.p.yaw*180/Math.PI).toFixed(1),
+  impact:+c.p.v.toFixed(2),revive:+(d.g.t-time).toFixed(3),fast:+e.p.v.toFixed(2)}
+}
+
+function trials(){
+ console.log('Stock drivers. Launch to 30 m/s (s), full manual turn for 0.30s at 42 m/s (degrees),')
+ console.log('45 m/s plate exit (m/s), pop recovery (s), 1.37s straight pull from 54 m/s (m/s).')
+ console.table(names.map((_,i)=>drill(i)))
+ const attack={cut:true,attack:true},hard={...attack,expert:true}
+ const policies={
+  'Family gas only':{hold:true},
+  'Family no attack':{cut:true},'Family Kitchen':attack,'Family Dining':{...attack,cut:false},
+  'Family manual':{...attack,manual:true},
+  'Expert no attack':{cut:true,expert:true},'Expert Kitchen':hard,'Expert Dining':{...hard,cut:false},
+  'Expert manual':{...hard,manual:true},'Expert no brace':{...hard,defence:false}
+ }
+ const races={},combat={}
+ console.log('Three grid rows per pilot, 18 one-lap races per policy. Time, winner margin (gap) and fork split (route) in seconds.')
+ console.log('Late counts last-quarter lead changes. Photo counts races with a lead change in the last 150m.')
+ for(const [key,policy] of Object.entries(policies)){
+  const rows=[]
+  for(let j=0;j<6;j++)for(let seed of [0,1,2])rows.push(runTrial(j,seed,policy))
+  const means=fields=>Object.fromEntries(fields.map(k=>[k,mean(rows,k)]))
+  races[key]={wins:total(rows,'win'),...means(['time','rank','gap','changes','late','route','plates']),
+    photo:total(rows,'photo'),cut:total(rows,'cut'),ceiling:total(rows,'top')}
+  combat[key]=means(['shots','hits','smack','miss','checked','counter','cpuShots','cpuBoost'])
+ }
+ console.table(races)
+ console.log('Combat averages. CPU shots and boosts include all AI until the first finisher.')
+ console.table(combat)
+ console.log('Maki checks at 0.85s. Front-row two-player Dining, no later human attacks.')
+ console.log('Brace time, speeds 1.05s after launch, then Kani finish and both ranks.')
+ const grid=[]
+ for(const seed of [1,4])for(const braceAt of [-1,26,48]){
+   const r=runTrial(4,seed,{cut:false},braceAt)
+   grid.push({seed,brace:braceAt===-1?'none':+(braceAt/hz).toFixed(3),maki:r.grid[0],kani:r.grid[1],
+      kaniTime:r.qTime,kaniRank:r.qRank,makiRank:r.rank})
+ }
+ console.table(grid)
+}
+if(process.argv.includes('--trials'))trials()
+else{geometry();attacks();targeting();junctionShots();rollChecks();motion();instructions();cameras();race();pacedLaps()}

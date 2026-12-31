@@ -4,13 +4,35 @@
 
 - One through four humans in six-driver races, a separate full-screen camera per device in a two-device PYH room, five weapon specials, moving pickups, recovery, the kitchen shortcut, the vertical loop and a steerable delivery tube are implemented.
 - A keyboard race in Chrome with assistance, shooting, boosts, a kitchen cut, a rescue and a ceiling run finished in 38.35 s with four lead changes. In that run the final road-normal Y components sampled in the loop and the tube both reached below −0.999. Replay returned to a six-car grid. A second launch through the Mac launcher finished in 36.50 s with six lead changes. It verified that the win and personal best survived a page reload.
-- In a real two-browser session the host was Nori on keyboard and the guest was Same with flipped and swapped touch controls. Both saw the same six drivers, moved, fired and restarted. Sampled clocks differed by one simulation tick. The local network uses the host’s 60 Hz simulation.
-- The four-view Chrome test at 1440 × 900 on an Apple M5 Max reached 60 Hz with High settings at launch and through the first loop. Lower-power devices may benefit from Auto, Balanced or Fast.
+- In a real two-browser session the host was Nori on keyboard and the guest was Same with flipped and swapped touch controls. Both saw the same six drivers, moved, fired and restarted. A full race on the local network interface had a largest observed clock difference of two ticks across 940 checks. The two clients took different branches and reached identical standings. Nori won in 47.94 seconds. Both sessions ran on the same Mac. The local network uses the host’s 60 Hz simulation.
+- Two four-view races in headless Chrome on an Apple M5 Max averaged 60 animation callbacks per second across 6,059 active frames. See [graphics](RENDERING.md) for the renderer measurements and features. A native macOS WebKit view also rendered the title, four views and loop without reported script or WebGL errors.
 - Audio from the browser’s mix bus was recorded during the race. It included engine shifts, music, bounces, a counter, hits, jumps and a potion rescue. All five music cues were checked. In a separate coast and brake comparison starting at the same speed (18.13), the brake layer was silent on coast, rose to a gain near 0.5 with the brake applied, and fell back to zero in reverse. Independent volume and mute tests measured silence on each muted bus and a live signal on the other.
+
+## Competition checks
+
+- The five special weapons, both directions of the Tempura return, damage-dependent Hammer, timed pickups, Roll Check, counter, misses, wall bounces, open-edge launch, full tube steering, keyboard controls and family rescues are covered by input tests or offline regressions.
+- Same climbed from sixth at 1,671 m. A hit popped the leader at 2,253 m, Same passed into first at 2,256 m, and won in 48.438 s. This 60 Hz input sequence is in the offline tests.
+- A simulated Xbox-style controller drove Same through the menus and garage, raced the loop and ceiling, paused, disconnected, reconnected, finished first in 35.92 s and started a rematch. Held gas and fire were blocked across focus loss and pause until released. Another run mixed two simulated pads, a keyboard and touch. Four simulated pads also accelerated and fired independently.
+- Six simultaneous browser touches exercised four separate touch layouts with two shooters. Per-player swaps, side changes, reload and reset were checked in tablet emulation.
+- In a separate accelerated check of loop boundaries, all five music sources played across their joins with a live signal. After the short cue change fades only one theme source was left playing.
+
+## Driving differences
+
+Run `node sky-test.mjs --trials` to repeat the driving drills. Each row uses the driver's own car. Launch measures time to 30 m/s. Turn measures the angle from a 0.3-second manual turn at 42 m/s. Impact is the speed retained after striking a plate at 45 m/s. The final column shows speed after 1.37 seconds of acceleration from 54 m/s.
+
+| Driver | Launch (s) | Turn (°) | Impact (m/s) | Revive (s) | Straight (m/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Nori | 1.13 | 35.9 | 22.10 | 2.83 | 53.04 |
+| Ebi | 1.00 | 30.2 | 21.61 | 2.75 | 53.34 |
+| Kani | 1.17 | 29.0 | 28.35 | 2.87 | 53.49 |
+| Wasabi | 1.12 | 31.6 | 23.69 | 2.28 | 52.97 |
+| Maki | 1.12 | 32.0 | 24.52 | 2.73 | 53.88 |
+| Same | 1.17 | 29.0 | 23.05 | 2.95 | 55.51 |
+
+In a set of scripted one-lap races, each of six drivers started in three different rows for each strategy. In Family, holding gas alone won 0 of 18. Taking the Kitchen cut with boosts and no attacks won 10 of 18. Adding weapons and checks won 17 of 18. On Expert, that strategy won 5 of 18 and saw 12 lead changes per race on average. Eight of those races had a lead change inside the final 150 m. These win rates describe the scripted inputs used in this test.
 
 ## What to verify on your hardware
 
 Touch here was exercised through browser touch events. Individual iPad models, physical gamepads, keyboard rollover, speakers and the Wi-Fi link in your room need testing on those devices. Tab backgrounding and in-browser power saving can affect frame rate. LAN play supports one racer per device and exactly two devices.
 
 This game focuses on one course. The earlier game and its builder, saved tracks and free-roam modes remain separate.
-

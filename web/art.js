@@ -24,6 +24,45 @@ export const resetView=()=>pipe.reset()
 const group=(parent,x=0,y=0,z=0)=>{let g=new T.Group();parent.add(g);g.position.set(x,y,z);return g}
 const shared=new T.MeshStandardMaterial({vertexColors:true,roughness:.41,metalness:.09})
 function castBatch(b){const m=b.finish('Pit crew');m.userData.owned=true}
+// A low, lacquered serving tray catches the rescue crew even off an open
+// edge. The three footprint pads and the bottle all share the road normal.
+const hover=1.14
+const ovalTray=new T.CylinderGeometry(1,1,1,48)
+const mint=0x12edbf
+function medicalTray(o){
+ const socket=group(o),rim=new Batch(socket,shared)
+ const ring=(color,y,w,h,d)=>rim.mesh(ovalTray,color,0,y,0,w,h,d)
+ ring(0x0d2543,-.795,2.74,.113,1.21)
+ ring(0xf56c31,-.755,2.87,.08,1.32)
+ ring(gold,-.711,2.89,.047,1.33)
+ ring(0x16234a,-.698,2.795,.039,1.245)
+ ring(milk,-.677,2.66,.018,1.175)
+ for(let j=0;j<32;j++){
+   const a=j*Math.PI/16
+   rim.box(j%4===0?gold:0xc54230,2.555*Math.cos(a),-.665,1.12*Math.sin(a),.072,.012,.083)
+ }
+ for(const x of [-1.68,0,1.68]){
+   rim.oval(0xe2c3a2,x,-.674,0,.685,.018,.46)
+   rim.oval(0xb99782,x,-.669,0,.506,.018,.327)
+ }
+ for(const side of [-1,1]){
+  rim.mesh(ovalTray,0x171635,side*1.51,-.891,.172,.588,.217,.62)
+  rim.mesh(ovalTray,0x0ecdb9,side*1.51,-1.01,.172,.48,.086,.54)
+  rim.mesh(ovalTray,0xadfff0,side*1.51,-1.069,.172,.34,.064,.409)
+  rim.box(ink,side*.83,-.745,1.294,.51,.197,.055,0,side*.141)
+  rim.box(mint,side*.83,-.742,1.331,.42,.11,.047,0,side*.141)
+ }
+ castBatch(rim)
+ o.userData.pad=socket
+ const hearts=group(socket)
+ const plus=new Batch(hearts,shared)
+ for(const [x,y,z,k] of [[-.54,.25,.84,.84],[.58,.49,.62,1],[.14,.12,.88,.61],[-.02,.77,.54,.59]]){
+   plus.box(mint,x,y,z,k*.4,k*.132,k*.1,0,0,x*.5)
+   plus.box(mint,x,y,z,k*.132,k*.4,k*.1,0,0,x*.5)
+ }
+ castBatch(plus)
+ o.userData.heal=hearts
+}
 function family(p){
  const o=group(scene)
  for(let j of [-1,0,1]){
@@ -32,19 +71,55 @@ function family(p){
   pet.scale.setScalar(.84)
   a.userData.pet=pet
   if(j===0){
-   b.oval(0x00dea6,-.805,.21,.71,.423,.48,.396)
-   b.cyl(0x37dfc6,-.805,.69,.71,.21,.33)
-   b.cyl(gold,-.805,.89,.71,.23,.15)
-   b.box(milk,-.805,.27,1.12,.53,.147,.062)
-   b.box(milk,-.805,.27,1.12,.147,.53,.062)
-   b.oval(milk,-1.015,.5,.94,.048,.083,.04)
+   const vial=o.userData.vial=group(a,-.805,.21,.71)
+   b.parent=vial
+   b.oval(0x00c998,0,0,0,.423,.48,.396)
+   b.cyl(0x32f2c1,0,.48,0,.21,.33)
+   b.cyl(0x0d6b70,0,.594,0,.253,.086)
+   b.cyl(gold,0,.697,0,.23,.15)
+   b.cyl(0xfff0a2,0,.78,0,.184,.021)
+   b.box(milk,0,.06,.41,.53,.147,.062)
+   b.box(milk,0,.06,.41,.147,.53,.062)
+   b.oval(milk,-.21,.29,.23,.048,.083,.04)
+   b.oval(0x8cfff7,.239,-.215,.218,.043,.059,.035)
   }else{
-   b.rod(ink,[j*.54,-.19,0],[j*.93,1.45,0],.042)
+   b.rod(ink,[j*.27,-.20,-.079],[j*.93,1.45,0],.042)
    for(let x=0;x<4;x++)for(let y=0;y<3;y++)b.box((x+y)%2?colors[p.paint]:milk,j*(.88+x*.22),1.29-y*.21-x*.031,0,.23,.216,.06,0,0,-j*.14)
   }
   castBatch(b)
  }
+ medicalTray(o)
  return o
+}
+const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
+function rush(o,p,t,phase){
+ const {vial,pad,heal}=o.userData
+ pad.visible=!!p.dead
+ if(p.dead){
+   const arrival=1-smooth((phase-.06)/.91)
+   skyPlace(o,p,arrival*9,1.21+hover,-.3).rotateY(pi)
+   o.scale.setScalar(1.36)
+   const tilt=smooth((phase-1.28)/.61)*(1-smooth((phase-2.36)/.39))
+   const lift=smooth((phase-.93)/.65)*(1-smooth((phase-2.3)/.45))
+   vial.rotation.z=-tilt*(reduced?.35:1.08)
+   vial.position.set(-.693-.042*lift,.17+.43*lift,.54+.13*lift)
+   vial.scale.setScalar(.77)
+   const q=clamp((phase-1.56)/1.21,0,1)
+   heal.visible=q>0&&q<1
+   heal.position.set(0,-.53+q*(reduced?.61:1.36),.57)
+   heal.scale.setScalar(Math.sin(pi*q)*1.22)
+ }else{
+   vial.position.set(-.805,.21,.71);vial.rotation.z=0;vial.scale.setScalar(.96)
+ }
+ for(let j=0;j<3;j++){
+   const a=o.children[j],pet=a.userData.pet
+   setPetDetail(pet,p.dead?0:60);animatePet(pet,t+j*.13,p.dead?'rescue':'cheer',j,phase)
+   const racing=p.dead&&phase<.94,cheering=!p.dead||phase>1.92
+   const lift=racing?.24:cheering?.208:.033
+   a.position.x=(j-1)*(p.dead?1.784:1.68)
+   a.position.y=Math.abs(Math.sin(t*(racing?14:6)+j*2))*(reduced?.032:lift)
+   a.rotation.z=Math.sin(t*7+j)*(reduced?.03:racing?.167:cheering?.113:.043)
+ }
 }
 function parcel(){
  const o=group(scene),b=new Batch(o,shared)
@@ -115,18 +190,12 @@ function update(g,t,dt,show){
    animateCar(m,p,t,dt,{show,ground:g.sky?.024:0,height:g.sky?p.h:0,time:show?t:g.t,lead:g.leader===p.i,reduced})
    if(show)continue
    const o=spectators[p.i],phase=2.8-p.dead
-   if(p.dead){
-     skyPlace(o,p,Math.max(0,9-phase*10),1.12,-.3).rotateY(pi)
-     o.scale.setScalar(1.36)
-   }else{
+   if(!p.dead){
      const point=g.path[20+p.i*5]
-     skyPlace(o,point,p.i%2?-11.2:11.2,1.03,0).rotateY(pi+(p.i%2?-.69:.69))
+     skyPlace(o,point,p.i%2?-11.2:11.2,.97,0).rotateY(pi+(p.i%2?-.69:.69))
      o.scale.setScalar(1.32)
    }
-   o.children.forEach((a,j)=>{
-     setPetDetail(a.userData.pet,p.dead?0:60);animatePet(a.userData.pet,t+j*.13,p.dead?'rescue':'cheer',j,phase)
-     a.position.y=Math.abs(Math.sin(t*6+j*2))*(reduced?.08:.36);a.rotation.z=Math.sin(t*7+j)*.13
-   })
+   rush(o,p,t,phase)
  }
  fx?.update(g,t,dt,reduced)
  party?.update(t)
@@ -159,7 +228,7 @@ function visible(g,p,c,show){
    m.visible=!q.dead&&(show||d<167&&!(behind>1.85&&behind<10&&Math.abs(p.h-q.h)<2.69&&Math.abs(laneDelta(p,q))<2.17))
    if(show){setCarDetail(m,0);continue}
    const f=spectators[q.i],fd=f.position.distanceTo(c.position)
-   f.visible=fd<76&&(q.dead||fd>6.3)&&(!p.dead||p===q)
+   f.visible=fd<76&&(p===q&&q.dead>0||!p.dead&&fd>(q.dead?16:6.3))
    if(p.dead&&q!==p&&d<10)m.visible=false
    if(m.visible)setCarDetail(m,d)
  }
@@ -197,6 +266,7 @@ export function render(g,dt,views=[0],show='',t=performance.now()/1000){
   else if(show)displayCamera(c,p,g,w,h,t,show)
   else{
     skyCamera(c,p,g,dt,width,height,j)
+    if(p.dead)c.position.addScaledVector(c.up,hover*(reduced?1:smooth((2.8-p.dead)/.63)))
     if(!reduced)fx.kick(c,p,g)
   }
   if(tour){

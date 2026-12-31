@@ -56,7 +56,8 @@ function movingObjects(){
  const limit=64
  const main=/void\s+main\s*\(\s*(?:void\s*)?\)\s*\{/
  const palettes=new WeakMap()
- const bodies=[],undo=[],pixel={value:new T.Vector2()},prevVP={value:new T.Matrix4()}
+ let generation=0
+ const groups=[],undo=[],pixel={value:new T.Vector2()},prevVP={value:new T.Matrix4()}
  function attach(m,palette,reactive=false){
   const previous=m.onBeforeCompile,key=m.customProgramCacheKey,tag=key.call(m)
   m.onBeforeCompile=function(shader,renderer){
@@ -107,6 +108,7 @@ function movingObjects(){
   undo.push(()=>{g.dispose();mesh.geometry=original})
  }
  function prepare(scene){
+  generation++
   const materials=new Map(),also=[],reactive=new Set()
   scene.updateMatrixWorld(true)
   scene.traverse(mesh=>{
@@ -137,30 +139,46 @@ function movingObjects(){
     let palette=palettes.get(material)
     if(!palette){palette={value:null};palettes.set(material,palette)}
     palette.value=new Float32Array(12*batch.length)
-    batch.forEach((mesh,row)=>{
-     tag(mesh,row+1)
-     bodies.push({mesh,palette,row,prev:new T.Matrix4()})
-    })
+    batch.forEach((mesh,row)=>tag(mesh,row+1))
+    groups.push({batch,palette})
     attach(material,palette)
    }
   }
   for(const mesh of also)if(materials.get(mesh.material)?.length)tag(mesh,0)
-  finish(true)
+  capture()
  }
- function finish(force=false){
+ // Chase cameras independently raise gate tops and choose visible details.
+ // Bind this camera's previous poses before drawing. Capture its new poses
+ // immediately afterward, before the next camera adjusts any of the same parts.
+ function update(view,step){
+  if(view.rigVersion!==generation){
+   view.rigVersion=generation
+   view.poses=groups.map(g=>g.palette.value.slice())
+  }
+  for(let i=0;i<groups.length;i++)groups[i].palette.value=view.poses[i]
+  pixel.value.copy(step);prevVP.value.copy(view.lastVP)
+ }
+ function capture(){
   let moved=0
-  for(const s of bodies)if(force||!s.prev.equals(s.mesh.matrixWorld)){
-   moved++;s.prev.copy(s.mesh.matrixWorld)
-   const e=s.prev.elements,data=s.palette.value
-   let i=s.row*12
-   for(let k=0;k<3;k++){data[i++]=e[k];data[i++]=e[k+4];data[i++]=e[k+8];data[i++]=e[k+12]}
+  for(const {batch,palette} of groups){
+   const out=palette.value
+   let i=0
+   for(const mesh of batch){
+    const m=mesh.matrixWorld.elements
+    let different=false
+    for(let k=0;k<3;k++){
+     const a=Math.fround(m[k]),b=Math.fround(m[k+4]),c=Math.fround(m[k+8]),d=Math.fround(m[k+12])
+     different||=out[i]!==a||out[i+1]!==b||out[i+2]!==c||out[i+3]!==d
+     out[i++]=a;out[i++]=b;out[i++]=c;out[i++]=d
+    }
+    if(different)moved++
+   }
   }
   return moved
  }
  return {
-  prepare,finish,
-  update(view,step){pixel.value.copy(step);prevVP.value.copy(view.lastVP)},
-  clear(){for(const reset of undo)reset();undo.length=bodies.length=0}
+  prepare,update,capture,
+  clear(){for(const reset of undo)reset();undo.length=groups.length=0}
  }
 }
 
@@ -176,7 +194,7 @@ export function createPipeline(renderer){
  const warmEffects=[]
  let coldRace=false
  let requested='auto',autoLevel=mobile?1:2,level=autoLevel,layout='',scale=1,spanX=1,spanY=1
- let night=false,studio=false,frame=0,frameDt=1/60,scanned=false,moving=0,baseClearAlpha=0,wasAuto=true
+ let night=false,studio=false,frame=0,frameDt=1/60,moving=0,baseClearAlpha=0,wasAuto=true
  let reduced=reduce.matches||localStorage.rollingMotion==='reduce'
  let budgetFrames=0,budgetMisses=0,good=0,settle=4,lastRise=-Infinity
  renderer.toneMapping=hdr?T.NoToneMapping:T.ACESFilmicToneMapping
@@ -194,6 +212,7 @@ export function createPipeline(renderer){
  }
  function release(scene){
   reset()
+  warmEffects.length=0
   motion.clear()
   surfaces.release(scene)
  }
@@ -250,7 +269,7 @@ export function createPipeline(renderer){
  function start(w,h,views,dt){
   frame++
   frameDt=dt||1/60
-  scanned=false
+  moving=0
   tune(frameDt)
   // Keep display density separate from the more expensive HDR shading rate.
   // On Retina the ink remains sharp even when the temporal pass is scaled.
@@ -269,7 +288,7 @@ export function createPipeline(renderer){
    // Portraits are a small fixed set. Spend the spare budget on fine details
    // like the illustrated eyes, wheel spokes and tiny number decals.
    const factor=studio?[.86,1,1.36][level]:[.72,.89,1.18][level]
-   scale=Math.min(factor*ratio,Math.sqrt(cap/pixels))
+   scale=hdr?Math.min(factor*ratio,Math.sqrt(cap/pixels)):1
   }
   renderer.setRenderTarget(null)
   renderer.setScissorTest(false)
@@ -300,12 +319,36 @@ export function createPipeline(renderer){
   renderer.setViewport(l/d,b/d,(r-l)/d,(t-b)/d)
   renderer.setScissor(l/d,b/d,(r-l)/d,(t-b)/d)
  }
+ function shade(scene,camera){
+  renderer.autoClear=true
+  if(coldRace){
+   coldRace=false
+   renderer.compile(scene,camera)
+   // Compile alone defers the backend pipeline for an empty instance pool.
+   // Submit a clipped instance for each pool once, during the countdown.
+   const parked=new T.Matrix4().makeTranslation(0,-10000,0),saved=[]
+   for(const mesh of warmEffects){
+    if(mesh.count)continue
+    const first=new T.Matrix4()
+    mesh.getMatrixAt(0,first);saved.push({mesh,first,visible:mesh.visible})
+    mesh.visible=true;mesh.count=1;mesh.setMatrixAt(0,parked);mesh.instanceMatrix.needsUpdate=true
+   }
+   try{renderer.render(scene,camera)}
+   finally{
+    for(const {mesh,first,visible} of saved){
+     mesh.visible=visible;mesh.count=0;mesh.setMatrixAt(0,first);mesh.instanceMatrix.needsUpdate=true
+    }
+    warmEffects.length=0
+   }
+  }else renderer.render(scene,camera)
+  renderer.autoClear=false
+ }
  function draw(scene,camera,slot,x,y,width,height){
   camera.updateWorldMatrix(true,false)
   surfaces.update(camera)
   if(!hdr){
    blit(x,y,width,height)
-   renderer.render(scene,camera)
+   shade(scene,camera)
    return
   }
   const w=sampleCount(width,spanX),h=sampleCount(height,spanY)
@@ -340,29 +383,8 @@ export function createPipeline(renderer){
   renderer.setScissorTest(false)
   motion.update(view,pixel)
   renderer.setRenderTarget(main)
-  renderer.autoClear=true
-  if(coldRace){
-   coldRace=false
-   renderer.compile(scene,camera)
-   // Compile alone defers the backend pipeline for an empty instance pool.
-   // Submit a clipped instance for each pool once, during the countdown.
-   const parked=new T.Matrix4().makeTranslation(0,-10000,0),saved=[]
-   for(const mesh of warmEffects){
-    if(mesh.count)continue
-    const first=new T.Matrix4()
-    mesh.getMatrixAt(0,first);saved.push({mesh,first,visible:mesh.visible})
-    mesh.visible=true;mesh.count=1;mesh.setMatrixAt(0,parked);mesh.instanceMatrix.needsUpdate=true
-   }
-   try{renderer.render(scene,camera)}
-   finally{
-    for(const {mesh,first,visible} of saved){
-     mesh.visible=visible;mesh.count=0;mesh.setMatrixAt(0,first);mesh.instanceMatrix.needsUpdate=true
-    }
-    warmEffects.length=0
-   }
-  }else renderer.render(scene,camera)
-  renderer.autoClear=false
-  scanned=true
+  shade(scene,camera)
+  moving=Math.max(moving,motion.capture())
   me[8]=x0;me[9]=y0
   camera.projectionMatrixInverse.copy(proj).invert()
 
@@ -399,7 +421,6 @@ export function createPipeline(renderer){
   view.valid=true;view.read=1-view.read;view.samples++
  }
  function finish(){
-  moving=scanned?motion.finish():0
   renderer.setRenderTarget(null)
   renderer.setScissorTest(false)
   renderer.setClearColor(clear,baseClearAlpha)

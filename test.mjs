@@ -4,7 +4,8 @@ import {existsSync,readFileSync,readdirSync,statSync} from 'node:fs'
 import {resolve,dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {start,step,names,raceNumbers,chassis,playerColors,tuning,ranking} from './web/sim.js'
-import {markers,LENGTH} from './web/sky-track.js'
+import {playback} from './web/playback.js'
+import {markers,LENGTH,laneOrigin,frame,CIRCLE} from './web/sky-track.js'
 const source=dirname(fileURLToPath(import.meta.url))
 const web=join(source,'web')
 const text=f=>readFileSync(join(web,f),'utf8')
@@ -60,3 +61,33 @@ for(let i=0;i<6;i++){
 }
 console.log('✓ One-lap runs in traffic, steering onto the tube ceiling, '+results.join(', '))
 
+
+// Test real client rendering coordinates near both ends of each fork.
+// Playback must also wrap the circumference at the top of the delivery tube.
+{
+ function sample(a,b){
+   const g={count:0,done:false},timeline=playback(g)
+   for(const [obj,t] of [[a,1],[b,1.05]]){
+     const d=frame(obj.s,!!obj.branch,obj.lane,0,{...obj,h:0})
+     timeline.push({t,drivers:[d],balls:[d],cones:[d],events:[],pickups:[]})
+   }
+   return timeline.draw(.022)
+ }
+ for(let branch of [true,false])for(let seam of [markers.fork,markers.join])for(let dir of [1,-1]){
+   const x=branch?6:-4
+   function car(s){
+    const center=laneOrigin(s,branch)
+    return {s,lane:x-center,branch:!!center&&branch}
+   }
+   const snapshot=sample(car(seam-dir*1.41),car(seam+dir*1.41))
+   for(const k of ['drivers','cones','balls']){
+    const p=snapshot[k][0]
+    assert(Math.abs(p.s-seam)<.41)
+    assert(Math.abs(p.lane+laneOrigin(p.s,p.branch)-x)<.001)
+   }
+ }
+ const s=markers.pipe+55
+ const ceiling=sample({s,lane:CIRCLE/2-.91},{s:s+1,lane:-CIRCLE/2+.91}).drivers[0]
+ assert(ceiling.uy<-.99)
+ console.log('✓ PYH interpolation in both directions at four fork boundaries and on the tube ceiling')
+}

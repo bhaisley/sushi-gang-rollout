@@ -10,9 +10,11 @@ const defaults=[
 ]
 const four=()=>[{}, {}, {}, {}]
 const auto=matchMedia('(pointer:coarse)').matches?1:0
-const oldControls=JSON.parse(localStorage.rollingControls||localStorage.sushiControls||'{}')
+let oldControls={}
+try{oldControls=JSON.parse(localStorage.rollingControls||localStorage.sushiControls||'{}')||{}}catch{}
 export const state={device:Array.from({length:4},(_,i)=>oldControls.device?.[i]??auto),maps:oldControls.maps||{},touch:oldControls.touch||{}}
-for(const entry of Object.values(state.touch))for(const a of actions)entry.slots[a]??=a
+for(const entry of Object.values(state.touch))if(entry?.slots)for(const a of actions)entry.slots[a]??=a
+for(let i=0;i<4;i++)if(!Number.isInteger(state.device[i])||!devices[state.device[i]])state.device[i]=auto
 let keys={},taps={},held=new Map(),touches=four(),edge=four(),old=four(),capture=null
 export const device=i=>state.device[i]
 const pad=i=>navigator.getGamepads?.()[device(i)-2]
@@ -40,7 +42,7 @@ export function changeTouch(i,op,a,b){
 function mapkey(i){return i+'/'+device(i)+(device(i)>=2&&pad(i)?'/'+pad(i).id:'')}
 function bindings(i){
  const preset=defaults[device(i)>=2?4:i],custom=state.maps[mapkey(i)]
- if(!custom)return preset
+ if(!Array.isArray(custom))return preset
  while(custom.length<actions.length)custom.push([preset[custom.length],...(device(i)>=2?[13,14,15,10,11,12]:['KeyX','KeyZ','KeyT','Tab'])].find(k=>!custom.includes(k)))
  return custom
 }
@@ -55,7 +57,7 @@ export function choices(i){
  state.device[i]=original
  return list
 }
-export function connected(n){return !!navigator.getGamepads?.()[n-2]}
+export function connected(n){const p=navigator.getGamepads?.()[n-2];return !!p&&p.connected!==false}
 
 export function cycle(i){choose(i,(device(i)+1)%6)}
 export function reset(i){delete state.maps[mapkey(i)];save()}
@@ -67,6 +69,7 @@ export function button(i,name){
 }
 export function remap(i,j,done){capture={i,j,done,waiting:true}}
 export const mapping=()=>!!capture
+export function cancelRemap(){if(capture)assign(null)}
 function assign(value){
  let {i,j,done}=capture
  if(value!=null){
@@ -82,6 +85,7 @@ export function clear(){
 }
 onblur=clear
 export function down(e){
+ if(e.repeat&&!keys[e.code])return true
  if(capture){
   if(e.code==='Escape')assign(null)
   else if(device(capture.i)===0&&!e.repeat)assign(e.code)
@@ -94,7 +98,8 @@ onkeyup=e=>delete keys[e.code]
 export function poll(){
  if(!capture||device(capture.i)<2)return
  let ctrl=pad(capture.i)
- if(!ctrl)return
+ if(!ctrl||ctrl.connected===false)return
+ if(ctrl.buttons[9]?.pressed&&!capture.waiting)return assign(null)
  let b=ctrl.buttons.findIndex(v=>v.pressed)
  if(b===-1&&Math.abs(ctrl.axes[0])<.4)capture.waiting=false
  if(!capture.waiting){
@@ -120,11 +125,13 @@ function up(e){
 document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)
 document.addEventListener('lostpointercapture',up)
 export function read(i){
+ if(suspended)return {turn:0,gas:0}
  let m=bindings(i),n=device(i),u={},ctrl=n>=2?pad(i):null
  actions.forEach((a,j)=>{
    const b=m[j]
    let v=n===0?+(!!(keys[b]||taps[b])):n===1?+(!!(touches[i][a]||edge[i][a])):
     b==='L'||b==='R'?Math.max(0,((ctrl?.axes[0]||0)*(b==='L'?-1:1)-.14)/.86):ctrl?.buttons[b]?.value||0
+   if(ctrl&&(ctrl.connected===false||locked.get(ctrl.index)?.has(b==='L'||b==='R'?'stick':b)))v=0
    u[a]=v&&(j<=4||!old[i][a])?v:0
    old[i][a]=v
  })
@@ -132,15 +139,62 @@ export function read(i){
  return {...u,turn:u.left-u.right,gas:u.gas-u.brake}
 }
 export function clearTaps(){taps={}}
-// D-pad or stick cycles through the same menu actions as a pointer.
-const navigation=new Map()
-export function navigate(playing,choose){
- for(const pad of (navigator.getGamepads?.()||[])){
-  if(!pad)continue
-  const test=j=>pad.buttons[j]?.pressed,axis=(pad.axes[1]||0)+(pad.axes[0]||0)
-  const k=test(9)?'menu':test(0)?'ok':test(1)?'cancel':test(12)||test(14)||axis<-.64?'prev':test(13)||test(15)||axis>.64?'next':''
-  const previous=navigation.get(pad.index);navigation.set(pad.index,k)
-  if(!k||k===previous||capture||playing&&k!=='menu')continue
-  choose(k)
+
+// Each transition consumes a menu button until release. Normal driving
+// remains analog, with a release gate for controls held across a pause.
+const navigation=new Map(),locked=new Map(),reconnect=new Set()
+let suspended=false
+export function stopHeld(){
+ clear()
+ for(const gamepad of navigator.getGamepads?.()||[]){
+   if(!gamepad)continue
+   const block=new Set(gamepad.buttons.map((b,k)=>b.value>.14?k:-1).filter(k=>k>=0))
+   if(Math.abs(gamepad.axes[0]||0)>.36)block.add('stick')
+   locked.set(gamepad.index,block)
+ }
+}
+export function focus(active){
+ suspended=!active
+ stopHeld()
+}
+export function unavailable(i){
+ return device(i)>=2&&!connected(device(i))
+}
+function navKey(ctrl,block){
+ const b=j=>!block?.has(j)&&ctrl.buttons[j]?.pressed,x=block?.has('stick')?0:ctrl.axes[0]||0,y=ctrl.axes[1]||0
+ if(b(9))return 'menu'
+ if(b(0))return 'ok'
+ if(b(1))return 'cancel'
+ if(b(4))return 'prev'
+ if(b(5))return 'next'
+ if(b(12))return 'up'
+ if(b(13))return 'down'
+ if(b(14))return 'left'
+ if(b(15))return 'right'
+ if(Math.max(Math.abs(x),Math.abs(y))<.61)return ''
+ return Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'up':'down'
+}
+export function navigate(playing,choose,reset=false){
+ const pads=navigator.getGamepads?.()||[],t=performance.now()
+ for(let n of navigation.keys())if(!pads[n]||pads[n].connected===false){navigation.delete(n);reconnect.add(n)}
+ for(const ctrl of pads){
+  if(!ctrl||ctrl.connected===false)continue
+  const n=ctrl.index
+  if(reconnect.delete(n)){
+    const held=new Set(ctrl.buttons.map((b,k)=>b.value>.14?k:-1).filter(k=>k>=0))
+    if(Math.abs(ctrl.axes[0]||0)>.36)held.add('stick')
+    locked.set(n,held)
+  }
+  const prev=navigation.get(n),block=locked.get(n),k=navKey(ctrl,block)
+  if(block){
+   for(const id of block)if(id==='stick'?Math.abs(ctrl.axes[0]||0)<.25:!(ctrl.buttons[id]?.value>.12))block.delete(id)
+   if(!block.size)locked.delete(n)
+  }
+  const repeat=prev?.k===k
+  if(!repeat)navigation.set(n,{k,again:t+420})
+  else if(!k||playing||k==='menu'||k==='ok'||k==='cancel'||t<prev.again)continue
+  if(!k||suspended||reset||capture||playing&&k!=='menu')continue
+  if(repeat)prev.again=t+158
+  choose(k,n+2)
  }
 }

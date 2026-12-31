@@ -3,7 +3,11 @@ let bank,stem,popClip,ctx,musicBus,fx,master,loop,room=4,playing=-1,serial=0,las
 // Garage, podium, final dash, race and title, all original local ACE cues.
 const themes=['crown','victory','express','welcome','sprint'],gain=[.53,.53,.43,.476,.58],cache={}
 export let music=localStorage.rollingMusic!=='off',sound=localStorage.rollingFx!=='off'
-export const levels=JSON.parse(localStorage.rollVolume||'{"music":0.68,"effects":0.83}')
+export const levels={music:.68,effects:.83}
+try{
+ const saved=JSON.parse(localStorage.rollVolume||'{}')
+ for(const k of ['music','effects'])if(Number.isFinite(saved[k]))levels[k]=Math.min(1,Math.max(0,saved[k]))
+}catch{}
 export function adjust(k,v){
  levels[k]=v
  localStorage.rollVolume=JSON.stringify(levels)
@@ -15,8 +19,33 @@ function load(name){
 function bus(parent,vol=1){
  const a=ctx.createGain();a.gain.value=vol;a.connect(parent);return a
 }
-function play(buf,out,volume,repeat=false,offset=0){
- const s=ctx.createBufferSource();s.buffer=buf;s.loop=repeat;s.connect(bus(out,volume));s.start(0,offset);return s
+// Match the downbeats of each original master, then blend a short pickup
+// directly into the end of the decoded buffer. One source loops sample-accurately
+// even if a device throttles animation callbacks.
+const loops=[[1.278,30.941],[13.565,32.765],[2.396,36.666],[5.984,47.219],[0.878,63.489]]
+const prepared=new WeakSet()
+function join(buf,n){
+ if(prepared.has(buf))return
+ const [a,b]=loops[n],hz=buf.sampleRate,start=Math.round(a*hz),end=Math.round(b*hz),fade=Math.round(.139*hz)
+ if(end>buf.length||start<fade)return
+ for(let k=0;k<buf.numberOfChannels;k++){
+  const data=buf.getChannelData(k)
+  for(let j=0;j<fade;j++){
+   const i=end-fade+j,q=j*Math.PI/(2*fade)
+   data[i]=Math.cos(q)*data[i]+Math.sin(q)*data[start-fade+j]
+  }
+ }
+ prepared.add(buf)
+}
+function play(buf,out,volume,repeat=false,offset=0,cueId=-1){
+ const s=ctx.createBufferSource();s.buffer=buf;s.loop=repeat
+ if(cueId>=0&&prepared.has(buf)){
+  s.loopStart=loops[cueId][0];s.loopEnd=loops[cueId][1]
+ }
+ s.connect(bus(out,volume));s.start(0,offset);return s
+}
+export function needsGesture(){
+ return ctx&&ctx.state!=='running'&&(music||sound)
 }
 export function unlock(){
  if(ctx){if(ctx.state!=='running')ctx.resume();return}
@@ -47,7 +76,8 @@ export async function theme(n){
  stem=bus(musicBus,0)
  stem.gain.setValueAtTime(0,t)
  stem.gain.linearRampToValueAtTime(gain[n],t+.21)
- loop=play(buf,stem,1,true,n===3?3.15:0);playing=n
+ join(buf,n)
+ loop=play(buf,stem,1,true,n===3?3.15:0,n);playing=n
  // Keep just the current cue and the most likely next cue in memory.
  for(const name of themes)if(name!==themes[n]&&name!==themes[n===3?2:4])delete cache[name]
 }
@@ -164,7 +194,7 @@ export function cue(k,vol=1,side=0,pet=4,kind=-1){
 }
 export function meters(){
  if(!ctx)return {}
- const result={context:ctx.state,cues:{...cueCounts},bank:!!bank,theme:themes[playing],motors:motors.map(m=>({pitch:m.body.source?.playbackRate.value,brake:m.brakes.level.gain.value,gear:m.gear+1,shifts:m.shifts,road:m.tires.level.gain.value,skid:m.skid.level.gain.value}))}
+ const result={context:ctx.state,cues:{...cueCounts},bank:!!bank,theme:themes[playing],loop:loop?[loop.loopStart,loop.loopEnd]:[],motors:motors.map(m=>({pitch:m.body.source?.playbackRate.value,brake:m.brakes.level.gain.value,gear:m.gear+1,shifts:m.shifts,road:m.tires.level.gain.value,skid:m.skid.level.gain.value}))}
  for(let [k,v] of Object.entries({music:musicBus,effects:fx,mix:master})){
     if(!v.meter){v.meter=ctx.createAnalyser();v.connect(v.meter)}
     const data=new Float32Array(2048);v.meter.getFloatTimeDomainData(data)

@@ -1,3 +1,4 @@
+import {menuMove,focusMenu,backId} from './couch.js'
 import {start,step,names,cars,colors,ranking,course,traits,tuning,chassis,raceNumbers,playerColors,defaults,roster} from './sim.js'
 import {render,build,metrics,setQuality,setMotion,limitedMotion,resetView,orbitGarage,resetOrbit} from './art.js'
 import {burst} from './lettering.js'
@@ -14,14 +15,15 @@ import {badges,accents,personality,icon} from './badges.js'
 import {logo} from './logo.js'
 const $=s=>document.querySelector(s),menu=$('#menu'),hud=$('#hud')
 const types=['Tiny die-cast','Sports car','Monster truck','Race car','Rock crawler','Classic RC']
-const saved=JSON.parse(localStorage.rollingGame||'{}')
+let saved={}
+try{saved=JSON.parse(localStorage.rollingGame||'{}')||{}}catch{}
 const cfg={players:saved.players||1,laps:saved.laps||1,assist:saved.assist??true,expert:saved.expert??false}
 cfg.chars=roster(saved.chars||defaults,4)
 cfg.models=cfg.chars.map((c,i)=>saved.models?.[i]??chassis[c])
 cfg.paint=cfg.chars.map((c,i)=>saved.paint?.[i]??playerColors[c])
 const persist=()=>{if(!net)localStorage.rollingGame=JSON.stringify(cfg)}
 let g,screen='home',views=[0],last=performance.now(),acc=0,garagePlayer=0,returnTo='home',toastID,latest=0,net=null
-let hideAfterRender=true,frozen=false
+let hideAfterRender=true,frozen=false,editingPlayer=0,missingPause=false
 let garageBack='home',controlsBack='settings',previewKey='',huds=[],seed=0,finalLap=false
 let quality=localStorage.rollingQuality||'auto'
 const qualities=['auto','high','balanced','low']
@@ -74,9 +76,11 @@ function preview(i=0){
  build(g);views=[0];audio.theme(4)
 }
 function page(s,html,hero=false){
+ const oldScreen=screen,selected=menu.querySelector('.padfocus')?.dataset.id
  screen=s;menu.className=(hero?'hero ':'')+'mode-'+s;menu.innerHTML=html
  hud.innerHTML=''
  audio.drive();input.clear()
+ focusAfter(oldScreen,selected)
 }
 function nameplate(i){
  const c=cfg.chars[i]
@@ -115,6 +119,7 @@ menu.addEventListener('input',e=>{
  e.target.nextElementSibling.textContent=e.target.value+'%'
 })
 function devices(i){
+ editingPlayer=i
  page('devices',panel(bar(title('P'+(i+1)+' · Controls'),btn('Done','controlsBack','primary')),
  ...input.choices(i).map((name,j)=>{const n=input.state.device.indexOf(j),occupied=n!==i&&j>=2&&n>=0&&n<humans()
   return btn(name+(occupied?' · Swap with P'+(n+1):''),'choose'+i+j,j===input.device(i)?'mint':'')
@@ -157,8 +162,9 @@ function setup(){
  btn(icon('race')+' Start race '+icon('arrow'),'start','primary play'))+tour,true)
 }
 function pause(){
+ input.stopHeld()
  if(net){if(!net.i)send('pause');else action('guestMenu');return}
- page('pause',panel(bar(title('Pit stop'),btn('Resume','resume','primary')),btn('Restart','restart'),audioBtns(),btn('Volume','volume'),btn('How to play','help'),btn('Main menu','home')))
+ page('pause',panel(bar(title('Pit stop'),btn('Resume','resume','primary')),missingText(),row(btn('Restart','restart','grow'),btn('Controls','pitDevices','blue grow')),audioBtns(),btn('Volume','volume'),btn('How to play','help'),btn('Main menu','home')))
 }
 function help(){
  page('help',panel(title('How to play'),...Array.from({length:humans()},(_,i)=>'<div class="sub stack"><b>P'+(i+1)+' · '+input.deviceName(i)+'</b><p>'+(input.device(i)===1?'Open Touch layout in Settings to swap buttons. Hold Brake to reverse.':input.actions.map((a,j)=>input.labels[j]+' <strong>'+escapeHTML(input.button(i,a))+'</strong>').join('　'))+'</p></div>'),
@@ -172,6 +178,7 @@ function arsenal(){
 }
 let winnerView=null
 function results(){
+ input.stopHeld()
  const list=ranking(g),best=list[0],marked=award(g,list,views)
  const stamp=p=>p.ai?'CPU':'P'+(p.i+1)
  winnerView=start({preview:true,paint:[best.paint],models:[best.model],chars:[best.char]})
@@ -207,6 +214,8 @@ function begin(reuse=false){
  audio.theme(3);resume(true)
 }
 function resume(fresh=false){
+ if(!fresh)input.stopHeld()
+ missingPause=false
  hud.dataset.views=views.length
  resetView()
  screen='play';menu.innerHTML='';menu.className='';if(!fresh)input.clear();last=performance.now()
@@ -268,30 +277,84 @@ function editTouch(i,id){
  input.changeTouch(i,'swap',first,second)
  layoutEditor(i,'','Swapped and saved for Player '+(i+1)+'!')
 }
-function padMenu(key){
- const list=Array.from(menu.querySelectorAll('button:not(:disabled)'))
- if(key==='menu')return screen==='play'?action('pause'):screen==='pause'?action('resume'):null
- if(key==='cancel'){
-   const back=menu.querySelector('[data-id="backSetup"],[data-id="home"],[data-id="garageBack"],[data-id="resume"],[data-id="helpBack"],[data-id="learn"],[data-id="controlsBack"],[data-id="settings"],[data-id="audioBack"]')
-   if(back)back.click()
+let padMode=false
+const enable=$('#enable')
+enable.addEventListener('click',audio.unlock)
+function focusAfter(screenBefore,oldId){
+ if(!padMode||screen==='play'||screen==='staging'||input.mapping())return
+ const same=screenBefore===screen
+ focusMenu(menu,screen,same?oldId:screen==='garage'?'':screen==='setup'&&screenBefore==='garage'?'car'+garagePlayer:'')
+}
+function padMenu(key,which){
+ if(screen==='staging')return
+ padMode=true
+ // Use the first controller that confirms on a fresh title screen. Saved
+ // device assignments and other players' controllers always take precedence.
+ if(which&&which<6&&screen==='home'&&(key==='ok'||key==='menu')&&!localStorage.rollingControls&&!localStorage.sushiControls){
+   input.choose(0,which)
+   toast('P1 · '+input.deviceName(0))
+ }
+ if(key==='menu'){
+   if(screen==='play')action('pause')
+   else if(screen==='pause'||screen==='guest')action('resume')
+   else if(screen==='setup')action('start')
+   else if(screen==='garage')action('garageBack')
+   else if(screen==='home')action('race')
+   else if(screen==='results'&&!net?.i)action('restart')
    return
  }
- if(!list.length)return
- const current=list.findIndex(q=>q.classList.contains('padfocus'))
- if(key==='ok')return list[Math.max(0,current)].click()
- let index=(current+(key==='prev'?-1:1)+list.length)%list.length
- list.forEach((q,j)=>q.classList.toggle('padfocus',index===j))
- list[index].scrollIntoView({block:'nearest'})
+ if(key==='cancel'){
+   const back=backId(screen)
+   if(back&&menu.querySelector('[data-id="'+back+'"]'))action(back)
+   return
+ }
+ menuMove(menu,screen,key)
 }
+function pitDevices(){
+ page('pitDevices',panel(bar(title('Controls'),btn('Done','pitBack','primary')),
+   ...views.map(i=>stack(bar('P'+(i+1)+' · '+names[g.drivers[i].char],input.unavailable(i)?pill('Reconnect','hot small'):''),controls(i))),
+   '<p>Reconnect the controller, or choose a different device for this race. Return to the pit stop to resume.</p>'))
+}
+function problem(){
+ return views.find(i=>input.unavailable(i))
+}
+function missingText(){
+ const i=problem()
+ return i===undefined?'':'<p class="lostPad">P'+(i+1)+' · Pad '+(input.device(i)-1)+' disconnected. Reconnect or switch controls.</p>'
+}
+function leaveFocus(){
+ input.focus(false)
+ if(screen==='play'&&!net)pause()
+}
+window.addEventListener('blur',leaveFocus)
+window.addEventListener('focus',()=>input.focus(true))
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)leaveFocus()
+ else input.focus(true)
+})
+function linkChanged(){
+ if(screen==='devices')devices(editingPlayer)
+ else if(screen==='pause')net?netPause():pause()
+ else if(screen==='pitDevices')pitDevices()
+ else if(screen==='settings')settings()
+ else if(screen==='setup')setup()
+}
+window.addEventListener('gamepadconnected',linkChanged)
+window.addEventListener('gamepaddisconnected',linkChanged)
 function escapeHTML(str){return str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 function action(id){
  if(screen==='staging')return
  audio.unlock()
  const i=Number(id.at(-1))
+ if(id==='cancelMap')return input.cancelRemap()
+ if(id==='pitDevices')return pitDevices()
+ if(id==='pitBack')return net?.i&&!net.paused?action('guestMenu'):net?netPause():pause()
+ if(id==='controlsBack'&&controlsBack==='pitDevices')return pitDevices()
+ if(id==='resume'&&problem()!==undefined)return pitDevices()
  if(id==='host'||id==='join')return connect(id==='host')
  if(net){
   if(id==='leave')return leave()
-  if(id==='guestMenu')return page('guest',panel(title('PYH · Still playing'),audioBtns(),btn('Resume','resume'),btn('Leave room','leave')))
+  if(id==='guestMenu')return page('guest',panel(title('PYH · Still playing'),missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Resume','resume'),btn('Leave room','leave')))
   if(screen==='guest'&&['music','effects'].includes(id)){audio.toggle(id);return action('guestMenu')}
   if(id==='ready')return send('ready')
   if(id==='resume'&&screen==='pause')return send('resume')
@@ -333,6 +396,14 @@ function action(id){
  if(id==='level')cfg.expert=!cfg.expert
  if(id.startsWith('laps'))cfg.laps=Math.max(1,Math.min(5,cfg.laps+(id.endsWith('+')?1:-1)))
  if(id==='start'||id==='restart'){
+   const seats=net?[net.i]:Array.from({length:cfg.players},(_,i)=>i)
+   const lost=seats.find(i=>input.unavailable(i))
+   if(lost!==undefined){
+    toast('P'+(lost+1)+' · Reconnect your pad or choose a different device')
+    if(screen==='pause')return pitDevices()
+    if(screen==='results')return net?send('lobby'):setup()
+    controlsBack=screen;return devices(lost)
+   }
    if(!net)for(let n=0;n<cfg.players;n++){
      const dev=input.device(n)
      if(dev>=2&&input.state.device.indexOf(dev)!==n){input.choose(n,0);toast('P'+(n+1)+' switched to keyboard')}
@@ -359,7 +430,7 @@ function action(id){
  if(id.startsWith('default')){input.reset(i);return map(i)}
  if(id.startsWith('bind')){
    const n=Number(id[4]),a=Number(id.slice(5));input.remap(n,a,()=>map(n))
-   menu.innerHTML=panel(title('Press a new '+(input.device(n)===0?'key':'button')),input.labels[a],'<p>Esc to cancel</p>')
+   menu.innerHTML=panel(title('Press a new '+(input.device(n)===0?'key':'button')),input.labels[a],'<p>Esc or Menu to cancel</p>',btn('Cancel','cancelMap'))
    return
  }
  if(id==='music'||id==='effects'){audio.toggle(id);if(screen==='volume')return volume()}
@@ -373,22 +444,26 @@ function action(id){
  else if(screen==='home')home()
 }
 document.addEventListener('click',e=>{const id=e.target.closest('[data-id]')?.dataset.id;if(id)action(id)})
-document.addEventListener('pointerdown',audio.unlock,{once:true})
+document.addEventListener('pointerdown',()=>{
+ padMode=false;menu.querySelector('.padfocus')?.classList.remove('padfocus')
+ audio.unlock()
+})
 onkeydown=e=>{
  if(screen==='staging'){input.down(e);e.preventDefault();return}
  if(e.target.tagName==='INPUT'&&e.code!=='Escape'){if(e.code==='Enter'&&screen==='online')action('join');return}
  audio.unlock()
  if(input.down(e))return e.preventDefault()
  if(screen!=='play'&&!e.repeat&&['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code)){
-   padMenu(['ArrowUp','ArrowLeft'].includes(e.code)?'prev':'next');e.preventDefault()
+   padMenu(e.code.slice(5).toLowerCase());e.preventDefault()
  }
- if(screen!=='play'&&e.code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BUTTON'){padMenu('ok');e.preventDefault()}
+ if(screen!=='play'&&e.code==='Enter'&&!e.repeat&&(padMode||document.activeElement.tagName!=='BUTTON')){padMenu('ok');e.preventDefault()}
  if(screen==='play'||e.code==='Escape')e.preventDefault()
  if(e.code==='Escape'&&!e.repeat){
    if(screen==='play')pause()
    else if(screen==='pause'&&!net?.i||screen==='guest')action('resume')
    else if(screen==='garage')action('garageBack')
    else if(screen.startsWith('touch')||screen.startsWith('map')||screen==='devices')action('controlsBack')
+   else if(screen==='pitDevices')action('pitBack')
    else if(screen==='volume')action('audioBack')
    else if(screen==='help')action('helpBack')
    else if(screen==='arsenal')action('learn')
@@ -426,7 +501,13 @@ function update(dt){
 }
 function frame(now){
  const dt=Math.max(0,Math.min(.14,(now-last)/1000));last=now
- input.poll();input.navigate(screen==='play',padMenu)
+ const binding=input.mapping()
+ const lockedAudio=!!audio.needsGesture()
+ if(enable.hidden===lockedAudio)enable.hidden=!lockedAudio
+ input.poll();input.navigate(screen==='play',padMenu,binding)
+ if(screen==='play'&&!missingPause&&problem()!==undefined){
+   missingPause=true;input.stopHeld();pause()
+ }
  if(screen==='play'&&!frozen){
   if(net)audio.drive([g.drivers[net.i]],g.count,!g.done&&g.count<=0)
   else update(dt)
@@ -483,7 +564,8 @@ function leave(){
 }
 function send(action,cfg){net.commands.push({action,cfg})}
 function netPause(){
- page('pause',panel(title('PYH · Pit stop'),net.i?'<p>Waiting for the host to resume.</p>':btn('Resume','resume','primary'),!net.i?btn('Restart','restart')+btn('Choose drivers','lobby'):'',audioBtns(),btn('Leave room','leave')))
+ input.stopHeld()
+ page('pause',panel(title('PYH · Pit stop'),net.i?'<p>Waiting for the host to resume.</p>':btn('Resume','resume','primary'),!net.i?btn('Restart','restart')+btn('Choose drivers','lobby'):'',missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Leave room','leave')))
 }
 async function exchange(n){
  if(n!==net)return

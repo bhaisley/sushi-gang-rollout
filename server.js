@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {start,step,clamp} from './web/sim.js'
 
 const root=fileURLToPath(new URL('./web/',import.meta.url))
-const port=Number(process.env.PORT||8765)
+const port=Number(process.env.PORT||8766)
 const local='127.0.0.1'
 const token=()=>randomBytes(20).toString('hex')
 const privateIP=s=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(s)

@@ -1,5 +1,8 @@
 /studio/
-/evidence/
+/evidence/*
+!/evidence/ABsolo-comparison.jpg
+!/evidence/ABfour-comparison.jpg
+!/evidence/lanterns-study.jpg
 *.zip
 .DS_Store
 /audio/events.wav

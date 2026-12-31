@@ -5,7 +5,7 @@ Choose a member of the Sushi Gang, race five rivals and escape the conveyor belt
 ## Play on a Mac
 
 1. Extract the entire folder. Double-click **Play Sushi Gang Rollout.command**. Leave the Terminal window open during play.
-2. If Terminal is already serving the game, open the printed address in Chrome or Safari. Usually it’s [http://127.0.0.1:8765/](http://127.0.0.1:8765/). The launcher picks the next free port when needed.
+2. If Terminal is already serving the game, open the printed address in Chrome or Safari. Usually it’s [http://127.0.0.1:8766/](http://127.0.0.1:8766/). The launcher picks the next free port when needed.
 3. Choose **Race**, then **1**, **2**, **3** or **4**. Select each driver card to change their character, car or paint. The buttons under each card choose a device and change its controls. Choose **Start race**.
 
 The launcher needs Node.js 20 or later, and the browser needs WebGL 2. If macOS won’t open the launcher, open Terminal in this folder, run `node server.js` and visit the address it prints. On Windows or Linux use that same command. No package install, internet connection or account is required to play. Press Control-C in the server window to stop it. Keep the same browser and address to reuse your saved settings.
@@ -18,7 +18,7 @@ Hold the gas through the loop. Take the left fork for a risky kitchen shortcut, 
 
 **Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. Finish times lock at the line. Once all humans have finished, any remaining computer cars are ranked by their distance.
 
-**Trophies** on the title screen tracks your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of laps, rival difficulty and steering help.
+Open **Trophies** on the title screen to see your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of laps, rival difficulty and steering help.
 
 | Driver | Number | Speciality |
 | --- | --- | --- |
@@ -43,9 +43,10 @@ Choosing a driver restores their signature car. Use **Garage** to mix chassis an
 | Boost | left Shift | backslash | N | minus | D-pad up |
 | Roll Check / brace | G / V | ] and apostrophe | B / semicolon | equals / grave accent | Press left / right stick |
 
-Press **Esc** or the pause icon to pause. Click once or press a key to enable audio. Use **Settings → Audio** to balance music and effects. Settings also includes graphics quality, reduced motion, the garage and saved controls.
+Press **Esc**, the pause icon, or **Menu / Options** on a controller to pause. The pit stop lets you switch controls, change the mix or restart. Click once or press a key if your browser asks for an audio gesture. Use **Settings → Audio** to balance music and effects. Settings also includes graphics quality, reduced motion, the garage and saved controls.
 
 - **Touch** supports simultaneous fingers. In **Touch layout**, tap two controls to exchange them, switch sides or reset just that player. Landscape gives more room.
+- **Couch play** works with a standard gamepad. On a fresh title screen, press A or × to use it as Player 1. In menus use the stick or D-pad to move, A or × to choose, and B or ○ to go back. Shoulder buttons step through the buttons. Menu / Options starts a race from setup, pauses, resumes or chooses a rematch. If a controller drops out of a local race, reconnect it or use **Controls** in the pit stop to switch. Release held inputs after a pause, reconnection or focus change.
 - **Gamepads** work through the browser’s Gamepad API. Press a button to connect, then select a different pad for each player. Remapping a used input swaps the actions. A shared keyboard may drop simultaneous key combinations, especially with four players. Mix pads, keys and touch if needed.
 - **Shoot** once or hold for unlimited bouncing balls. Three ordinary hits pop a fresh car. Draft behind a rival, then boost to overtake or dodge. Check alongside another driver to shove them. A miss costs speed. A well-timed brace rebounds a check.
 - **Specials** charge when you pop a rival. Press Grab while moving past a gift to bank extra pieces. Combo toggles using all pieces together. Each attack spends the charge. Pop another rival to recharge.
@@ -61,5 +62,4 @@ Keep the code private. This uses ordinary HTTP on the local network. Don’t for
 
 Run `node test.mjs` in this directory for offline checks. Three.js and its RoundedBoxGeometry helper are bundled with their [MIT license](web/vendor/LICENSE). The course, character models, vehicle designs, drawings, materials and graphics are original game assets. Five original cues for the title, garage, race, final lap or sprint, and podium were generated locally with ACE Music V1 Flash. [SuperCollider source](audio/rollout.scd) is included for the impact and racing effects. Web Audio mixes the effects with original engine, tire, motor and pop recordings from Sound.
 
-See [playtest notes](PLAYTEST.md) for scope and limitations.
-
+See [playtest notes](PLAYTEST.md) for scope and limitations, and [graphics](RENDERING.md) for lighting, frame timing, comparisons and quality settings. For a longer comparison of driver traits, routes, controls, weapons and rival classes, run `node sky-test.mjs --trials`.
