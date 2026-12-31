@@ -6,7 +6,7 @@ import {celebrate} from './prizes.js'
 import {tourCamera} from './tour.js'
 import {seatRoom} from './counter.js'
 import {Batch} from './sky-paint.js'
-import {gap,clamp,laneDelta,frame} from './sky-track.js'
+import {gap,clamp,laneDelta,frame,widthAt,cycle,inPipe} from './sky-track.js'
 import {colors} from './sim.js'
 import {makeEffects} from './impact.js'
 const pi=Math.PI,ink=0x182139,milk=0xfffbe9,gold=0xffbc23
@@ -102,12 +102,29 @@ function family(p){
  return o
 }
 const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
+// An edge launch can leave the crash point *inside* a counter. Keep the
+// burst at the point of impact, then bring the tray and its camera in over
+// this same section of conveyor. Only the pose moves. Neither checkpoint,
+// race time nor the networked driver changes. A full tube has no open edge.
+const rescueViews=Array.from({length:6},()=>({}))
+function rescuePose(p,phase){
+ if(inPipe(p.s))return p
+ const margin=Math.max(0,widthAt(cycle(p.s),p.branch)-5.23)
+ const ease=reduced?1:smooth((phase-.03)/.73)
+ const lane=p.lane+(clamp(p.lane,-margin,margin)-p.lane)*ease
+ const h=p.h+(clamp(p.h,0,.85)-p.h)*ease
+ const view=Object.assign(rescueViews[p.i],p)
+ view.lane=lane;view.h=h
+ return frame(p.s,p.branch,lane,h,view)
+}
 function rush(o,p,t,phase){
  const {vial,pad,heal}=o.userData
  pad.visible=!!p.dead
  if(p.dead){
    const arrival=1-smooth((phase-.06)/.91)
-   skyPlace(o,p,arrival*9,1.21+hover,-.3).rotateY(pi)
+   const focus=o.userData.rescue=rescuePose(p,phase)
+   const side=p.lane>0?-1:1
+   skyPlace(o,focus,side*arrival*9,1.21+hover,-.3).rotateY(pi)
    o.scale.setScalar(1.36)
    const tilt=smooth((phase-1.28)/.61)*(1-smooth((phase-2.36)/.39))
    const lift=smooth((phase-.93)/.65)*(1-smooth((phase-2.3)/.45))
@@ -303,7 +320,7 @@ export function render(g,dt,views=[0],show='',t=performance.now()/1000){
   else if(tour)tourCamera(c,g,w,h,t,reduced)
   else if(show)displayCamera(c,p,g,w,h,t,show)
   else{
-    skyCamera(c,p,g,dt,width,height,j)
+    skyCamera(c,p.dead?spectators[p.i].userData.rescue:p,g,dt,width,height,j)
     if(p.dead)c.position.addScaledVector(c.up,hover*(reduced?1:smooth((2.8-p.dead)/.63)))
     if(!reduced)fx.kick(c,p,g)
   }
