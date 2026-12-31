@@ -52,7 +52,7 @@ function selectPet(i,c){
  const from=cfg.chars.indexOf(c),was=cfg.chars[i]
  if(c===was)return
  if(from>=0&&from!==i){
-    if(net&&from<2)return toast(names[c]+' is already on the grid')
+    if(net&&from<2&&(net.i||net.joined))return toast(names[c]+' is already on the grid')
     cfg.chars[from]=was
     if(cfg.models[from]===chassis[c])cfg.models[from]=chassis[was]
     if(cfg.paint[from]===playerColors[c])cfg.paint[from]=playerColors[was]
@@ -64,7 +64,7 @@ function selectPet(i,c){
 }
 function faceStrip(i,compact=false){
  return '<div class="faces'+(compact?' compact':'')+'">'+names.map((n,j)=>{
-    const k=cfg.chars.indexOf(j),taken=k!==i&&k!==-1&&k<humans()
+    const k=cfg.chars.indexOf(j),taken=k!==i&&k!==-1&&k<humans()&&(!net||net.i||net.joined)
     return btn(badges[j]+'<span>'+n+'</span>'+(taken?'<b>P'+(k+1)+'</b>':''),'pilot'+j,'face'+(cfg.chars[i]===j?' chosen':''),'style="--pilot:'+accents[j]+'" aria-label="'+n+' '+raceNumbers[j]+'" aria-pressed="'+(cfg.chars[i]===j)+'"'+(net&&taken?' disabled':''))
  }).join('')+'</div>'
 }
@@ -103,7 +103,7 @@ function trophies(){
   btn(icon('race')+' Race','race','primary play')))
 }
 function settings(){
- page('settings',panel(bar(title('Settings'),btn('Done','home','primary')),people(),'<h3>Garage & controls</h3>',playerGrid(),bar('Steering help',btn(cfg.assist?'On':'Off','assist',cfg.assist?'mint':''),level()),
+ page('settings',panel(bar(title('Settings'),btn('Done','home','primary')),people(),'<h3>Garage & controls</h3>',playerGrid(),sharedWarning(),bar('Steering help',btn(cfg.assist?'On':'Off','assist',cfg.assist?'mint':''),level()),
  bar('Graphics',btn(qualityNames[qualities.indexOf(quality)]+' ›','quality','blue'),btn(limitedMotion()?'Reduced motion':'Full motion','motion')),
  row(btn('How to play','help','grow'),btn(icon('sound')+' Audio','volume','grow'))))
 }
@@ -125,10 +125,28 @@ function devices(i){
   return btn(name+(occupied?' · Swap with P'+(n+1):''),'choose'+i+j,j===input.device(i)?'mint':'')
  }),'<p>Use separate keys on one keyboard, touch, or a controller per driver. Press a button on each controller to connect it.</p>'))
 }
+function sharedWarning(index=-1){
+ if(net)return ''
+ const pairs=input.sharedKeys(humans())
+ const conflict=pairs.find(pair=>index===-1||pair.some(c=>c.i===index))
+ if(!conflict)return ''
+ const [{i,j},{i:k,j:b}]=conflict
+ const label=escapeHTML(input.button(i,input.actions[j]))
+ return index<0?btn('P'+(i+1)+' & P'+(k+1)+' share '+label+' · Remap','map'+i,'sharedWarning'):
+  '<p class="lostPad">P'+(i+1)+' '+input.labels[j]+' and P'+(k+1)+' '+input.labels[b]+' both use '+label+'. Choose another key to drive separately.</p>'
+}
 function map(i){
  if(input.device(i)===1)return layoutEditor(i)
- const items=input.actions.map((name,j)=>bar(input.labels[j],btn(input.button(i,name),'bind'+i+j,'blue')))
- page('map'+i,panel(bar(title('P'+(i+1)+'  ·  '+input.deviceName(i)),btn('Done','controlsBack','primary')),'<div class="bindList">'+items.join('')+'</div>',btn('Reset bindings','default'+i)))
+ const id='map'+i
+ const heading=bar(title('P'+(i+1)+'  ·  '+input.deviceName(i)),btn('Done','controlsBack','primary'))
+ if(input.unavailable(i)){
+   page(id,panel(heading,'<p class="lostPad">Connect this controller and press a button to start remapping. You can also switch to another device.</p>',btn('Choose device','changeDevice'+i,'blue')))
+   if(padMode)focusMenu(menu,screen,'changeDevice'+i)
+   return
+ }
+ const conflicts=net?[]:input.sharedKeys(humans()).flat().filter(x=>x.i===i)
+ const items=input.actions.map((name,j)=>bar(input.labels[j],btn(escapeHTML(input.button(i,name)),'bind'+i+j,conflicts.some(a=>a.j===j)?'hot':'blue')))
+ page(id,panel(heading,sharedWarning(i),'<div class="bindList">'+items.join('')+'</div>',btn('Reset bindings','default'+i)))
 }
 function garage(i){
  garagePlayer=i;preview(i);audio.theme(0)
@@ -157,7 +175,7 @@ function setup(){
  const tour='<aside class="courseGuide">'+bar(btn('‹','tourPrev','backStep','aria-label="Previous view"'),stack('<small>TRACK TOUR　0'+(stop+1)+' / 05</small>','<h3>'+stops[stop][0]+'</h3>','<p>'+stops[stop][1]+'</p>'),btn('›','tourNext','backStep','aria-label="Next view"'))+'</aside>'
  page('setup',panel(bar(title(course),btn('Back','backSetup')),people(),
  net?row(...[0,1].map(i=>pill(badges[cfg.chars[i]]+' P'+(i+1)+' · '+names[cfg.chars[i]],'gridName'))):playerGrid(),
- lineup,
+ lineup,sharedWarning(),
  bar(btn(cfg.assist?'Steering help · On':'Steering help · Off','assist',cfg.assist?'mint small':'small'),level(),counter('Laps','laps',cfg.laps,1,5)),
  btn(icon('race')+' Start race '+icon('arrow'),'start','primary play'))+tour,true)
 }
@@ -179,7 +197,8 @@ function arsenal(){
 let winnerView=null
 function results(){
  input.stopHeld()
- const list=ranking(g),best=list[0],marked=award(g,list,views)
+ const list=ranking(g),best=list[0],marked=net&&sessionStorage.rollAward===String(net.round)?[]:award(g,list,views)
+ if(net)sessionStorage.rollAward=String(net.round)
  const stamp=p=>p.ai?'CPU':'P'+(p.i+1)
  winnerView=start({preview:true,paint:[best.paint],models:[best.model],chars:[best.char]})
  winnerView.win=true
@@ -313,7 +332,7 @@ function padMenu(key,which){
 function pitDevices(){
  page('pitDevices',panel(bar(title('Controls'),btn('Done','pitBack','primary')),
    ...views.map(i=>stack(bar('P'+(i+1)+' · '+names[g.drivers[i].char],input.unavailable(i)?pill('Reconnect','hot small'):''),controls(i))),
-   '<p>Reconnect the controller, or choose a different device for this race. Return to the pit stop to resume.</p>'))
+   sharedWarning(),'<p>Reconnect the controller, or choose a different device for this race. Return to the pit stop to resume.</p>'))
 }
 function problem(){
  return views.find(i=>input.unavailable(i))
@@ -333,7 +352,13 @@ document.addEventListener('visibilitychange',()=>{
  else input.focus(true)
 })
 function linkChanged(){
- if(screen==='devices')devices(editingPlayer)
+ if(screen.startsWith('map')){
+   const i=Number(screen.at(-1))
+   if(input.mapping()){if(input.unavailable(i))input.cancelRemap()}
+   else map(i)
+ }
+ else if(screen==='lobby')lobby()
+ else if(screen==='devices')devices(editingPlayer)
  else if(screen==='pause')net?netPause():pause()
  else if(screen==='pitDevices')pitDevices()
  else if(screen==='settings')settings()
@@ -351,17 +376,21 @@ function action(id){
  if(id==='pitBack')return net?.i&&!net.paused?action('guestMenu'):net?netPause():pause()
  if(id==='controlsBack'&&controlsBack==='pitDevices')return pitDevices()
  if(id==='resume'&&problem()!==undefined)return pitDevices()
- if(id==='host'||id==='join')return connect(id==='host')
+ if(id==='host'||id==='join'||id==='rejoin')return connect(id)
  if(net){
   if(id==='leave')return leave()
   if(id==='guestMenu')return page('guest',panel(title('PYH · Still playing'),missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Resume','resume'),btn('Leave room','leave')))
   if(screen==='guest'&&['music','effects'].includes(id)){audio.toggle(id);return action('guestMenu')}
-  if(id==='ready')return send('ready')
-  if(id==='resume'&&screen==='pause')return send('resume')
+  if(id==='ready'){
+   if(input.unavailable(net.i)){controlsBack='lobby';toast('Reconnect a pad or choose a different device');return devices(net.i)}
+   return send(net.ready?'edit':'ready')
+  }
+  if(net.i&&net.ready&&screen==='lobby'&&/^(car|device|map)/.test(id))send('edit')
+  if(id==='resume'&&screen==='pause')return net.i||net.away||!net.joined?undefined:send('resume')
   if(id==='home'||id==='lobby')return net.active?send('lobby'):lobby()
   if(id==='backSetup')return net.active?send('resume'):lobby()
   if(id==='garageBack'||id==='settings')return lobby()
-  if(id==='restart')return send('start',g.cfg)
+  if(id==='restart')return net.ready&&net.joined&&!net.away?send('start',g.cfg):send('lobby')
  }
  if(id==='race'){stop=0;return setup()}
  if(id==='trophies')return trophies()
@@ -424,12 +453,13 @@ function action(id){
  if(id.startsWith('model'))cfg.models[garagePlayer]=i
  if(id.startsWith('paint'))cfg.paint[garagePlayer]=Number(id.slice(5))
  if(id==='prev'||id==='next')cfg.models[garagePlayer]=(cfg.models[garagePlayer]+(id==='next'?1:5))%6
+ if(id.startsWith('changeDevice'))return devices(i)
  if(id.startsWith('device')){controlsBack=screen;return devices(i)}
  if(id.startsWith('choose')){input.choose(Number(id[6]),i);return action('controlsBack')}
  if(id.startsWith('map')){controlsBack=screen;return map(i)}
  if(id.startsWith('default')){input.reset(i);return map(i)}
  if(id.startsWith('bind')){
-   const n=Number(id[4]),a=Number(id.slice(5));input.remap(n,a,()=>map(n))
+   const n=Number(id[4]),a=Number(id.slice(5));input.remap(n,a,()=>{map(n);if(padMode&&!input.unavailable(n))focusMenu(menu,screen,id)})
    menu.innerHTML=panel(title('Press a new '+(input.device(n)===0?'key':'button')),input.labels[a],'<p>Esc or Menu to cancel</p>',btn('Cancel','cancelMap'))
    return
  }
@@ -525,73 +555,130 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 async function post(name,data){
- const r=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',keepalive:name==='leave'})
- const packet=await r.json()
- if(packet.error)throw Object.assign(new Error(packet.error),{code:r.status})
- return packet
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3200)
+ try{
+  const r=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',signal:controller.signal,keepalive:name==='leave'||name==='away'})
+  const packet=await r.json()
+  if(packet.error)throw Object.assign(new Error(packet.error),{code:r.status})
+  return packet
+ }finally{clearTimeout(timer)}
 }
+// Request a hold before a deliberate refresh. The host also stops the
+// simulation after four seconds of silence if the Wi-Fi path fails outright.
+window.addEventListener('pagehide',()=>{
+ if(net?.active&&!g.done)post('away',{token:net.token,round:net.round}).catch(()=>{})
+})
+window.addEventListener('pageshow',e=>{
+ if(e.persisted&&net)post('rejoin',{token:net.token}).catch(()=>{})
+})
 const local=['localhost','127.0.0.1'].includes(location.hostname)
+const loadout=i=>({paint:cfg.paint[i],model:cfg.models[i],char:cfg.chars[i]})
+const matches=(a,b)=>a.char===b.char&&a.paint===b.paint&&a.model===b.model
+function applyGrid(cars){
+ if(!cars||cars.every((c,j)=>matches(c,loadout(j))))return false
+ cfg.chars=roster([...cars.map(c=>c.char),...cfg.chars],4)
+ for(const [j,c] of cars.entries()){cfg.models[j]=c.model;cfg.paint[j]=c.paint}
+ return true
+}
+// Room access stays in this tab. A refresh can request the same seat without
+// exposing a room code in the address bar or writing it to persistent storage.
+function rememberSeat(n){
+ if(sessionStorage.rollSeat!==n.token)sessionStorage.removeItem('rollAward')
+ sessionStorage.rollSeat=n.token
+}
+function forgetSeat(){
+ for(const k of ['rollSeat','rollAward','rollHost','rollGuest'])sessionStorage.removeItem(k)
+}
+let connecting=false
 function online(){
  if(net)return lobby()
  page('online',panel(bar(title('Two devices'),btn('Back','home')),
+  sessionStorage.rollSeat?btn('Rejoin PYH','rejoin','mint play'):'',
   local?'<p>Host on your Mac. Connect both devices to the same trusted Wi-Fi. Keep the join code between you.</p>':'<p>Ask the host for your private six-digit code.</p>',
   local?btn('Host PYH','host','primary play'):'',
-  '<input id="roomName" maxlength="8" value="PYH" aria-label="Room name"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Join code">',btn('Join as Player 2','join','mint')))
+  '<input id="roomName" maxlength="8" value="PYH" aria-label="Room name"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Join code" aria-label="Join code">',btn('Join as Player 2','join','mint')))
 }
-async function connect(isHost){
+async function connect(name){
+ if(connecting||net)return
+ connecting=true
+ const host=name==='host',restore=name==='rejoin'
  try{
-  const data=isHost?{token:sessionStorage.rollHost}:{name:$('#roomName').value.trim().toUpperCase(),code:$('#code').value.trim(),token:sessionStorage.rollGuest}
-  const hello=await post(isHost?'host':'join',data)
-  sessionStorage[isHost?'rollHost':'rollGuest']=hello.token
-  let n=net={...hello,i:+!isHost,connected:performance.now(),round:-1,rev:-1,commands:[],before:JSON.stringify(cfg),active:false,ready:false}
-  lobby();exchange(n)
- }catch(e){toast(e.message)}
+  const data=restore?{token:sessionStorage.rollSeat}:host?{car:loadout(0),token:sessionStorage.rollHost}:
+    {name:$('#roomName').value.trim().toUpperCase(),code:$('#code').value.trim(),token:sessionStorage.rollGuest,car:loadout(1)}
+  const hello=await post(name,data)
+  const i=hello.seat??+!host
+  if(restore&&!hello.token)throw Error('Open a new room to race again.')
+  const n=net={...hello,i,connected:performance.now(),round:-1,rev:-1,commands:[],before:JSON.stringify(cfg),active:false}
+  rememberSeat(n)
+  sessionStorage[i?'rollGuest':'rollHost']=hello.token
+  applyGrid(hello.cars)
+  if(hello.active){loading('Rejoining your race · PYH');screen='staging'}
+  else lobby()
+  exchange(n)
+ }catch(e){
+  if(restore&&(e.code===403||e.code===410)){forgetSeat();online()}
+  toast(e.message)
+ }finally{connecting=false}
+}
+function partner(){
+ const j=1-net.i,c=cfg.chars[j]
+ if(!net.i&&!net.joined)return '<p id="partner">Waiting for Player 2…</p>'
+ return '<div id="partner" class="gridName rivalSeat">'+badges[c]+'<b>P'+(j+1)+' · '+names[c]+' #'+raceNumbers[c]+'</b><small>'+
+ (net.i?'Host':net.away?'Reconnecting…':net.ready?'Ready!':'Choosing…')+'</small></div>'
+}
+function roomAddress(){
+ return '<div class="sub stack"><p>Open this address on the second device</p><strong>'+escapeHTML(net.url)+'</strong>'+bar('Private code','<h2>'+escapeHTML(net.code)+'</h2>')+'</div>'
 }
 function lobby(){
  audio.theme(4)
  const i=net.i
  preview(i)
  page('lobby',panel(bar(title('PYH · '+(i?'Player 2':'Host')),btn('Leave','leave')),
- !i?'<div class="sub stack"><p>Open this address on the second device</p><strong>'+net.url+'</strong>'+bar('Private code','<h2>'+net.code+'</h2>')+'</div>':'',
- garageRow(i),!i?'<p id="partner">'+(net.ready?'Player 2 is ready!':net.joined?'Player 2 is choosing a car…':'Waiting for Player 2…')+'</p>':'<p>Choose your driver and signal when you’re ready.</p>',
- i?btn(net.ready?'Ready · waiting for host':'Ready!','ready','mint'):net.ready?btn('Set up race','race','primary'):'',
+ !i?roomAddress():'',
+ garageRow(i),partner(),
+ i?btn(net.ready?'Ready · tap to change':'Ready!','ready','mint'):net.ready&&!net.away?btn('Set up race','race','primary'):'',
  audioBtns()))
 }
 function leave(){
  const n=net;net=null
- if(n){Object.assign(cfg,JSON.parse(n.before));post('leave',{token:n.token}).catch(()=>{})}
+ if(n){forgetSeat();Object.assign(cfg,JSON.parse(n.before));post('leave',{token:n.token}).catch(()=>{})}
  previewKey='';home()
 }
 function send(action,cfg){net.commands.push({action,cfg})}
 function netPause(){
  input.stopHeld()
- page('pause',panel(title('PYH · Pit stop'),net.i?'<p>Waiting for the host to resume.</p>':btn('Resume','resume','primary'),!net.i?btn('Restart','restart')+btn('Choose drivers','lobby'):'',missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Leave room','leave')))
+ const waiting=!net.joined||net.away
+ page('pause',panel(title('PYH · Pit stop'),
+ net.i?'<p>Waiting for the host to resume.</p>':waiting?'<p>Player 2 is away. Rejoin PYH on the other device.</p>'+roomAddress():btn('Resume','resume','primary'),
+ !net.i?(!waiting&&net.ready?btn('Restart','restart'):'')+btn('Choose drivers','lobby'):'',missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Leave room','leave')))
 }
+
 async function exchange(n){
  if(n!==net)return
  const now=performance.now(),i=n.i,playing=n.active&&screen==='play'
  let u=playing?input.read(i):{}
  input.clearTaps()
  let command=n.commands.shift()
- const data={token:n.token,round:n.round,rev:n.rev,loaded:n.loaded,u,car:{paint:cfg.paint[i],model:cfg.models[i],char:cfg.chars[i]},...command}
+ const data={token:n.token,round:n.round,rev:n.rev,loaded:n.loaded,u,car:n.active?undefined:loadout(i),...command}
  try{
   const r=await post('sync',data)
   if(n!==net)return
-  n.connected=performance.now()
-  const changed=n.ready!==r.ready||n.joined!==r.joined
-  n.ready=r.ready;n.joined=r.joined
-  if(!i&&r.cars[1]){cfg.models[1]=r.cars[1].model;cfg.paint[1]=r.cars[1].paint}
+  n.connected=performance.now();n.backoff=0
+  const changed=n.ready!==r.ready||n.joined!==r.joined||n.away!==r.away
+  n.ready=r.ready;n.joined=r.joined;n.away=r.away
   if(!r.state){
-    const other=r.cars[1-i]?.char
-    if(other!=null&&other!==cfg.chars[1-i]){
-      const old=cfg.chars[1-i],where=cfg.chars.indexOf(other)
-      cfg.chars[1-i]=other
-      if(where>=0)cfg.chars[where]=old
-      if(screen==='lobby')lobby()
-    }
-    if(n.active){n.active=false;n.rev=-1;previewKey='';lobby()}
+    const unchanged=!data.car||matches(data.car,loadout(i))
+    const conflict=unchanged&&data.car&&data.car.char!==r.cars[i].char
+    const refreshed=unchanged&&applyGrid(r.cars)
+    if(conflict)toast(names[data.car.char]+' was picked first')
+    if(n.active){
+     n.active=false;n.rev=-1;n.paused=false;previewKey='';lobby()
+    }else if(screen==='setup'&&(!n.ready||n.away||!n.joined)){
+     lobby()
+    }else if(screen==='lobby'&&(changed||refreshed))lobby()
+    else if(refreshed&&screen==='garage')garage(i)
+    else if(refreshed&&screen==='setup')setup()
     n.round=r.round
-    if(changed&&screen==='lobby')lobby()
   }else{
     let fresh=n.round!==r.round||!n.active
     if(fresh||n.rev!==r.state.rev){
@@ -603,6 +690,7 @@ async function exchange(n){
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
         if(net!==n)return
       }
+      applyGrid(r.cars)
       g=start(r.cfg)
       Object.assign(g,r.state)
       views=[i];previewKey='';n.timeline=playback(g);n.timeline.push(r.state)
@@ -613,7 +701,7 @@ async function exchange(n){
     }else if(!previewKey){
       Object.assign(g,r.state);n.timeline.push(r.state)
     }
-    if(r.paused&&!n.paused&&screen!=='results'){
+    if(r.paused&&(!n.paused||changed&&screen==='pause')&&screen!=='results'){
       n.paused=true
       netPause()
     }else if(!r.paused&&n.paused){
@@ -627,10 +715,16 @@ async function exchange(n){
   }
  }catch(e){
   if(n!==net)return
-  if(e.code===410||e.code===403||performance.now()-n.connected>12000){Object.assign(cfg,JSON.parse(n.before));net=null;previewKey='';home();toast('Room closed. Rejoin via Two devices.');return}
+  if(e.code===410||e.code===403||performance.now()-n.connected>12000){
+    if(e.code===410||e.code===403)forgetSeat()
+    Object.assign(cfg,JSON.parse(n.before));net=null;previewKey='';veil.hidden=true
+    home();online();toast(sessionStorage.rollSeat?'Connection lost. Tap Rejoin PYH.':'Room closed. Open a new room.');return
+  }
+  n.backoff=Math.min(2000,(n.backoff||125)*2)
   if(performance.now()-n.connected>1200)toast('Reconnecting to PYH…')
  }
- setTimeout(()=>exchange(n),n.active?Math.max(2,1000/35-performance.now()+now):170)
+ const live=n.active&&!n.paused&&screen!=='results'
+ setTimeout(()=>exchange(n),n.backoff||(live?Math.max(2,1000/35-performance.now()+now):170))
 }
 
 if(location.search.includes('check'))window.inspectGame=()=>({g,screen,metrics:metrics(),audio:audio.meters()})

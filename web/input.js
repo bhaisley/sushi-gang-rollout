@@ -17,10 +17,13 @@ for(const entry of Object.values(state.touch))if(entry?.slots)for(const a of act
 for(let i=0;i<4;i++)if(!Number.isInteger(state.device[i])||!devices[state.device[i]])state.device[i]=auto
 let keys={},taps={},held=new Map(),touches=four(),edge=four(),old=four(),capture=null
 export const device=i=>state.device[i]
-const pad=i=>navigator.getGamepads?.()[device(i)-2]
+function pads(){
+ try{return navigator.getGamepads?.()||[]}catch{return []}
+}
+const pad=i=>pads()[device(i)-2]
 export function deviceName(i){
  let n=device(i)
- return devices[n]+(n>=2?(pad(i)?isPS(i)?' · PS':' · Xbox style':' · connect'):'')
+ return devices[n]+(n>=2?(connected(n)?isPS(i)?' · PS':' · Xbox style':' · connect'):'')
 }
 const isPS=i=>/054c|dualsense|playstation|^wireless controller/i.test(pad(i)?.id||'')
 const save=()=>localStorage.rollingControls=JSON.stringify(state)
@@ -43,8 +46,20 @@ function mapkey(i){return i+'/'+device(i)+(device(i)>=2&&pad(i)?'/'+pad(i).id:''
 function bindings(i){
  const preset=defaults[device(i)>=2?4:i],custom=state.maps[mapkey(i)]
  if(!Array.isArray(custom))return preset
- while(custom.length<actions.length)custom.push([preset[custom.length],...(device(i)>=2?[13,14,15,10,11,12]:['KeyX','KeyZ','KeyT','Tab'])].find(k=>!custom.includes(k)))
+ while(custom.length<actions.length)custom.push([preset[custom.length],...(device(i)>=2?[13,14,15,10,11,12]:['KeyX','KeyZ','KeyT','Tab',...defaults[0],...defaults[1]])].find(k=>!custom.includes(k)))
  return custom
+}
+// Do not silently replace another player's saved keys. Flag overlaps among
+// the occupied local keyboard seats and let the family resolve them in Remap.
+export function sharedKeys(count){
+ const used=new Map(),conflicts=[]
+ for(let i=0;i<count;i++)if(device(i)===0){
+  bindings(i).slice(0,actions.length).forEach((k,j)=>{
+   if(used.has(k))conflicts.push([used.get(k),{i,j}])
+   else used.set(k,{i,j})
+  })
+ }
+ return conflicts
 }
 export function choose(i,n){
  const other=n>=2?state.device.indexOf(n):-1
@@ -57,15 +72,23 @@ export function choices(i){
  state.device[i]=original
  return list
 }
-export function connected(n){const p=navigator.getGamepads?.()[n-2];return !!p&&p.connected!==false}
+export function connected(n){const p=pads()[n-2];return !!p&&p.connected!==false}
 
 export function cycle(i){choose(i,(device(i)+1)%6)}
 export function reset(i){delete state.maps[mapkey(i)];save()}
+const keycaps={
+ ShiftRight:'R Shift',ShiftLeft:'L Shift',Backslash:'\\',Minus:'−',Equal:'=',Backquote:'~',Quote:"'",BracketRight:']',BracketLeft:'[',Semicolon:';',
+ ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Period:'.',Comma:',',Slash:'/',Backspace:'⌫',
+ ControlLeft:'L Ctrl',ControlRight:'R Ctrl',AltLeft:'L Alt',AltRight:'R Alt',MetaLeft:'L ⌘',MetaRight:'R ⌘',CapsLock:'Caps',PageUp:'PgUp',PageDown:'PgDn',
+ NumpadAdd:'Num +',NumpadSubtract:'Num −',NumpadMultiply:'Num ×',NumpadDivide:'Num ÷',NumpadDecimal:'Num .',NumpadEnter:'Num ↵',
+ IntlBackslash:'Intl \\',NumLock:'Num',Delete:'Del',Insert:'Ins'
+}
 export function button(i,name){
  const b=bindings(i)[actions.indexOf(name)]
  if(device(i)===1)return labels[actions.indexOf(name)]
  if(device(i)>=2)return (isPS(i)?['×','○','□','△','L1','R1','L2','R2']:['A','B','X','Y','LB','RB','LT','RT'])[b]??({L:'Stick ←',R:'Stick →',10:isPS(i)?'L3':'LS',11:isPS(i)?'R3':'RS',12:'↑',13:'↓',14:'←',15:'→'})[b]??('#'+b)
- return ({ShiftRight:'R Shift',ShiftLeft:'L Shift',Backslash:'\\',Minus:'−',Equal:'=',Backquote:'~',Quote:"'",BracketRight:']',Semicolon:';',ShiftLeft:'L Shift',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Period:'.',Comma:',',Slash:'/',Backspace:'⌫'})[b]||b.replace('Key','').replace('Digit','')
+ return keycaps[b]||String(b).replace('Key','').replace('Digit','').replace('Numpad','Num ')
+
 }
 export function remap(i,j,done){capture={i,j,done,waiting:true}}
 export const mapping=()=>!!capture
@@ -98,7 +121,7 @@ onkeyup=e=>delete keys[e.code]
 export function poll(){
  if(!capture||device(capture.i)<2)return
  let ctrl=pad(capture.i)
- if(!ctrl||ctrl.connected===false)return
+ if(!ctrl||ctrl.connected===false)return assign(null)
  if(ctrl.buttons[9]?.pressed&&!capture.waiting)return assign(null)
  let b=ctrl.buttons.findIndex(v=>v.pressed)
  if(b===-1&&Math.abs(ctrl.axes[0])<.4)capture.waiting=false
@@ -146,10 +169,10 @@ const navigation=new Map(),locked=new Map(),reconnect=new Set()
 let suspended=false
 export function stopHeld(){
  clear()
- for(const gamepad of navigator.getGamepads?.()||[]){
+ for(const gamepad of pads()){
    if(!gamepad)continue
    const block=new Set(gamepad.buttons.map((b,k)=>b.value>.14?k:-1).filter(k=>k>=0))
-   if(Math.abs(gamepad.axes[0]||0)>.36)block.add('stick')
+   if(stickStrength(gamepad)>.36)block.add('stick')
    locked.set(gamepad.index,block)
  }
 }
@@ -160,8 +183,9 @@ export function focus(active){
 export function unavailable(i){
  return device(i)>=2&&!connected(device(i))
 }
+const stickStrength=ctrl=>Math.max(Math.abs(ctrl.axes[0]||0),Math.abs(ctrl.axes[1]||0))
 function navKey(ctrl,block){
- const b=j=>!block?.has(j)&&ctrl.buttons[j]?.pressed,x=block?.has('stick')?0:ctrl.axes[0]||0,y=ctrl.axes[1]||0
+ const b=j=>!block?.has(j)&&ctrl.buttons[j]?.pressed,x=block?.has('stick')?0:ctrl.axes[0]||0,y=block?.has('stick')?0:ctrl.axes[1]||0
  if(b(9))return 'menu'
  if(b(0))return 'ok'
  if(b(1))return 'cancel'
@@ -175,19 +199,19 @@ function navKey(ctrl,block){
  return Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'up':'down'
 }
 export function navigate(playing,choose,reset=false){
- const pads=navigator.getGamepads?.()||[],t=performance.now()
- for(let n of navigation.keys())if(!pads[n]||pads[n].connected===false){navigation.delete(n);reconnect.add(n)}
- for(const ctrl of pads){
+ const devices=pads(),t=performance.now()
+ for(let n of navigation.keys())if(!devices[n]||devices[n].connected===false){navigation.delete(n);reconnect.add(n)}
+ for(const ctrl of devices){
   if(!ctrl||ctrl.connected===false)continue
   const n=ctrl.index
   if(reconnect.delete(n)){
     const held=new Set(ctrl.buttons.map((b,k)=>b.value>.14?k:-1).filter(k=>k>=0))
-    if(Math.abs(ctrl.axes[0]||0)>.36)held.add('stick')
+    if(stickStrength(ctrl)>.36)held.add('stick')
     locked.set(n,held)
   }
   const prev=navigation.get(n),block=locked.get(n),k=navKey(ctrl,block)
   if(block){
-   for(const id of block)if(id==='stick'?Math.abs(ctrl.axes[0]||0)<.25:!(ctrl.buttons[id]?.value>.12))block.delete(id)
+   for(const id of block)if(id==='stick'?stickStrength(ctrl)<.25:!(ctrl.buttons[id]?.value>.12))block.delete(id)
    if(!block.size)locked.delete(n)
   }
   const repeat=prev?.k===k

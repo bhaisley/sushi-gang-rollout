@@ -426,6 +426,7 @@ function sideChecks(g,inputs,dt){
    const u=inputs[p.i]||{}
    p.checkNear=p.braceNow=0
    if(p.check>0){
+     if(p.check>.28&&p.check-dt<=.28)p.kick+=p.checkSide*16
      p.check=Math.max(0,p.check-dt)
      if(!p.check&&!p.checked){p.v*=.8;record(g,'miss',p)}
    }
@@ -443,7 +444,7 @@ function sideChecks(g,inputs,dt){
    if(!p.braceCD&&!p.check&&(p.ai?p.braceNow&&Math.sin(g.t*4+p.char)>(g.cfg.expert?-.35:.1):u.brace)){
      p.brace=.42;p.braceCD=2;record(g,'brace',p)
    }
-   // An AI rival winds up before committing. A human starts immediately.
+   // CPU drivers telegraph a check before committing to a side.
    const canCheck=!p.checkCD&&!p.brace&&!p.bodyHit&&Math.abs(p.v)>2
    let aggressive=false
    if(p.ai){
@@ -456,9 +457,17 @@ function sideChecks(g,inputs,dt){
      }
    }
    if(canCheck&&(p.ai?aggressive:u.check)){
-     p.check=.28;p.checkCD=2;p.checked=false
      p.checkSide=(!p.ai&&Math.sign(u.turn||0))||p.checkNear||1
-     p.kick+=p.checkSide*17
+     // A human attacking another human winds up for twelve extra ticks.
+     // Give a child watching the other side of the screen the same chance
+     // to read the attack that they get when a computer rival leans in.
+     const duel=!p.ai&&g.cfg.players>1&&cars.some(q=>{
+       if(p===q||q.ai||!onSameRoad(p,q)||Math.abs(q.h-p.h)>2.1)return false
+       const side=p.checkSide*laneDelta(p,q)
+       return side>.2&&side<6.6&&Math.abs(routeDelta(p,q))<4.2
+     })
+     p.check=duel?.48:.28;p.checkCD=2;p.checked=false
+     p.kick+=p.checkSide*(duel?3.25:17)
      record(g,'check',p,{side:p.checkSide})
    }
  }

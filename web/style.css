@@ -97,7 +97,18 @@ p{font-size:.88em;font-weight:700;line-height:1.34}
 #hud:not([data-views="1"]) .view{box-shadow:inset 0 0 0 2px var(--ink)}
 .view>*{--ui:clamp(10px,min(1.8cqw,2.73cqh),27px);position:absolute;font-size:var(--ui)}
 .speedHalo,.hurt,.soy{inset:0;pointer-events:none}
-.soy{background:radial-gradient(ellipse,#492113fa 0 32%,transparent 33%),radial-gradient(ellipse at 32% 28%,#561d09fa 0 20%,transparent 21%),radial-gradient(ellipse at 70% 70%,#491d13fc 0 24%,transparent 25%);filter:blur(5px)}
+.soy{transform:scaleX(var(--facing,1))}
+.soy svg{width:100%;height:100%;overflow:visible;animation:sauceSplash .92s both}
+.soyRun{animation:sauceDrip .9s ease-in var(--delay) both}
+@keyframes sauceSplash{
+ 0%{transform:translate(-4%,4%) scale(.52) rotate(-8deg)}
+ 10%{transform:translateY(-2.3%) scale(1.042) rotate(2deg)}
+ 19%{transform:translateY(-2%) scale(.98)}
+ 55%{transform:translateY(1%)}
+ 100%{transform:translateY(6%) scale(1.015)}
+}
+@keyframes sauceDrip{0%{transform:scaleY(.17)}66%{transform:scaleY(.84)}100%{transform:scaleY(1.5)}}
+.view .hint.escape:not(:empty){background:var(--mint)}
 .hurt{background:radial-gradient(ellipse,transparent 43%,#ed2026 103%)}
 .speedHalo{background:repeating-conic-gradient(from 132deg at 50% 49%,#ffffff00 0deg 5.3deg,#ddf9ff80 5.6deg,#fff0 6.1deg,#fff0 10deg,#fff6db99 10.2deg,#fff0 10.36deg,#fff0 14deg);mask-image:radial-gradient(ellipse,transparent 38%,#000)}
 .score,.speed,.lap,.keys,.tr button,.hand:not(:empty),.tips:not(:empty),.hint:not(:empty){background:#14162be8;border:.13em solid #fff6df;box-shadow:0 .2em 0 #141225;border-radius:.62em;line-height:1.1}
@@ -350,3 +361,14 @@ main button.padfocus,main input.padfocus,.title button.padfocus,.corner button.p
  .view:not(.tablet) .hand:not(:empty) .itemList{display:block;margin:.16em 0}
  .view.tablet .hint:not(:empty){font-size:calc(var(--ui)*.78)}
 }
+
+.rivalSeat{display:flex;align-items:center;justify-content:center;gap:.56em;background:#1c1a33;color:var(--cream);padding:.25em .6em;border-radius:.58em}
+.rivalSeat small{color:var(--mint);margin-left:auto}
+.rivalSeat .portrait{width:2em;height:2em}
+.sharedWarning{background:#ffdf7c;font-size:.83em;padding:.45em .78em;white-space:normal}
+
+/* Show the two-second recharge where players already look for the button. */
+.keyCheck kbd.charging,.view .touch button.charging{background:linear-gradient(90deg,#b8ebdb var(--charge),#89899a var(--charge));color:#13152d}
+.keyCheck kbd.counterReady,.view .touch .counterReady{background:#ffca35}
+.keyCheck kbd:last-child.counterReady,.view .touch .braceKey.counterReady{background:#5bfff0}
+.braceAlert .hint:not(:empty){background:#59fff0;border-color:#141534;box-shadow:0 .15em 0 #141534,0 0 0 .15em #fff5cd}

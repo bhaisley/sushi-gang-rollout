@@ -29,7 +29,7 @@ Open **Trophies** on the title screen to see your local winners. Try to win with
 | Wasabi | 46 | Faster recovery |
 | Same | 88 | Straight-line speed |
 
-Choosing a driver restores their signature car. Use **Garage** to mix chassis and paints, drag the model to rotate it, or choose **Signature car** to restore the original. If two players pick the same character they trade places. The race uses six different drivers.
+Choosing a driver restores their signature car. Use **Garage** to mix chassis and paints, drag the model to rotate it, or choose **Signature car** to restore the original. Matching paints and chassis are welcome. Drivers keep their own trim, numbers and traits. If two players on the same screen pick the same character they trade places. The race uses six different drivers.
 
 ## Controls
 
@@ -47,14 +47,19 @@ Press **Esc**, the pause icon, or **Menu / Options** on a controller to pause. T
 
 - **Touch** supports simultaneous fingers. In **Touch layout**, tap two controls to exchange them, switch sides or reset just that player. Landscape gives more room.
 - **Couch play** works with a standard gamepad. On a fresh title screen, press A or × to use it as Player 1. In menus use the stick or D-pad to move, A or × to choose, and B or ○ to go back. Shoulder buttons step through the buttons. Menu / Options starts a race from setup, pauses, resumes or chooses a rematch. If a controller drops out of a local race, reconnect it or use **Controls** in the pit stop to switch. Release held inputs after a pause, reconnection or focus change.
-- **Gamepads** work through the browser’s Gamepad API. Press a button to connect, then select a different pad for each player. Remapping a used input swaps the actions. A shared keyboard may drop simultaneous key combinations, especially with four players. Mix pads, keys and touch if needed.
-- **Shoot** once or hold for unlimited bouncing balls. Three ordinary hits pop a fresh car. Draft behind a rival, then boost to overtake or dodge. Check alongside another driver to shove them. A miss costs speed. A well-timed brace rebounds a check.
+- **Gamepads** work through the browser’s Gamepad API. Press a button to connect, then select a different pad for each player. Remapping a used input swaps the actions. If two active players use the same key, choose the yellow warning to open Remap. Shared keys are highlighted. A shared keyboard may drop simultaneous key combinations, especially with four players. Mix pads, keys and touch if needed.
+- **Shoot** once or hold for unlimited bouncing balls. Three ordinary hits pop a fresh car. Draft behind a rival, then boost to overtake or dodge. A charged boost also breaks sticky rice and an incoming noodle lasso. Check alongside another driver to shove them. A miss costs one fifth of your speed.
+- **Brace** when the blue cue points to an attacking car. Two orange arrows show which way the attacker is leaning. A well-timed brace bounces the other driver back. Both moves recharge in two seconds. You can turn a shove into a ceiling run in the tube.
 - **Specials** charge when you pop a rival. Press Grab while moving past a gift to bank extra pieces. Combo toggles using all pieces together. Each attack spends the charge. Pop another rival to recharge.
 - Sticky Rice slows a target. Soy Splat spins them and briefly covers their view. Noodle Lasso pulls, then Swing throws. Tempura comes back and can strike a second racer. The Mochi Hammer leaves a fresh car on one heart and pops a damaged car.
 
 ## Private two-device race
 
 Connect both devices to the same trusted Wi-Fi. On the Mac, open the local game, choose **Two devices · PYH → Host PYH** and leave it open. On the second device, visit the address shown by the host, enter **PYH** and the separate six-digit code, and choose **Join as Player 2**. Choose your driver and controls on each device. Player 2 taps **Ready!**. The host chooses **Set up race → Start race**. Both see a full-screen view of their own car. The host controls race pauses and restarts.
+
+Before a guest joins, the host can choose any driver. The guest sees which driver is taken and can choose any of the other five. Changing the guest’s choice or controls after tapping Ready lets the host know to wait.
+
+**If a page refreshes**, use **Rejoin PYH** on that same tab. On the Mac, open **Two devices · PYH** first. This uses a pass saved only in the tab. The host can resume the paused race when both devices are back. A dropped connection stops controlling the car after 0.45 seconds and pauses the race after four seconds. An absent host’s room closes after two minutes.
 
 Keep the code private. This uses ordinary HTTP on the local network. Don’t forward a port or expose it to the internet. The host opens a LAN listener only for the room. Use **Leave room** on the host to close it. Guest Wi-Fi isolation or the Mac firewall can prevent joining.
 

@@ -37,6 +37,11 @@ for(let n=1;n<=4;n++){
   assert.deepEqual(g.drivers.map(p=>p.ai),[0,1,2,3,4,5].map(k=>k>=n))
  }
 }
+{
+ const g=start({players:4,chars:[2,3,4,5],models:[1,1,1,1],paint:[4,4,4,4]})
+ assert.deepEqual(g.drivers.slice(0,4).map(p=>[p.model,p.paint]),Array.from({length:4},()=>[1,4]))
+ assert.equal(new Set(g.drivers.map(p=>p.paint)).size,3)
+}
 const base=chassis.map((m,c)=>tuning(c,m))
 for(const k of Object.keys(base[0]))assert(new Set(base.map(v=>v[k])).size>=4)
 for(let c=0;c<6;c++)for(let m=0;m<6;m++)assert(Object.values(tuning(c,m)).every(k=>k>0&&Number.isFinite(k)))
@@ -91,3 +96,60 @@ console.log('✓ One-lap runs in traffic, steering onto the tube ceiling, '+resu
  assert(ceiling.uy<-.99)
  console.log('✓ PYH interpolation in both directions at four fork boundaries and on the tube ceiling')
 }
+
+// Exercise the actual host simulation without binding any network sockets.
+{
+ const {createRoom,seat,runCommand,snapshot,away,tick}=await import('./room.js')
+ const room=createRoom('loopback','sample','first')
+ const send=(i,d)=>runCommand(room,i,{round:room.round,loaded:true,...d})
+ for(const char of [2,5,3,0,1,4,2]){
+  send(0,{car:{char}})
+  assert.equal(room.cars[0].char,char)
+  assert.notEqual(room.cars[1].char,char)
+ }
+ room.tokens[1]='second'
+ const info=seat(room,1)
+ assert.equal('code' in info,false)
+ assert.equal('url' in info,false)
+ send(1,{car:{char:3,model:4,paint:9},action:'ready'})
+ send(1,{car:{char:2,model:2,paint:2}})
+ assert.deepEqual(room.cars[1],{char:3,model:4,paint:9})
+ send(1,{action:'edit'})
+ send(0,{action:'start',cfg:{laps:1}})
+ assert.equal(room.g,undefined)
+ send(1,{action:'ready'})
+ send(0,{action:'start',cfg:{laps:1}})
+ assert.deepEqual(room.g.drivers.slice(0,2).map(p=>p.char),[2,3])
+ assert.equal(room.g.drivers.filter(p=>p.ai).length,4)
+ const startCount=room.g.count
+ send(0,{u:{gas:1,shoot:1}})
+ tick(room)
+ assert.equal(room.g.count,startCount)
+ send(1,{u:{gas:1}})
+ for(let j=0;j<260;j++)tick(room)
+ const t=room.g.t,shots=room.g.drivers[0].shots
+ assert(t>1&&shots>0)
+ away(room,1,room.round)
+ send(0,{action:'resume'})
+ tick(room)
+ assert(room.paused&&snapshot(room,{}).away)
+ assert.equal(room.g.t,t)
+ assert.deepEqual(room.inputs,[{},{}])
+ assert(seat(room,1).active)
+ send(0,{action:'resume'})
+ tick(room)
+ assert(room.g.t>t)
+ assert.equal(room.g.drivers[0].shots,shots)
+ room.last[1]-=4100
+ tick(room)
+ assert(room.paused&&snapshot(room,{}).away)
+ seat(room,1)
+ send(0,{action:'lobby'})
+ assert(!room.g&&!room.ready)
+ send(1,{action:'ready'})
+ send(0,{action:'start',cfg:{laps:2,expert:true}})
+ assert(room.g.cfg.expert&&room.g.cfg.laps===2)
+ away(room,0,room.round-1)
+ assert(!room.paused)
+}
+console.log('✓ PYH driver contention, readiness, start barrier, refresh, lost connection, return and rematch')

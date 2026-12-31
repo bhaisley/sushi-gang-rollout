@@ -185,7 +185,10 @@ function update(g,t,dt,show){
    const m=models[p.i]
    if(!show){
      skyPlace(m,p,0,-p.h,0).rotateY(p.yaw+(p.spin/1.12)*2*pi+(p.launch&&!reduced?p.launch.t*pi*3:0))
-     if(!reduced&&p.check>0)m.rotateZ(-p.checkSide*.14*Math.sin(pi*p.check/.28))
+     if(!reduced&&p.check>0){
+       const lean=p.check>.28?-.64*Math.sin(pi*(p.check-.28)/.2):Math.sin(pi*p.check/.28)
+       m.rotateZ(-p.checkSide*.14*lean)
+     }
    }
    animateCar(m,p,t,dt,{show,ground:g.sky?.024:0,height:g.sky?p.h:0,time:show?t:g.t,lead:g.leader===p.i,reduced})
    if(show)continue

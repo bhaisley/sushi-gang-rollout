@@ -158,8 +158,8 @@ function rollChecks(){
    const {g,p,q}=fixture([[15,-2,35],[15,2,35]])
    advanceFrames(g,[{...gas,check:true},gas])
    assert(p.check>0&&p.checkSide===1&&p.checkCD===2)
-   advanceFrames(g,[gas,gas],6)
-   assert(q.braceNow===-1)
+   advanceFrames(g,[gas,gas],17)
+   assert(!event(g,'smack')&&q.braceNow===-1)
    if(brace){
      advanceFrames(g,[gas,{...gas,brace:true}]);assert(q.brace>.4&&q.braceCD===2)
    }
@@ -194,6 +194,22 @@ function rollChecks(){
    assert(event(a.g,'miss')&&a.p.v/b.p.v<.83)
    advanceFrames(a.g,[{check:true}]);assert(!a.p.check&&a.p.checkCD>1)
  }
+ // A close human check gives at least 0.33 s of readable warning.
+ // Pair every attacker with every other defender on the real front row.
+ for(const a of names.keys())for(const b of names.keys())if(a!==b){
+   for(const braceAt of [27,69,75]){
+     const g=start({players:2,chars:[a,b],seed:1,laps:1,assist:true})
+     g.count=0
+     let warning=0
+     for(let tick=0;tick<81;tick++){
+       advanceFrames(g,[{gas:1,check:tick===51},{gas:1,brace:tick===braceAt}])
+       if(g.drivers[1].braceNow)warning++
+     }
+     assert(event(g,braceAt===69?'rebound':'smack'),names[a]+' vs '+names[b]+' at '+braceAt)
+     if(braceAt===27)assert(warning>=20)
+   }
+ }
+ info('30 different driver pairs, anticipated, reactive and late brace timing')
  info('Roll Check, delayed brace, rebound, wall and open edge, pipe momentum, miss cost and cooldown')
 }
 
@@ -591,7 +607,7 @@ function runTrial(char,seed,policy,braceAt){
     if(split&&!r.route&&p.s>=M.join)r.route=g.t-split
     if(p.s>M.pipe&&p.s<M.out&&p.uy<-.89)r.top=1
   }
-  if(duet&&!grid&&g.t>1.037)grid=[p.v,q.v].map(x=>+x.toFixed(2))
+  if(duet&&!grid&&g.t>1.237)grid=[p.v,q.v].map(x=>+x.toFixed(2))
   for(const e of g.events)if(e.id>seq){
    if(e.i===0){
     if(e.type==='fire')r.shots++
@@ -668,9 +684,9 @@ function trials(){
  console.log('Combat averages. CPU shots and boosts include all AI until the first finisher.')
  console.table(combat)
  console.log('Maki checks at 0.85s. Front-row two-player Dining, no later human attacks.')
- console.log('Brace time, speeds 1.05s after launch, then Kani finish and both ranks.')
+ console.log('Brace time, speeds 1.25s after launch, then Kani finish and both ranks.')
  const grid=[]
- for(const seed of [1,4])for(const braceAt of [-1,26,48]){
+ for(const seed of [1,4])for(const braceAt of [-1,41,69]){
    const r=runTrial(4,seed,{cut:false},braceAt)
    grid.push({seed,brace:braceAt===-1?'none':+(braceAt/hz).toFixed(3),maki:r.grid[0],kani:r.grid[1],
       kaniTime:r.qTime,kaniRank:r.qRank,makiRank:r.rank})
