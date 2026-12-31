@@ -1,9 +1,10 @@
 import {names,raceNumbers,colors,ranking,special,prompt} from './sim.js'
 import {badges,icon,accents} from './badges.js'
+import {elapsed} from './prizes.js'
 import {windshield} from './splash.js'
 import {burst} from './lettering.js'
 import * as input from './input.js'
-import {path,lowPath,LENGTH} from './sky-track.js'
+import {path,lowPath,LENGTH,roadGap} from './sky-track.js'
 
 import {aimSpecial,specialRange,specialDistance} from './sky.js'
 import {projectDriver} from './art.js'
@@ -22,6 +23,32 @@ const thump={
 }
 const makeText=(node,s)=>{if(node.textContent!==String(s))node.textContent=s}
 const makeMarkup=(node,s)=>{if(node.raw!==s){node.innerHTML=s;node.raw=s}}
+// Local players cross the line at different times. Turn just their own
+// controls into a live order ticket. The other cameras keep racing.
+function finishBoard(v,g,p){
+ const board=document.createElement('section')
+ board.className='orderTicket'
+ const row=q=>'<div class="finishRow'+(q.i===p.i?' mine':'')+'"><em></em>'+badges[q.char]+
+   '<b>'+names[q.char]+' <small>'+(q.ai?'CPU':'P'+(q.i+1))+'</small></b><strong></strong></div>'
+ board.innerHTML='<div class="finishTop">'+icon('race')+'<b>'+names[p.char]+' · Finish</b><strong>'+p.finish.toFixed(2)+'s</strong></div>'+
+   '<div class="finishOrder">'+g.drivers.map(row).join('')+'</div>'
+ const personal=board.querySelector('.finishTop strong')
+ const lines=[...board.querySelectorAll('.finishRow')].map(b=>({b,place:b.querySelector('em'),time:b.querySelector('strong')}))
+ v.classList.add('finished')
+ v.appendChild(board)
+ let next=-1
+ return (order)=>{
+   if(g.t<next)return
+   next=g.t+.125
+   makeText(personal,elapsed(p,order))
+   order.forEach((d,k)=>{
+    const {b,place,time}=lines[d.i]
+    if(b.style.order!==String(k))b.style.order=k
+    makeText(place,k+1)
+    makeText(time,d.finish?elapsed(d,order):Math.ceil(Math.max(0,g.cfg.laps*LENGTH-d.progress))+'m left')
+   })
+ }
+}
 export function createHUD(v,g,i,touchHTML,pauseButton){
  const $=sel=>v.querySelector(sel)
  const p=g.drivers[i],touch=input.device(i)===1
@@ -44,7 +71,7 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
  '<div class="lock" hidden></div><div class="gap"></div><div class="hand"></div><div class="hint"></div><div class="callout"></div><div class="raceText"></div><div class="tips"></div>'+
  (touch?'<div class="touchbar">'+touchHTML+'</div>':'')
  const el=Object.fromEntries(['lock','gap','rank','hearts','speed','charge','hand','hint','callout','raceText','tips','selfDot','hurt','soy','speedHalo'].map(c=>[c,$('.'+c)]))
- const speed=$('.speed b'),lap=$('.lap b'),progress=$('.progress i'),pops=$('.mini strong'),dots=Array.from(v.querySelectorAll('.mapDot'))
+ const speed=$('.speed b'),lap=$('.lap b'),lapTag=$('.lap small'),lapPanel=$('.lap'),progress=$('.progress i'),pops=$('.mini strong'),dots=Array.from(v.querySelectorAll('.mapDot'))
  const buttons=Object.fromEntries(Array.from(v.querySelectorAll('[data-touch]')).map(b=>[b.dataset.touch.split('-')[1],b]))
  const tap=(a,ready)=>{if(buttons[a])buttons[a].classList.toggle('ready',!!ready)}
  const checkKey=buttons.check||$('.keyCheck kbd'),braceKey=buttons.brace||$('.keyCheck kbd:last-child')
@@ -59,6 +86,7 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    }
  }
  const burstTimes={}
+ let watch=null
  let lastBurst=-10,until=-1,caption='',captionEnd=-1,priority=0,radarAt=0,seq=g.t>0?g.events.at(-1)?.id||0:0,lastPlace=0
  const say=(text,secs,level)=>{
    if(priority>level&&g.t<captionEnd)return
@@ -94,8 +122,19 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
     el.rank.classList.toggle('first',place===1)
     lastPlace=place
    }
+   if(p.finish){
+     if(g.done)return
+     if(!watch)watch=finishBoard(v,g,p)
+     watch(order)
+     return
+   }
+   const remaining=Math.ceil(g.cfg.laps*LENGTH-p.progress)
+   const closing=remaining>0&&remaining<=220
    const currentLap=Math.min(g.cfg.laps,1+Math.floor(Math.max(0,p.progress)/LENGTH))
-   makeText(lap,currentLap+' / '+g.cfg.laps)
+   lapPanel.classList.toggle('lastDash',closing)
+   lapPanel.classList.toggle('lastLap',!closing&&g.cfg.laps>1&&currentLap===g.cfg.laps)
+   makeMarkup(lapTag,closing?icon('race'):currentLap===g.cfg.laps&&g.cfg.laps>1?'FINAL':'LAP')
+   makeText(lap,closing?remaining+' m':currentLap+' / '+g.cfg.laps)
    progress.style.transform='scaleX('+Math.max(0,Math.min(1,(p.progress/LENGTH-(currentLap-1))))+')'
    makeMarkup(el.hearts,'♥'.repeat(Math.max(0,p.hp))+'<i>'+'♥'.repeat(3-Math.max(0,p.hp))+'</i>')
    makeText(speed,Math.round(Math.abs(p.v)*3.6))
@@ -141,7 +180,7 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    const separated=Math.abs(opponent.progress-p.progress)
    const nearest=place===1?' behind':' ahead'
    const line=p.draft?'Slipstream':opponent.finish?'':names[opponent.char]+' '+Math.round(separated)+'m'+nearest
-   const lockText=locked?names[locked.char]+' · '+Math.ceil(specialDistance(p,locked))+'m':p.attack?'Range · '+specialRange(p)+'m':''
+   const lockText=locked?names[locked.char]+' · '+Math.ceil(specialDistance(p,locked))+'m'+(roadGap(p,locked)<-.7?' back':''):p.attack?'Range · '+specialRange(p)+'m':''
    makeText(el.gap,t<1||p.dead||p.finish?'':lockText||line)
    el.gap.classList.toggle('acquired',!!locked)
    const cards='<i class="itemList">'+p.bag.map(j=>paper[j]).join('')+'</i>'
@@ -149,13 +188,15 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    const count=g.count>0||t<.7
    const trapped=p.stuck||g.drivers.some(q=>q.hook===p.i&&!q.dead&&q.hookTime>0)
    const breakFree=trapped&&!p.dash&&!p.dodge
+   const roadSign=p.sign==='Last order!'&&currentLap<g.cfg.laps?
+     (currentLap+1===g.cfg.laps?'Final lap ahead!':'Lap '+(currentLap+1)+' ahead!'):p.sign
    const hint=p.dead?'Pit crew rescue!':p.finish?'Finished · '+p.finish.toFixed(2)+'s':p.launch?'Flying out!':p.wrong?'Wrong way!':p.hook>=0?control('swing','Swing')+'!':
     trapped?(p.stuck?'Sticky rice':'Lasso')+(breakFree?' · '+control('boost','Break free'):'!'):p.soy?'Soy splat!':
-    canBrace?(p.braceNow>0?'← ':'')+control('brace','Brace')+'!'+(p.braceNow<0?' →':''):p.sign&&p.s%LENGTH>275&&p.s%LENGTH<370?guide(p.sign):near?control('grab','Grab')+' '+paper[near.k]:p.warning&&!p.dash?control('boost','Dodge')+'!':guide(p.sign)
-   v.classList.toggle('braceAlert',canBrace&&!count)
+    canBrace?(p.braceNow>0?'← ':'')+control('brace','Brace')+'!'+(p.braceNow<0?' →':''):p.sign&&p.s%LENGTH>275&&p.s%LENGTH<370?guide(roadSign):near?control('grab','Grab')+' '+paper[near.k]:p.warning&&!p.dash?control('boost','Dodge')+'!':guide(roadSign)
+   v.classList.toggle('braceAlert',canBrace&&g.count<=0)
    el.hint.classList.toggle('escape',!!breakFree&&!p.dead&&!p.finish&&p.hook<0)
-   makeMarkup(el.hint,count?'':hint)
-   const check=t>.9&&canCheck
+   makeMarkup(el.hint,count&&!(canBrace&&g.count<=0)?'':hint)
+   const check=t>.72&&canCheck
    makeMarkup(el.tips,count?(touch?'Hold Gas':k('gas')+' Gas　'+k('left')+k('right')+' Steer　'+control('shoot','Shoot')):
     p.dead?'':p.brace?'Braced!':t<captionEnd?caption:check?(p.checkNear>0?'← ':'')+control('check','Roll Check')+(p.checkNear<0?' →':''):p.inv>.6?'Shielded':'')
    makeMarkup(el.raceText,count?'<div class="big">'+(g.count>0?Math.ceil(g.count):'GO!')+'</div>':'')

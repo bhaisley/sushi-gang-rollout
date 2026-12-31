@@ -372,3 +372,63 @@ main button.padfocus,main input.padfocus,.title button.padfocus,.corner button.p
 .keyCheck kbd.counterReady,.view .touch .counterReady{background:#ffca35}
 .keyCheck kbd:last-child.counterReady,.view .touch .braceKey.counterReady{background:#5bfff0}
 .braceAlert .hint:not(:empty){background:#59fff0;border-color:#141534;box-shadow:0 .15em 0 #141534,0 0 0 .15em #fff5cd}
+
+@media(max-height:455px) and (orientation:landscape){
+ .mode-setup .panel{font-size:clamp(10px,min(1.42vw,2.66dvh),12px);gap:.55em;padding:.72em .91em}
+ .mode-settings .panel{width:min(96vw,57em);padding:.81em 1.06em;gap:.55em}
+ .mode-settings .playersGrid.seats4,.mode-settings .playersGrid.seats3{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .mode-settings :is(.seats4,.seats3) .gridCard .row{flex-direction:column;align-items:stretch;gap:.49em}
+ .mode-settings :is(.seats4,.seats3) .gridCard button{min-height:30px;font-size:.84em}
+ .mode-settings :is(.seats4,.seats3) .driver .portrait{height:2.55em;width:2.55em}
+ .mode-settings :is(.seats4,.seats3) .driver .glyph{display:none}
+}
+
+@media (aspect-ratio<1.05){
+ .mode-garage .turnplate{position:static;transform:none;width:min(93vw,42em);order:-1;justify-content:space-between;margin-bottom:1.3dvh}
+ .mode-garage .turnplate button{min-height:min(5.2dvh,46px);padding:0 1.35em;font-size:1em}
+}
+
+/* A distance countdown replaces the lap shorthand on the final bend. */
+.lap.lastLap{background:#9b2041}
+.lap.lastDash{background:#ffce35;color:var(--ink);border-color:var(--ink);padding:.33em .76em;min-width:6.32em}
+.lap.lastDash .glyph{width:1.44em;height:1.44em;vertical-align:-.32em;color:var(--ink)}
+.lap.lastDash .progress{background:#ffecad}
+.lap.lastDash .progress i{background:repeating-linear-gradient(90deg,#17182f 0 .22em,#fff .22em .44em)}
+.view.finished>:not(.score,.tr,.orderTicket){display:none}
+.orderTicket{width:min(94%,34em);bottom:6%;left:50%;transform:translateX(-50%);padding:.53em;background:#19152de8;border:.15em solid #fff3da;box-shadow:0 .26em #100d20;border-radius:.83em;pointer-events:none;animation:arrival .22s ease-out}
+@keyframes arrival{from{opacity:0;translate:0 10px}}
+.finishTop{display:flex;align-items:center;gap:.45em;letter-spacing:-.02em;line-height:1.1;font-style:italic;padding:.28em .65em .57em;font-size:1.16em;color:#ffdb59}
+.finishTop strong,.finishRow strong{margin-left:auto;white-space:nowrap}
+.finishTop strong{color:white}
+.finishOrder{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,1fr);grid-auto-flow:column;gap:.26em}
+.finishRow{display:flex;align-items:center;gap:.44em;line-height:1.05;background:#fef4df;color:var(--ink);padding:.21em .69em .21em .56em;border-radius:.5em;font-size:.83em}
+.finishRow .portrait{width:2.12em;height:2.12em}
+.finishRow em{font-size:1.24em;min-width:.68em;font-weight:1000;letter-spacing:-.05em}
+.finishRow small{font-size:.78em;opacity:.7}
+.finishRow.mine{background:var(--pilot)}
+@container(max-width:415px){
+ .finishRow{font-size:.79em;gap:.26em}
+ .finishRow small{display:none}
+ .finishRow .portrait{width:1.88em;height:1.88em}
+}
+@container(max-width:275px){
+ .finishRow .portrait{display:none}
+ .finishTop{font-size:.91em}
+}
+
+.pitOrder{background:#211e37;border-radius:.78em;color:var(--cream);padding:.64em .74em .71em}
+.pitOrder h3{font-size:.88em;font-style:italic;color:var(--sun)}
+.pitOrder ol{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4em;padding:0;margin:.43em 0 0;list-style:none}
+.pitOrder li{position:relative;display:flex;align-items:center;flex-direction:column;gap:.13em;background:#fff4dd;color:var(--ink);border-radius:.43em;padding:.32em 0 .27em}
+.pitOrder em{position:absolute;top:0;left:0;line-height:1.25;min-width:1.17em;text-align:center;font-weight:1000;font-size:.77em;background:var(--pilot);border-radius:.43em 0 .36em 0}
+.pitOrder b{font-size:.73em;line-height:1.09}.pitOrder li small{font-size:.63em;line-height:1.15;color:#504b65}
+.pitOrder .portrait{width:2.4em;height:2.4em}
+.pitOrder li:first-child{background:#ffdf69}
+@media(max-width:430px){.pitOrder{padding:.62em .46em}.pitOrder ol{gap:.21em}.pitOrder .portrait{width:2em;height:2em}.pitOrder b{font-size:.67em}}
+@media(max-height:515px) and (orientation:landscape){
+ .mode-pause .panel{font-size:.89em;gap:.47em}.pitOrder ol{margin:0}.pitOrder>.bar{display:none}
+ .pitOrder li{display:grid;grid-template-columns:1fr;justify-items:center}.pitOrder .portrait{width:2em;height:2em}
+}
+
+.standings td:nth-child(3),.finishRow strong,.finishTop strong{font-variant-numeric:tabular-nums}
+.finishRow strong{letter-spacing:-.025em}
