@@ -8,10 +8,10 @@ let timer
 canvas.addEventListener('webglcontextlost',event=>{
  event.preventDefault()
  help('Waiting for graphics to come back…')
- timer=setTimeout(()=>help('Graphics are still unavailable. Reload to restart or rejoin PYH.'),12000)
+ timer=setTimeout(()=>help('Graphics are still unavailable. Reload the page to try again.'),12000)
 })
 canvas.addEventListener('webglcontextrestored',()=>clearTimeout(timer))
 import('./app.js').catch(error=>{
  console.error(error)
- help('Couldn’t start 3D. Use the launcher, check WebGL 2 is enabled, then reload.')
+ help('Couldn’t start the game. Check your connection and WebGL 2 support, then reload.')
 })

@@ -9,7 +9,18 @@ import {markers,LENGTH,laneOrigin,frame,CIRCLE} from './web/sky-track.js'
 const source=dirname(fileURLToPath(import.meta.url))
 const web=join(source,'web')
 const text=f=>readFileSync(join(web,f),'utf8')
+import {deployment} from './web/platform.js'
 const playerCount=6
+for(const address of ['https://bhaisley.github.io/sushi-gang-rollout/','https://example.org/','http://127.0.0.1:9000/sushi-gang-rollout/']){
+ assert.deepEqual(deployment(new URL(address)),{hosted:true,local:false,guest:false})
+}
+for(const host of ['127.0.0.1','localhost'])assert(deployment(new URL('http://'+host+':8766/')).local)
+for(const ip of ['10.0.0.3','172.20.1.4','192.168.1.12'])assert(deployment(new URL('http://'+ip+':8766/')).guest)
+assert(existsSync(join(web,'.nojekyll')))
+for(const [,href] of text('index.html').matchAll(/(?:src|href)="([^"]+)"/g)){
+ assert(!href.startsWith('/')&&existsSync(join(web,href)),'Non-portable web asset '+href)
+}
+console.log('✓ GitHub Pages title, local launcher, private LAN and relative assets')
 // Keep the printable reference and the guide's screenshots available offline.
 for(const file of ['README.md','PLAYTEST.md','RENDERING.md']){
  const md=readFileSync(join(source,file),'utf8')

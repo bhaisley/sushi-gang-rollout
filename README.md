@@ -1,10 +1,16 @@
 # Sushi Gang Rollout
 
+**[▶ Play Sushi Gang Rollout in your browser](https://bhaisley.github.io/sushi-gang-rollout/)** · [Printable controls](Sushi%20Gang%20Rollout%20Controls.pdf)
+
+Choose **Race** for solo play or **Split screen** for 2–4 players on the same device. Select the player count and driver cards, then choose **Start race**. Player 1 can hold **W** to go, steer with **A/D** and hold **Space** to fire. On a phone or tablet, turn the screen sideways for more room.
+
+The browser game needs WebGL 2. You can play without an account or an installation. Settings and trophies stay in this browser on this site. Private two-device PYH rooms are available through the Mac launcher on the same Wi-Fi.
+
 Choose a member of the Sushi Gang, race five rivals and escape the conveyor belt in **Counter Escape**. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.
 
 ![Maki waves from the No. 01 Salmon GT on the title screen](evidence/maki-title.jpg)
 
-[Start playing](#play-on-a-mac) · [Select a driver](#meet-the-six) · [Controls](#controls) · [Play on two devices](#private-two-device-race) · [Graphics](RENDERING.md) · [Test results](PLAYTEST.md)
+[Mac launcher](#play-on-a-mac) · [Select a driver](#meet-the-six) · [Controls](#controls) · [Play on two devices](#private-two-device-race) · [Graphics](RENDERING.md) · [Test results](PLAYTEST.md)
 
 ## Play on a Mac
 
@@ -82,6 +88,10 @@ Before a guest joins, the host can choose any driver. The guest sees which drive
 **If a page refreshes**, use **Rejoin PYH** on that same tab. On the Mac, open **Two devices · PYH** first. This uses a pass saved only in the tab. The host can resume the paused race when both devices are back. A dropped connection stops controlling the car after 0.45 seconds and pauses the race after four seconds. An absent host’s room closes after two minutes.
 
 Keep the code private. This uses ordinary HTTP on the local network. Don’t forward a port or expose it to the internet. The host opens a LAN listener only for the room. Use **Leave room** on the host to close it. Guest Wi-Fi isolation or the Mac firewall can prevent joining.
+
+## Publishing the browser game
+
+GitHub Pages serves the root of the `gh-pages` branch. Its contents come from `web/` alone. To publish a tested update from the repository root on `main`, use `git subtree push --prefix=web origin gh-pages`. All assets use relative paths so the game works beneath the project URL.
 
 ## Build and test
 

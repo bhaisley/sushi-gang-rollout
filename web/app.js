@@ -14,6 +14,8 @@ import * as audio from './sound.js'
 import * as input from './input.js'
 import {badges,accents,personality,icon} from './badges.js'
 import {logo} from './logo.js'
+import {deployment} from './platform.js'
+const {local,guest,hosted}=deployment(location)
 const $=s=>document.querySelector(s),menu=$('#menu'),hud=$('#hud')
 const types=['Tiny die-cast','Sports car','Monster truck','Race car','Rock crawler','Classic RC']
 let saved={}
@@ -97,7 +99,7 @@ function home(){
  page('home','<section class="title stack">'+logo+
  row(btn(icon('race')+' Race '+icon('arrow'),'race','primary play'))+
  row(btn(icon('car')+' Garage','car0'),btn(icon('settings')+' Settings','settings'))+
- row(btn(icon('link')+' Two devices · PYH','link','dark'),btn('How to play','help','dark'))+
+ row(hosted?btn(icon('split')+' Split screen','split','dark'):btn(icon('link')+' Two devices · PYH','link','dark'),btn('How to play','help','dark'))+
  '</section><div class="corner">'+audioBtns()+btn(cup+' Trophies','trophies')+'</div><div class="heroSelect">'+nameplate(0)+faceStrip(0,true)+'</div>',true)
 }
 function trophies(){
@@ -287,7 +289,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
    last=performance.now();animation=requestAnimationFrame(frame)
  }catch(error){
    console.error(error)
-   loading('Graphics could not restart. Reload to play or rejoin PYH.')
+   loading(net?'Graphics could not restart. Reload to rejoin PYH.':'Graphics could not restart. Reload the page to play.')
  }
 })
 function loading(text){
@@ -478,6 +480,7 @@ function action(id){
   if(id==='garageBack'||id==='settings')return lobby()
   if(id==='restart')return net.ready&&net.joined&&!net.away?send('start',g.cfg):send('lobby')
  }
+ if(id==='split'&&hosted){cfg.players=Math.max(2,cfg.players);stop=0;return setup()}
  if(id==='race'){stop=0;return setup()}
  if(id==='trophies')return trophies()
  if(id==='tourNext'||id==='tourPrev'){stop=(stop+(id==='tourNext'?1:4))%5;return setup()}
@@ -682,7 +685,6 @@ window.addEventListener('pagehide',()=>{
 window.addEventListener('pageshow',e=>{
  if(e.persisted&&net)post('rejoin',{token:net.token}).catch(()=>{})
 })
-const local=['localhost','127.0.0.1'].includes(location.hostname)
 const loadout=i=>({paint:cfg.paint[i],model:cfg.models[i],char:cfg.chars[i]})
 const matches=(a,b)=>a.char===b.char&&a.paint===b.paint&&a.model===b.model
 function applyGrid(cars){
@@ -702,6 +704,7 @@ function forgetSeat(){
 }
 let connecting=false
 function online(){
+ if(hosted)return home()
  if(net)return lobby()
  page('online',panel(bar(title('Two devices'),btn('Back','home')),
   sessionStorage.rollSeat?btn('Rejoin PYH','rejoin','mint play'):'',
@@ -710,7 +713,7 @@ function online(){
   '<input id="roomName" maxlength="8" value="PYH" aria-label="Room name"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Join code" aria-label="Join code">',btn('Join as Player 2','join','mint')))
 }
 async function connect(name){
- if(connecting||net)return
+ if(hosted||connecting||net)return
  connecting=true
  const host=name==='host',restore=name==='rejoin'
  try{
@@ -846,5 +849,5 @@ async function exchange(n){
 }
 
 if(location.search.includes('check'))window.inspectGame=()=>({g,screen,metrics:metrics(),audio:audio.meters(),samples:film?.count})
-document.body.classList.toggle('reduced',limitedMotion());home();if(!local)online();animation=requestAnimationFrame(frame)
+document.body.classList.toggle('reduced',limitedMotion());home();if(guest)online();animation=requestAnimationFrame(frame)
 

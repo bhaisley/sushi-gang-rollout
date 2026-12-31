@@ -59,6 +59,7 @@ export const accents=['#85f171','#ffbf42','#ff603f','#c5ed46','#ff917b','#62beff
 export const personality=['A little wave, a big lead','Crispy on the outside','Claws out, eyes ahead','Small root, big kick','Ready to roll','Purple belt, full throttle']
 export const signs=['Leaf burst','Crispy comet','Claw shot','Hot streak','Code breaker','Fin strike']
 const icons={
+ split:'M2 4h20v14H2zM12 4v14M7 21h10M12 18v3M5 10h4M7 8v4M16 12h.1M18 9h.1',
  race:'M4 22V3m1 0 5 -1 6 2 5 -1v11l-5 1-6-2-5 1M11 4v9m5-7v8M5 8l5-1 6 2 5-1',
  open:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17',
  car:'M3 18v-6l3-8h12l3 8v6zM4 11h16M5 18v3m14-3v3M7 14h1m8 0h1',
