@@ -1,0 +1,116 @@
+import {names,raceNumbers,colors,ranking,special,prompt} from './sim.js'
+import {badges,icon,accents} from './badges.js'
+import {burst} from './lettering.js'
+import * as input from './input.js'
+import {path,lowPath,LENGTH} from './sky-track.js'
+
+const paper=['🍙','🫗','➰','🍤','🔨']
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const trackLines=[path,lowPath].map(points=>points.filter((_,j)=>j%5===0).map(p=>[-p.x,-p.z].map(Math.round).join(',')).join(' '))
+const left=Math.min(...path.map(p=>-p.x)),top=Math.min(...path.map(p=>-p.z))
+const width=Math.max(...path.map(p=>-p.x))-left,height=Math.max(...path.map(p=>-p.z))-top
+const radar='<svg class="map" viewBox="'+[left-45,top-46,width+90,height+92].join(' ')+'"><polygon points="'+trackLines[0]+'" fill="none" stroke="#fffdf3" stroke-width="13"/><polyline points="'+trackLines[1]+'" stroke="#ffca39" stroke-width="11" fill="none"/>'+
+ '<path d="M'+(-path[0].x-20)+' '+(-path[0].z)+' h40" stroke="#fff" stroke-width="16"/>'+
+ Array.from({length:6},(_,i)=>'<circle class="mapDot" data-num="'+i+'" r="13" stroke="#101933" stroke-width="5"/>').join('')+
+ '<path class="selfDot" d="M0 -23L17 18 0 10 -17 18Z" stroke="#fff" stroke-width="6"/></svg>'
+const thump={
+ boost:['ビューン！','BOOST','zoom'],inverted:['すごい！','SUGOI!','invert'],graze:['すごい！','SO CLOSE!','invert'],
+ skid:['キキーッ！','','skrrt'],smack:['ドカン！','ROLL CHECK','impact'],rebound:['ドカン！','COUNTER!','repel'],pop:['ドカン！','POP!','impact']
+}
+const makeText=(node,s)=>{if(node.textContent!==String(s))node.textContent=s}
+const makeMarkup=(node,s)=>{if(node.raw!==s){node.innerHTML=s;node.raw=s}}
+export function createHUD(v,g,i,touchHTML,pauseButton){
+ const $=sel=>v.querySelector(sel)
+ const p=g.drivers[i],touch=input.device(i)===1
+ const k=name=>'<kbd>'+esc(input.button(i,name))+'</kbd>'
+ const control=(a,label)=>k(a)+(touch?'':' '+label)
+ v.style.setProperty('--pilot',accents[p.char])
+ v.style.setProperty('--paint',colors[p.paint])
+ v.classList.toggle('tablet',touch)
+ const hotkeys=touch?'':'<div class="keys"><div class="keyShoot">'+control('shoot','Shoot ∞')+'　'+control('grab','Grab')+'</div><div class="keyCheck">'+control('check','Check')+'　'+control('brace','Brace')+'</div></div>'
+ v.innerHTML='<div class="speedHalo"></div><div class="hurt"></div><div class="soy" hidden></div>'+
+ '<section class="score"><div class="rank"></div><div class="racer">'+badges[p.char]+'<div><b>P'+(i+1)+' · '+names[p.char]+'</b><span class="hearts"></span></div></div></section>'+
+ '<div class="lap"><small>LAP</small> <b></b><div class="progress"><i></i></div></div>'+
+ '<div class="mini">'+radar+'<strong></strong></div><div class="tr">'+pauseButton+'</div>'+
+ '<div class="speed"><b>0</b><em>km/h</em><div class="charge"></div></div>'+hotkeys+
+ '<div class="hand"></div><div class="hint"></div><div class="callout"></div><div class="raceText"></div><div class="tips"></div>'+
+ (touch?'<div class="touchbar">'+touchHTML+'</div>':'')
+ const el=Object.fromEntries(['rank','hearts','speed','charge','hand','hint','callout','raceText','tips','selfDot','hurt','soy','speedHalo'].map(c=>[c,$('.'+c)]))
+ const speed=$('.speed b'),lap=$('.lap b'),progress=$('.progress i'),pops=$('.mini strong'),dots=Array.from(v.querySelectorAll('.mapDot'))
+ const buttons=Object.fromEntries(Array.from(v.querySelectorAll('[data-touch]')).map(b=>[b.dataset.touch.split('-')[1],b]))
+ const tap=(a,ready)=>{if(buttons[a])buttons[a].classList.toggle('ready',!!ready)}
+ const burstTimes={}
+ let lastBurst=-10,until=-1,caption='',captionEnd=-1,priority=0,radarAt=0,seq=0,lastPlace=0
+ const say=(text,secs,level)=>{
+   if(priority>level&&g.t<captionEnd)return
+   caption=text;priority=level;captionEnd=g.t+secs
+ }
+ function event(e){
+   const own=e.i===i,affected=e.target===i
+   if(!own&&!affected&&e.by!==i)return
+   if(own){
+     if(e.type==='earn')say('Special ready! '+control('special',special[e.k]),1.26,5)
+     if(e.type==='special')say(paper[e.k]+' '+special[e.k]+'!',.68,3)
+     if(e.type==='grab')say(paper[e.k]+' '+special[e.k]+' added',.78,2)
+     if(e.type==='revive')say('Back in the race!',.76,4)
+     if(e.type==='wait')say('Aim at a rival',.62,1)
+     if(e.type==='lead')say('You took the lead!',.76,2)
+     if(e.type==='miss')say('Missed!  −20% speed',.69,3)
+     if(e.type==='hit'&&e.by>=0)say(names[g.drivers[e.by].char]+' hit you!',.49,2)
+   }
+   if(e.type==='hit'&&e.by===i)say('Hit '+names[g.drivers[e.i].char]+'!',.4,1)
+   if(affected&&e.type==='rebound')say('Countered!',.77,3)
+   if(!own&&!['rebound','smack'].includes(e.type))return
+   const words=thump[e.type]
+   if(!words||g.t-(burstTimes[e.type]??-10)<(e.type==='skid'?6:1.26)||g.t-lastBurst<.92&&e.type!=='pop')return
+   burstTimes[e.type]=lastBurst=g.t;until=g.t+(e.type==='skid'?.39:.72)
+   el.callout.innerHTML=burst(words[0],!own?'BAM!':words[1],words[2])
+ }
+ return (order)=>{
+   const p=g.drivers[i],t=g.t,near=prompt(g,p),place=1+order.indexOf(p)
+   for(const e of g.events)if(e.id>seq){event(e);seq=e.id}
+   if(t>until&&el.callout.firstChild)el.callout.replaceChildren()
+   if(place!==lastPlace){
+    makeMarkup(el.rank,place+'<small>/6</small>')
+    el.rank.classList.toggle('first',place===1)
+    lastPlace=place
+   }
+   const currentLap=Math.min(g.cfg.laps,1+Math.floor(Math.max(0,p.progress)/LENGTH))
+   makeText(lap,currentLap+' / '+g.cfg.laps)
+   progress.style.transform='scaleX('+Math.max(0,Math.min(1,(p.progress/LENGTH-(currentLap-1))))+')'
+   makeMarkup(el.hearts,'♥'.repeat(Math.max(0,p.hp))+'<i>'+'♥'.repeat(3-Math.max(0,p.hp))+'</i>')
+   makeText(speed,Math.round(Math.abs(p.v)*3.6))
+   makeText(pops,p.pops+(p.pops===1?' pop':' pops'))
+   const cooldown=p.dash>0?Math.ceil(p.dash)+'s':touch?'Ready':'Boost'
+   makeMarkup(el.charge,(touch?icon('boost'):k('boost'))+' '+(p.boost?'BOOST!':p.draft?'Draft':cooldown))
+   el.charge.classList.toggle('charged',!p.dash||!!p.boost)
+   el.speedHalo.style.opacity=p.boost?'.72':p.v>58?'.27':'0'
+   el.hurt.style.opacity=p.hurt?String(Math.min(.76,p.hurt*2.85)):'0'
+   el.soy.hidden=!p.soy
+   if(radarAt<=t){
+    radarAt=t+.075
+    dots.forEach((dot,j)=>{
+     const other=g.drivers[j]
+     dot.style.display=i===j?'none':''
+     dot.setAttribute('cx',-other.x);dot.setAttribute('cy',-other.z);dot.setAttribute('fill',colors[other.paint])
+    })
+    el.selfDot.setAttribute('transform','translate('+(-p.x)+' '+(-p.z)+') rotate('+(-p.a*180/Math.PI)+')')
+    el.selfDot.setAttribute('fill',colors[p.paint])
+   }
+   if(touch){
+     tap('special',p.attack);tap('swing',p.hook>=0);tap('grab',near);tap('check',p.checkNear&&!p.checkCD);tap('brace',p.braceNow&&!p.braceCD);tap('boost',p.dash<=0)
+   }
+   const cards=p.bag.map(j=>paper[j]).join('')
+   makeMarkup(el.hand,p.bag.length?(p.attack?'<b>'+control('special',special[p.bag[0]])+' '+cards+'</b>'+(p.bag.length>1?'<small>'+control('mix','Combo')+' '+(p.mix?'ON':'OFF')+'</small>':''):'<small>'+cards+' Pop to charge</small>'):'')
+   const count=g.count>0||t<.7
+   const hint=p.dead?'Pit crew rescue!':p.finish?'Finished · '+p.finish.toFixed(2)+'s':p.launch?'Flying out!':p.wrong?'Wrong way!':p.hook>=0?control('swing','Swing')+'!':p.stuck?'Sticky rice!':p.soy?'Soy splat!':
+    p.braceNow&&!p.braceCD?control('brace','Brace')+'!':p.sign&&p.s%LENGTH>275&&p.s%LENGTH<370?p.sign:near?control('grab','Grab')+' '+paper[near.k]:p.warning&&!p.dash?control('boost','Dodge')+'!':p.sign||''
+   makeMarkup(el.hint,count?'':hint)
+   const side=p.checkNear===1?'←':'→'
+   const check=t>.9&&p.v>3&&p.checkNear&&!p.checkCD&&!p.brace&&!p.dead&&!p.finish
+   makeMarkup(el.tips,count?(touch?'Hold Gas':k('gas')+' Gas　'+k('left')+k('right')+' Steer　'+control('shoot','Shoot')):
+    p.dead?'':t<captionEnd?caption:check?side+' '+control('check','Roll Check'):p.brace?'Braced!':p.inv>.6?'Shielded':'')
+   makeMarkup(el.raceText,count?'<div class="big">'+(g.count>0?Math.ceil(g.count):'GO!')+'</div>':'')
+ }
+}
+
