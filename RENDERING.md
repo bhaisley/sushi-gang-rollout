@@ -29,6 +29,8 @@ WebGL 2 is required. Without floating-point color attachments, direct rendering 
 
 In a four-view Chrome check at 1193 × 739, each camera used 704 × 436 shading pixels on High, 531 × 329 on Balanced and 429 × 266 on Fast. Each retained its own temporal sequence. The four cameras reused one set of temporary buffers. With the two floating-point color buffer extensions disabled for testing, the same game drove four cars through the loop using the direct path with shadows and no reported WebGL errors.
 
+After a driver flies over an open edge, the impact stays at the crash point. The [rescue tray and its camera](evidence/counter-edge-after.jpg) then shift sideways over the conveyor to keep the helpers clear of furniture. The car keeps its original checkpoint. The delivery tube uses the local wall or ceiling orientation throughout the rescue.
+
 When the browser loses its graphics context, the game drops the old 3D resources and requests a pause. On restoration it rebuilds meshes, maps and reflection probes from the current game state and starts fresh camera histories. See [recovery tests](PLAYTEST.md#longer-sessions-and-graphics-recovery).
 
 Japanese action bursts use [hand-drawn kana](web/lettering.js). The [restaurant print sheet](web/shop-print.png) carries 27 finished labels for the menu boards, drinks, tickets, lucky cat and tea urn. Both ship with the game.

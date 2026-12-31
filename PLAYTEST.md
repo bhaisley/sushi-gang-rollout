@@ -36,6 +36,10 @@ A separate offscreen macOS WebKit test drove four keyboard seats through a race,
 - A further two-client PYH race produced identical final standings, a largest observed difference of two ticks across 977 checks and independent replay cameras. A rematch started while the guest was still watching. Both players drove, paused and resumed. A replay uses each client’s received frames. The network game decides the results on the host.
 - A replay reconstructs motion from a short, bounded buffer of recent race states. Rendering, particle animation and sound can vary slightly. A late rejoin may have a shorter replay or none.
 
+## Rescue framing
+
+In a four-controller Expert recording, Ebi’s tray initially intersected the edge of the counter. A second recording used the same inputs with the new camera path. The [three helpers and bottle](evidence/counter-edge-after.jpg) stayed visible in the lower-left view while Nori drove across the ceiling. A frame sampled 1.39 seconds after each of 51 human crash-outs showed the crews clear of the furniture. All six finishing times, shot counts, hits, pops and the 36 lead changes matched exactly between the two recordings.
+
 ## Longer sessions and graphics recovery
 
 - After a complete four-player race, ten visits to Finish replay left the full race state and the trophy store unchanged. The renderer reported 38 textures on every return to the podium and 64 on the starting grid after each of five restarts. These counts measure the number of textures. Their memory footprint varies with resolution.
