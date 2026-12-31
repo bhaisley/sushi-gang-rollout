@@ -1,7 +1,7 @@
 import {finishFilm,reviewPanel,reviewPlayer} from './finish.js'
 import {menuMove,focusMenu,backId} from './couch.js'
 import {start,step,names,cars,colors,ranking,placeNumber,deadHeat,course,traits,tuning,chassis,raceNumbers,playerColors,defaults,roster} from './sim.js'
-import {render,build,metrics,setQuality,setMotion,limitedMotion,resetView,cutReview,orbitGarage,resetOrbit} from './art.js'
+import {render,build,releaseScene,restoreGraphics,metrics,setQuality,setMotion,limitedMotion,resetView,cutReview,orbitGarage,resetOrbit} from './art.js'
 import {burst} from './lettering.js'
 import {LENGTH} from './sky-track.js'
 import {cup,award,cabinet,wins,placeSummary,elapsed} from './prizes.js'
@@ -262,7 +262,34 @@ function reviewFrame(dt){
  audio.drive([p],-1,!frame.paused)
  render(race,frame.dt,[p.i],'',race.t)
 }
-const veil=$('#veil')
+const veil=$('#veil'),canvas=$('#world')
+let graphicsLost=false,animation=0
+canvas.addEventListener('webglcontextlost',()=>{
+ graphicsLost=true
+ cancelAnimationFrame(animation)
+ releaseScene()
+ input.stopHeld();audio.drive()
+ if(review)review.command('freeze')
+ if(screen==='play'&&!net)pause()
+ if(net?.active&&!g.done){
+   // Reuse the refresh handshake so either machine can stop the clock.
+   net.graphicsHold=post('away',{token:net.token,round:net.round}).catch(()=>{})
+ }
+})
+canvas.addEventListener('webglcontextrestored',()=>{
+ if(!graphicsLost)return
+ try{
+   loading('Rebuilding the sushi bar…')
+   restoreGraphics(screen==='review'?review.tick(0).g:screen==='results'?winnerView:g)
+   input.stopHeld()
+   if(screen==='play'&&!net)pause()
+   graphicsLost=false;hideAfterRender=true;frozen=true
+   last=performance.now();animation=requestAnimationFrame(frame)
+ }catch(error){
+   console.error(error)
+   loading('Graphics could not restart. Reload to play or rejoin PYH.')
+ }
+})
 function loading(text){
  veil.hidden=false;veil.querySelector('span').textContent=text
 }
@@ -538,6 +565,7 @@ document.addEventListener('pointerdown',()=>{
  audio.unlock()
 })
 onkeydown=e=>{
+ if(graphicsLost)return
  if(screen==='staging'){input.down(e);e.preventDefault();return}
  if(e.target.tagName==='INPUT'&&e.code!=='Escape'){if(e.code==='Enter'&&screen==='online')action('join');return}
  audio.unlock()
@@ -602,6 +630,7 @@ function update(dt){
  if(g.done)results()
 }
 function frame(now){
+ if(graphicsLost)return
  const dt=Math.max(0,Math.min(.14,(now-last)/1000));last=now
  const binding=input.mapping()
  const lockedAudio=!!audio.needsGesture()
@@ -634,7 +663,7 @@ function frame(now){
    last=performance.now();frozen=false
    if(net?.active)net.loaded=true
  }
- requestAnimationFrame(frame)
+ animation=requestAnimationFrame(frame)
 }
 async function post(name,data){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3200)
@@ -737,14 +766,21 @@ function netPause(){
 
 async function exchange(n){
  if(n!==net)return
+ if(graphicsLost)return setTimeout(()=>exchange(n),350)
  const now=performance.now(),i=n.i,playing=n.active&&screen==='play'
  let u=playing?input.read(i):{}
  input.clearTaps()
  let command=n.commands.shift()
  const data={token:n.token,round:n.round,rev:n.rev,loaded:n.loaded,u,car:n.active?undefined:loadout(i),...command}
  try{
+  if(n.graphicsHold){
+    await n.graphicsHold
+    await post('rejoin',{token:n.token})
+    n.graphicsHold=null
+  }
   const r=await post('sync',data)
   if(n!==net)return
+  if(graphicsLost)return setTimeout(()=>exchange(n),350)
   n.connected=performance.now();n.backoff=0
   const changed=n.ready!==r.ready||n.joined!==r.joined||n.away!==r.away
   n.ready=r.ready;n.joined=r.joined;n.away=r.away
@@ -810,5 +846,5 @@ async function exchange(n){
 }
 
 if(location.search.includes('check'))window.inspectGame=()=>({g,screen,metrics:metrics(),audio:audio.meters(),samples:film?.count})
-document.body.classList.toggle('reduced',limitedMotion());home();if(!local)online();requestAnimationFrame(frame)
+document.body.classList.toggle('reduced',limitedMotion());home();if(!local)online();animation=requestAnimationFrame(frame)
 

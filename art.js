@@ -12,7 +12,7 @@ import {makeEffects} from './impact.js'
 const pi=Math.PI,ink=0x182139,milk=0xfffbe9,gold=0xffbc23
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#world'),antialias:false,alpha:false})
 const scene=new T.Scene(),cams=Array.from({length:4},()=>new T.PerspectiveCamera(58,1,.16,610))
-const pipe=createPipeline(renderer)
+let pipe=createPipeline(renderer)
 let party=null,prepared=false,models=[],spectators=[],parcels=[],cones=[],fx=null,viewRects=[]
 let reduced=localStorage.rollingMotion?localStorage.rollingMotion==='reduce':matchMedia('(prefers-reduced-motion: reduce)').matches
 pipe.setReduced(reduced)
@@ -154,11 +154,27 @@ function makeCone(){
  castBatch(b)
  return o
 }
-export function build(g){
+// Three restores the WebGL context, but offscreen-only data (the room
+// probes and temporal histories) has no CPU image to put back on the GPU.
+// Rebuild the presentation from the current frame, leaving race state intact.
+export function restoreGraphics(g){
+ pipe=createPipeline(renderer)
+ pipe.setReduced(reduced)
+ setQuality(localStorage.rollingQuality||'auto')
+ build(g)
+}
+// Detach the old renderer's disposal hooks while its context is lost.
+// Waiting until restoration would try to delete resources in the new context.
+export function releaseScene(){
  if(prepared)pipe.release(scene)
- disposeSky(scene);disposeGarage(scene);fx?.dispose();party?.dispose();party=null
+ prepared=false
+ disposeSky(scene);disposeGarage(scene);fx?.dispose();party?.dispose();party=fx=null
  scene.traverse(o=>{if(o.shadow)o.shadow.dispose();if(o.userData.owned)o.geometry.dispose()})
  scene.clear();viewRects=[]
+}
+export function build(g){
+ if(renderer.getContext().isContextLost())return
+ releaseScene()
  const sun=new T.DirectionalLight(0xffe5bf,2.3)
  sun.position.set(68,119,-64);sun.castShadow=true
  Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:300})
