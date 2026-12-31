@@ -1,5 +1,6 @@
 import {names,raceNumbers,colors,ranking,special,prompt} from './sim.js'
 import {badges,icon,accents} from './badges.js'
+import {windshield} from './splash.js'
 import {burst} from './lettering.js'
 import * as input from './input.js'
 import {path,lowPath,LENGTH} from './sky-track.js'
@@ -28,7 +29,7 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
  const control=(a,label)=>k(a)+(touch?'':' '+label)
  const guide=text=>(text||'').replaceAll('← or →','{left} or {right}').replace(/\{(left|right|gas)\}/g,(_,a)=>{
    if(touch)return a==='gas'?'Gas':a==='left'?'Left':'Right'
-   if(input.device(i)>=2&&input.button(i,a).includes('Stick'))return a==='left'?'←':'→'
+   if(input.device(i)>=2&&input.button(i,a).includes('Stick'))return '<kbd>'+esc(input.button(i,a).slice(-1))+'</kbd>'
    return k(a)
  })
  v.style.setProperty('--pilot',accents[p.char])
@@ -46,6 +47,17 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
  const speed=$('.speed b'),lap=$('.lap b'),progress=$('.progress i'),pops=$('.mini strong'),dots=Array.from(v.querySelectorAll('.mapDot'))
  const buttons=Object.fromEntries(Array.from(v.querySelectorAll('[data-touch]')).map(b=>[b.dataset.touch.split('-')[1],b]))
  const tap=(a,ready)=>{if(buttons[a])buttons[a].classList.toggle('ready',!!ready)}
+ const checkKey=buttons.check||$('.keyCheck kbd'),braceKey=buttons.brace||$('.keyCheck kbd:last-child')
+ const recover=(key,seconds,available)=>{
+   if(!key)return
+   const cooling=seconds>0
+   key.classList.toggle('charging',cooling)
+   key.classList.toggle('counterReady',available)
+   if(cooling){
+    const band=Math.round((1-seconds/2)*100)
+    if(key.percent!==band){key.style.setProperty('--charge',band+'%');key.percent=band}
+   }
+ }
  const burstTimes={}
  let lastBurst=-10,until=-1,caption='',captionEnd=-1,priority=0,radarAt=0,seq=g.t>0?g.events.at(-1)?.id||0:0,lastPlace=0
  const say=(text,secs,level)=>{
@@ -93,7 +105,14 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    el.charge.classList.toggle('charged',!p.dash||!!p.boost)
    el.speedHalo.style.opacity=p.boost?'.72':p.v>58?'.27':'0'
    el.hurt.style.opacity=p.hurt?String(Math.min(.76,p.hurt*2.85)):'0'
-   el.soy.hidden=!p.soy
+   if(p.soy){
+    if(el.soy.hidden){
+     if(!el.soy.firstChild)el.soy.innerHTML=windshield(i)
+     el.soy.style.setProperty('--facing',((p.i+p.hits+p.shots)&1)?'-1':'1')
+     el.soy.hidden=false
+    }
+    el.soy.style.opacity=String(Math.min(.953,p.soy*4.48))
+   }else if(!el.soy.hidden)el.soy.hidden=true
    if(radarAt<=t){
     radarAt=t+.075
     dots.forEach((dot,j)=>{
@@ -104,8 +123,12 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
     el.selfDot.setAttribute('transform','translate('+(-p.x)+' '+(-p.z)+') rotate('+(-p.a*180/Math.PI)+')')
     el.selfDot.setAttribute('fill',colors[p.paint])
    }
+   const canBrace=!!(p.braceNow&&!p.braceCD&&!p.check&&!p.dead&&!p.finish&&!p.launch)
+   const canCheck=!!(p.checkNear&&!p.checkCD&&!p.brace&&!p.bodyHit&&!p.dead&&!p.finish&&!p.launch&&p.v>3&&!canBrace)
+   recover(checkKey,p.checkCD,canCheck)
+   recover(braceKey,p.braceCD,canBrace)
    if(touch){
-     tap('special',p.attack&&aimSpecial(g,p));tap('swing',p.hook>=0);tap('grab',near);tap('check',p.checkNear&&!p.checkCD);tap('brace',p.braceNow&&!p.braceCD);tap('boost',p.dash<=0)
+     tap('special',p.attack&&aimSpecial(g,p));tap('swing',p.hook>=0);tap('grab',near);tap('check',canCheck);tap('brace',canBrace);tap('boost',p.dash<=0)
    }
    const locked=aimSpecial(g,p)
    const focus=locked&&projectDriver(i,locked)
@@ -124,13 +147,17 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    const cards='<i class="itemList">'+p.bag.map(j=>paper[j]).join('')+'</i>'
    makeMarkup(el.hand,p.bag.length?(p.attack?'<b>'+(touch?special[p.bag[0]]:control('special',special[p.bag[0]]))+' '+cards+'</b>'+(p.bag.length>1?'<small>'+control('mix','Combo')+' '+(p.mix?'ON':'OFF')+'</small>':''):'<small>'+cards+' Pop to charge</small>'):'')
    const count=g.count>0||t<.7
-   const hint=p.dead?'Pit crew rescue!':p.finish?'Finished · '+p.finish.toFixed(2)+'s':p.launch?'Flying out!':p.wrong?'Wrong way!':p.hook>=0?control('swing','Swing')+'!':p.stuck?'Sticky rice!':p.soy?'Soy splat!':
-    p.braceNow&&!p.braceCD?control('brace','Brace')+'!':p.sign&&p.s%LENGTH>275&&p.s%LENGTH<370?guide(p.sign):near?control('grab','Grab')+' '+paper[near.k]:p.warning&&!p.dash?control('boost','Dodge')+'!':guide(p.sign)
+   const trapped=p.stuck||g.drivers.some(q=>q.hook===p.i&&!q.dead&&q.hookTime>0)
+   const breakFree=trapped&&!p.dash&&!p.dodge
+   const hint=p.dead?'Pit crew rescue!':p.finish?'Finished · '+p.finish.toFixed(2)+'s':p.launch?'Flying out!':p.wrong?'Wrong way!':p.hook>=0?control('swing','Swing')+'!':
+    trapped?(p.stuck?'Sticky rice':'Lasso')+(breakFree?' · '+control('boost','Break free'):'!'):p.soy?'Soy splat!':
+    canBrace?(p.braceNow>0?'← ':'')+control('brace','Brace')+'!'+(p.braceNow<0?' →':''):p.sign&&p.s%LENGTH>275&&p.s%LENGTH<370?guide(p.sign):near?control('grab','Grab')+' '+paper[near.k]:p.warning&&!p.dash?control('boost','Dodge')+'!':guide(p.sign)
+   v.classList.toggle('braceAlert',canBrace&&!count)
+   el.hint.classList.toggle('escape',!!breakFree&&!p.dead&&!p.finish&&p.hook<0)
    makeMarkup(el.hint,count?'':hint)
-   const side=p.checkNear===1?'←':'→'
-   const check=t>.9&&p.v>3&&p.checkNear&&!p.checkCD&&!p.brace&&!p.dead&&!p.finish
+   const check=t>.9&&canCheck
    makeMarkup(el.tips,count?(touch?'Hold Gas':k('gas')+' Gas　'+k('left')+k('right')+' Steer　'+control('shoot','Shoot')):
-    p.dead?'':t<captionEnd?caption:check?side+' '+control('check','Roll Check'):p.brace?'Braced!':p.inv>.6?'Shielded':'')
+    p.dead?'':p.brace?'Braced!':t<captionEnd?caption:check?(p.checkNear>0?'← ':'')+control('check','Roll Check')+(p.checkNear<0?' →':''):p.inv>.6?'Shielded':'')
    makeMarkup(el.raceText,count?'<div class="big">'+(g.count>0?Math.ceil(g.count):'GO!')+'</div>':'')
  }
 }

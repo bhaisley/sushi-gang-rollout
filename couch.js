@@ -6,7 +6,7 @@ const keyOf=el=>el?.dataset.id||el?.dataset.level
 const firstChoice={
  home:'race',setup:'start',garage:'.chosen',pause:'resume',results:'restart',
  settings:'car0',trophies:'race',devices:'.mint',volume:'music',guest:'resume',
- online:'host',lobby:'car0',help:'helpBack',arsenal:'learn',pitDevices:'device0'
+ online:'host',lobby:'.driver',help:'helpBack',arsenal:'learn',pitDevices:'device0'
 }
 const back={
  setup:'backSetup',garage:'garageBack',settings:'home',pause:'resume',guest:'resume',

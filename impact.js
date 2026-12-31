@@ -44,6 +44,7 @@ for(let j=0;j<30;j++){
  path.push([sin(a)*len,cos(a)*len])
 }
 shapes.star=silhouette(path)
+shapes.wedge=silhouette([[-.79,.92],[-.1,.97],[.79,0],[-.12,-.98],[-.79,-.92],[-.12,0]])
 shapes.spark=silhouette([[0,1],[.16,.2],[.82,0],[.16,-.14],[0,-1],[-.16,-.14],[-.82,0],[-.16,.2]])
 const motifs=[
  [[-.88,-.5],[-.65,.42],[-.1,.81],[.83,.82],[.55,-.2],[-.1,-.59],[-.71,-.45],[.22,.36]],
@@ -109,6 +110,7 @@ export function makeEffects(scene,g){
  const ring=pool(root,'ring',100),orb=pool(root,'ball',106,painted),link=pool(root,'line',228)
  const wheel=pool(root,'tire',24,wheelTint),tempura=pool(root,'tempura',24,wheelTint),mallet=pool(root,'hammer',12,wheelTint)
  const star=pool(root,'star',64,flatInk),spark=pool(root,'spark',120,flatInk)
+ const wedge=pool(root,'wedge',44,flatInk)
  const marks=motifs.map((_,k)=>pool(root,'mark'+k,38,flatInk))
  const where={}
  function effects(e,age){
@@ -189,11 +191,40 @@ export function makeEffects(scene,g){
      place(burst,0x00aaff,p,s*.47,.58,-1.68-len*.41,.26,.25,len*.76,0,p.yaw*.4)
      place(burst,aqua,p,s*.47,.58,-1.62-len*.23,.18,.18,len*.56,0,p.yaw*.4)
     }
+    // Ink chevrons on the attacking flank give the opponent a visual tell.
+    if((p.telegraph||p.check>.12&&!p.checked)&&p.checkSide){
+      const side=p.checkSide,amount=reduced?.55:p.telegraph?(.16-p.telegraph)/.34:1-min(1,(p.check-.12)/.36)
+      for(let n=0;n<2;n++){
+       const x=side*(1.42+n*.45+.32*amount),y=1.14+(reduced?0:.13*sin(amount*PI))
+       const a=side<0?PI:0,glow=n?honey:0xff5726
+       place(wedge,ink,p,x,y,-.98,.39,.55,.01,0,0,a)
+       for(const dz of [-1,1])place(wedge,glow,p,x,y,-.98+.047*dz,.28,.39,.01,0,0,a)
+      }
+    }
     if(p.brace||p.inv>.4){
       place(ring,p.brace?0x5fc7ff:honey,p,0,.56,0,2.28,2.28,.97,PI/2)
       if(p.brace)place(ring,aqua,p,0,1.34,0,2.3,2.3,.7,PI/2)
     }
-    if(p.stuck)for(let j=0;j<5;j++)place(rice,vanilla,p,cos(j*1.26)*1.07,.9,sin(j*1.26)*1.7,.48,.61,.48)
+    if(p.stuck){
+     // Pressed onigiri clings to the tires. A tapered thread of mochi
+     // stretches back down to the road, then snaps under load.
+     const life=min(1,p.stuck*5)
+     for(let n=0;n<4;n++){
+      const side=n%2?-1:1,z=n>1?1.09:-1.27
+      const a=reduced?.33:(g.t*2.7+n*.37)%1
+      const stretch=life*(.12+a*.84)*min(1,speed/13)
+      const x=side*(1.18+.055*sin(a*PI))
+      place(orb,0xffe6ba,p,x,.47,z,.34*life,.47*life,.58*life,.15)
+      for(let k=0;k<6;k++){
+       const theta=k*1.047+a*.9
+       place(rice,k%2?vanilla:0xffffff,p,x+side*.21,.49+sin(theta)*.32,z+cos(theta)*.38,
+        .145*life,.18*life,.254*life,theta+.76)
+      }
+      place(rice,vanilla,p,x,.3,z-.29-stretch*.79,.14*life,.137*life,.39+stretch*1.01,-.13)
+      place(orb,vanilla,p,x,.16,z-.36-stretch*1.64,.19*life,.143*life,.27*life)
+      if(!reduced)place(rice,vanilla,p,x+side*a*.56,.4+.91*sin(PI*a),z-.34-a*2.2,.083*life,.125*life,.069*life,a*8,a*4)
+     }
+    }
     if(p.hook!==-1){
       const q=g.drivers[p.hook]
       traceTether(p,q,(x,y,z,dx,dy,dz,u)=>line(link,u<.95?honey:vanilla,x,y,z,dx,dy,dz,.135),reduced?0:g.t)

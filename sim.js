@@ -62,7 +62,9 @@ export function start(cfg){
  for(const p of g.drivers){
    p.tune=tuning(p.char,p.model)
    if(g.sky)skySpawn(g,p)
-   while(seen.has(p.paint))p.paint=(p.paint+3)%colors.length
+   // Keep deliberate matching paint jobs. Signature trim, numbers and
+   // character silhouettes still identify each human. Computer drivers take unused colors.
+   while(p.ai&&seen.has(p.paint))p.paint=(p.paint+3)%colors.length
    seen.add(p.paint)
  }
  return g
