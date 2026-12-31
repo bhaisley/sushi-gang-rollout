@@ -25,6 +25,8 @@
 
 A fresh browser with a simulated Xbox-style pad used A to enter Race, chose Same and Shark Dash in the garage, then started with Menu. The race paused and resumed, then handled a focus change, disconnection and reconnection. Held gas and shooting stayed blocked until released. Same crossed both the loop and tube upside down, took first in 35.72 s with 153 shots, 11 hits and five pops, then opened Finish replay. The pad paused, switched to a rival, selected Line cam and returned to the score table. The scores and saved trophies matched the pre-replay values. The next press of A started a rematch. Gas accelerated the car and the pause menu led back to the title. All selections and driving used Gamepad API inputs. The browser harness generated the focus and disconnection events. A browser may require a click or keypress for the first audio gesture.
 
+A second full run on the release candidate showed 35.71 s on the podium with the same shots, hits and pops. The rematch started with zero shots, zero pops and an empty replay. Same reached 15.57 m/s after 0.55 s.
+
 A separate offscreen macOS WebKit test drove four keyboard seats through a race, results, replay, Line cam, return to the podium and rematch. Its ten snapshots showed zero reported WebGL errors and no script errors. It used an accelerated test clock. This was a compatibility check on the Mac.
 
 ## Finish checks
@@ -33,6 +35,12 @@ A separate offscreen macOS WebKit test drove four keyboard seats through a race,
 - A normal unassisted Expert race produced a ten-second replay of Nori’s winning move. All six cameras, speed controls, rewind, the overhead finish camera and repeated viewing left the race state and trophies unchanged. The rematch began with an empty replay.
 - A further two-client PYH race produced identical final standings, a largest observed difference of two ticks across 977 checks and independent replay cameras. A rematch started while the guest was still watching. Both players drove, paused and resumed. A replay uses each client’s received frames. The network game decides the results on the host.
 - A replay reconstructs motion from a short, bounded buffer of recent race states. Rendering, particle animation and sound can vary slightly. A late rejoin may have a shorter replay or none.
+
+## Longer sessions and graphics recovery
+
+- After a complete four-player race, ten visits to Finish replay left the full race state and the trophy store unchanged. The renderer reported 38 textures on every return to the podium and 64 on the starting grid after each of five restarts. These counts measure the number of textures. Their memory footprint varies with resolution.
+- Chrome’s WebGL test extension simulated graphics interruptions on the title, in the garage, during the course tour, at a two-player start, on a shared podium, in Line cam and in a rematch. Graphics returned in all seven cases with no reported WebGL errors. The two players still had one trophy each. A separate live four-player race held at 1.267 s until Resume.
+- Interrupting the PYH guest and then the host stopped both racers. On restoration the clients agreed on all six positions. Both resumed, accepted new controls and started another race. This tests recovery when the browser restores WebGL in the same tab. It cannot preserve a local race if the operating system closes the tab.
 
 ## Driving differences
 

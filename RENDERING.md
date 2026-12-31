@@ -27,6 +27,10 @@ Scales apply to output density, up to 2× desktop or 1.5× touch on High and 1×
 
 WebGL 2 is required. Without floating-point color attachments, direct rendering keeps filmic tone mapping, surface maps and cast shadows while skipping HDR probes and screen-space effects.
 
+In a four-view Chrome check at 1193 × 739, each camera used 704 × 436 shading pixels on High, 531 × 329 on Balanced and 429 × 266 on Fast. Each retained its own temporal sequence. The four cameras reused one set of temporary buffers. With the two floating-point color buffer extensions disabled for testing, the same game drove four cars through the loop using the direct path with shadows and no reported WebGL errors.
+
+When the browser loses its graphics context, the game drops the old 3D resources and requests a pause. On restoration it rebuilds meshes, maps and reflection probes from the current game state and starts fresh camera histories. See [recovery tests](PLAYTEST.md#longer-sessions-and-graphics-recovery).
+
 Japanese action bursts use [hand-drawn kana](web/lettering.js). The [restaurant print sheet](web/shop-print.png) carries 27 finished labels for the menu boards, drinks, tickets, lucky cat and tea urn. Both ship with the game.
 
 Explore the [frame pipeline](web/pipeline.js), [materials](web/render-materials.js), [local lights](web/render-accents.js) and [post-processing](web/render-post.js).
@@ -53,3 +57,16 @@ A follow-up on the same machine used simulated gamepads, Expert rivals, steering
 | Four views, 2 laps with replay recording | 6,046 | 1084 × 704 | 59.98 | 18.5 / 19.6 / 34.9 ms | 2 |
 
 All three four-view runs stayed on High for the full 100.8 seconds. Post-processing targets used an estimated 73.5 MiB across the four views and 154.1 MiB for solo, excluding shadows, geometry and other textures. These figures measure frame submission on this Mac. Physical display latency and iPad performance remain unmeasured.
+
+## GPU measurements
+
+For a separate pair of full races, Chrome’s `EXT_disjoint_timer_query_webgl2` timer wrapped each active WebGL frame. The same M5 Max used High, six racers, simulated gamepads, Expert opponents, steering help off, live sound and replay recording. Four-view times include all four cameras together. Every query completed, and the browser reported no disjoint intervals.
+
+| Race | Timed frames | Mean GPU time | Median | p95 | p99 | Peak | Above 16.67 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Solo, 2167 × 1407 | 2,510 | 6.62 ms | 6.34 ms | 11.25 ms | 12.82 ms | 16.48 ms | 0 |
+| Four views, 1084 × 704 each | 6,048 | 8.68 ms | 8.44 ms | 12.80 ms | 14.99 ms | 24.70 ms | 20 |
+
+The four-view race ran 100.8 seconds with 36 lead changes. These timers cover WebGL work. Browser compositing, display latency and controller latency fall outside the measurement.
+
+In touch emulation at 1024 × 768 and 2× density, Auto stayed on Balanced with four 456 × 342 views. Over 3,328 active frames, the browser averaged 59.88 callbacks per second with a 95th percentile of 17.7 ms. This test used the Mac GPU. It checks the tablet layout and quality selection.

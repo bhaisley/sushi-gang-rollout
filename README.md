@@ -2,11 +2,17 @@
 
 Choose a member of the Sushi Gang, race five rivals and escape the conveyor belt in **Counter Escape**. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.
 
+![Maki waves from the No. 01 Salmon GT on the title screen](evidence/maki-title.jpg)
+
+[Start playing](#play-on-a-mac) · [Select a driver](#meet-the-six) · [Controls](#controls) · [Play on two devices](#private-two-device-race) · [Graphics](RENDERING.md) · [Test results](PLAYTEST.md)
+
 ## Play on a Mac
 
 1. Extract the entire folder. Double-click **Play Sushi Gang Rollout.command**. Leave the Terminal window open during play.
 2. If Terminal is already serving the game, open the printed address in Chrome or Safari. Usually it’s [http://127.0.0.1:8766/](http://127.0.0.1:8766/). The launcher picks the next free port when needed.
 3. Choose **Race**, then **1**, **2**, **3** or **4**. Select each driver card to change their character, car or paint. The buttons under each card choose a device and change its controls. Choose **Start race**.
+
+**Quick start for Player 1** — Hold **W** to go, steer with **A** and **D**, and hold **Space** to fire. Press **left Shift** to boost. Keep steering help on for the first race.
 
 The launcher needs Node.js 20 or later, and the browser needs WebGL 2. If macOS won’t open the launcher, open Terminal in this folder, run `node server.js` and visit the address it prints. On Windows or Linux use that same command. No package install, internet connection or account is required to play. Press Control-C in the server window to stop it. Keep the same browser and address to reuse your saved settings.
 
@@ -18,7 +24,13 @@ Hold the gas through the loop. Take the left fork for a risky kitchen shortcut, 
 
 **Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. On the final approach, the lap counter counts down the last 220 metres. Finish times lock at the line. The clock interpolates each car’s centre crossing within a simulation step. Close finishes show extra digits. If two drivers tie down to the microsecond, they share a place. Both drivers get trophies in a tie for first. If you finish before another player, your view shows live standings while they keep driving. Once all humans have finished, any remaining computer cars are ranked by their distance.
 
+| Counter a Roll Check at the top of the loop | Race along the ceiling of the delivery tube |
+| --- | --- |
+| ![Nori braces alongside Kani with the restaurant ceiling below them](evidence/loop-counter.jpg) | ![Nori drives through the tube as the restaurant rolls upside down](evidence/ceiling-run.jpg) |
+
 **Finish replay** on the results screen shows the last ten seconds before the winner crossed. Choose any driver’s portrait, pause and scrub the time bar, or cycle playback between full, half and quarter speed. **Line cam** follows the last 1.21 seconds from above at quarter speed and freezes as the winning car crosses. **Results** takes you back to the scores. The replay stays in memory for this race. In PYH each driver can watch independently and the host can still start a rematch.
+
+## Meet the six
 
 Open **Trophies** on the title screen to see your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of laps, rival difficulty and steering help.
 
@@ -34,6 +46,8 @@ Open **Trophies** on the title screen to see your local winners. Try to win with
 Choosing a driver restores their signature car. Use **Garage** to mix chassis and paints, drag the model to rotate it, or choose **Signature car** to restore the original. Matching paints and chassis are welcome. Drivers keep their own trim, numbers and traits. If two players on the same screen pick the same character they trade places. The race uses six different drivers.
 
 ## Controls
+
+[Print the one-page controls card](Sushi%20Gang%20Rollout%20Controls.pdf) for the four keyboard layouts, both controller styles and the five special weapons. It shows the defaults. Your on-screen prompts follow your saved bindings.
 
 | Action | P1 | P2 | P3 | P4 | Xbox / DualSense |
 | --- | --- | --- | --- | --- | --- |
@@ -54,6 +68,10 @@ Press **Esc**, the pause icon, or **Menu / Options** on a controller to pause. T
 - **Brace** when the blue cue points to an attacking car. Two orange arrows show which way the attacker is leaning. A well-timed brace bounces the other driver back. Both moves recharge in two seconds. You can turn a shove into a ceiling run in the tube.
 - **Specials** charge when you pop a rival. Press Grab while moving past a gift to bank extra pieces. Combo toggles using all pieces together. Each attack spends the charge. Pop another rival to recharge.
 - Sticky Rice slows a target. Soy Splat spins them and briefly covers their view. Noodle Lasso pulls, then Swing throws. Tempura comes back and can strike a second racer. The Mochi Hammer leaves a fresh car on one heart and pops a damaged car.
+
+![Four player views of one race with an attack, a boost and Kani’s rescue](evidence/restaurant-rivals.jpg)
+
+If the browser interrupts graphics, wait for the picture to return. In a local race, release the controls, choose **Resume** and press the gas again. In a PYH race the host resumes once both devices are back. If the browser closes the tab entirely, local races will need to restart.
 
 ## Private two-device race
 

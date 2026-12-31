@@ -10,6 +10,17 @@ const source=dirname(fileURLToPath(import.meta.url))
 const web=join(source,'web')
 const text=f=>readFileSync(join(web,f),'utf8')
 const playerCount=6
+// Keep the printable reference and the guide's screenshots available offline.
+for(const file of ['README.md','PLAYTEST.md','RENDERING.md']){
+ const md=readFileSync(join(source,file),'utf8')
+ for(const [,href] of md.matchAll(/\]\(([^)]+)\)/g)){
+   const local=href.split('#')[0]
+   if(!local||/^https?:/.test(local))continue
+   assert(existsSync(join(source,decodeURIComponent(local))),file+' needs '+local)
+ }
+}
+assert.equal(readFileSync(join(source,'Sushi Gang Rollout Controls.pdf')).subarray(0,5).toString(),'%PDF-')
+console.log('✓ Guide links, screenshots and printable controls')
 assert.match(text('index.html'),/<title>Sushi Gang Rollout<\/title>/)
 for(const f of readdirSync(web).filter(n=>n.endsWith('.js'))){
  for(const m of text(f).matchAll(/from ['"](\..*?)['"]/g)){
