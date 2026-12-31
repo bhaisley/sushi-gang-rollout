@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#17162b">
 <title>Sushi Gang Rollout</title>
+<meta name="description" content="Race through a giant sushi restaurant in your browser. Pick one of six drivers, loop the loop and chase the lead, solo or with up to four players on one screen.">
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="vendor/three.module.js">
+<link rel="modulepreload" href="vendor/three.core.js">
+<link rel="preload" href="shop-print.png" as="image">
 <link rel="icon" href="stamp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -13,5 +18,6 @@
 <div id="hud"></div><main id="menu"></main><div id="toast" role="status"></div>
 <button id="enable" type="button" hidden>Click or press a key for sound</button>
 <div id="veil" role="status"><img src="stamp.svg" alt=""><b>Sushi Gang Rollout</b><span>Warming up the engines…</span></div>
+<noscript>Enable JavaScript and reload to play Sushi Gang Rollout.</noscript>
 <script type="module" src="boot.js"></script>
 </body></html>
