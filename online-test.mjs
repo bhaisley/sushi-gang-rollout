@@ -211,6 +211,21 @@ function weave(k){let n=0;return p=>{n++;return {gas:1,turn:Math.sin(n*.021+k)*.
  host.command('resume');pass(1);assert(host.game.t>t+.8&&a.view.t>t+.8)
 }
 
+// A slow host says nothing while it builds the course. Guests stay on the line,
+// then the race starts for everybody. Later the same silence means trouble.
+{
+ open();const p=join({char:5});ready()
+ p.slow=22000;assert(host.command('start',{laps:1,course:'market'}));pass(.3)
+ const quiet=on=>{host.idle=on;p.end.cut=p.far.cut=on}
+ quiet(true);pass(20);quiet(false)
+ assert(!p.dropped,'The guest hung up on a loading host')
+ host.command('loaded');pass(7)
+ assert(host.room.g.t>.5&&p.guest.sim.t>.5,'The late race starts')
+ assert(!host.room.g.drivers[1].ai)
+ quiet(true);pass(9);assert(p.dropped)
+ console.log('✓ Guests wait for a host that loads slowly')
+}
+
 // Somebody drops, the others wait three seconds, the computer takes over and
 // the driver returns to the same car with the pass kept in the tab.
 {

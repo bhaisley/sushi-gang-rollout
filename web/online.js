@@ -366,7 +366,7 @@ export function createHost({code=newCode(),car,now=performance.now(),on={}}){
 // ---- A guest. ----
 export function createGuest({token,car,clock=()=>performance.now(),on={}}){
  let link=null,last=clock(),silent=0,ping=0,rtt=80,state=null,round=-1
- let g=null,view=null,loaded=false,live=false,over=false
+ let g=null,view=null,loaded=false,live=false,over=false,started=false
  let tick=0,at=0,base=null,baseAt=0,inbox=null,history=new Map(),others=[],heard=0,news=[]
  const mine=new Map(),phases=[],stats={bytes:0,packets:0,down:0,snaps:0,errors:[],rivals:[],lead:0}
  const me={seat:-1,token}
@@ -390,7 +390,7 @@ export function createGuest({token,car,clock=()=>performance.now(),on={}}){
    if(!same(was,state))on.room?.(state)
   }
   if(d.m==='race'){
-   round=Number(d.round)||0;g=view=null;loaded=live=over=false
+   round=Number(d.round)||0;g=view=null;loaded=live=over=started=false
    on.race?.(cleanRace(d.cfg),round)
   }
  }
@@ -398,7 +398,7 @@ export function createGuest({token,car,clock=()=>performance.now(),on={}}){
   if(!g||over||bytes[1]!==(round&255))return
   const s=unpack(bytes,g,n=>history.get(n))
   if(!s||s.type===NEWS&&s.tick<=(base?.tick||0))return
-  base=s;baseAt=last;history.set(s.tick,s);stats.snaps++
+  started=true;base=s;baseAt=last;history.set(s.tick,s);stats.snaps++
   for(const n of history.keys())if(n<s.tick-180)history.delete(n)
   for(const e of s.events)if(e.id>heard){news.push(e);heard=e.id}
   const sent=mine.get(s.newest)?.sent
@@ -460,7 +460,8 @@ export function createGuest({token,car,clock=()=>performance.now(),on={}}){
  function run(now,read){
   const gap=clamp(now-last,0,250);last=now;silent+=gap;ping+=gap
   if(link&&ping>500){ping=0;say({a:'ping',t:clock()})}
-  if(link&&silent>8000){const old=link;link=null;old.close();on.drop?.()}
+  // A slow host goes quiet while it builds the course. Do not hang up on it.
+  if(link&&silent>(state?.active&&!started?30000:8000)){const old=link;link=null;old.close();on.drop?.()}
   if(!g||!loaded||over)return view?.view
   if(inbox)correct()
   if(live&&!frozen()){
