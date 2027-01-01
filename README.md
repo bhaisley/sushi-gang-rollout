@@ -6,13 +6,13 @@ Choose **Race** for solo play or **Split screen** for 2–4 players on the same 
 
 Choose **Fullscreen** at the top right of the title screen, or use the four-corner icon next to Pause during a race. In the pit stop, look beside Volume. **Exit fullscreen** or **Esc** returns to the window. All players share the same screen and keep their race progress. If the browser does not allow fullscreen, you can keep playing in the window.
 
-The browser game needs WebGL 2. You can play without an account or an installation. Settings and trophies stay in this browser on this site. Private two-device PYH rooms are available through the Mac launcher on the same Wi-Fi.
+The browser game needs WebGL 2. You can play without an account or an installation. Settings and trophies stay in this browser on this site. Play online with up to three friends from the published page, or use the Mac launcher for a private two-device PYH room on the same Wi-Fi.
 
 Choose a member of the Sushi Gang, race five rivals over four courses, or run all four back to back for the **Roll Cup**. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.
 
 ![Maki waves from the No. 01 Salmon GT on the title screen](evidence/maki-title.jpg)
 
-[Mac launcher](#play-on-a-mac) · [Select a driver](#meet-the-six) · [Controls](#controls) · [Play on two devices](#private-two-device-race) · [Graphics](RENDERING.md) · [Test results](PLAYTEST.md)
+[Mac launcher](#play-on-a-mac) · [Select a driver](#meet-the-six) · [Controls](#controls) · [Play online](#play-online) · [Play on two devices](#private-two-device-race) · [Graphics](RENDERING.md) · [Test results](PLAYTEST.md)
 
 ## Play on a Mac
 
@@ -97,6 +97,14 @@ Press **Esc**, the pause icon, or **Menu / Options** on a controller to pause. T
 ![Four player views of one race with an attack, a boost and Kani’s rescue](evidence/restaurant-rivals.jpg)
 
 If the browser interrupts graphics, wait for the picture to return. In a local race, release the controls, choose **Resume** and press the gas again. In a PYH race the host resumes once both devices are back. If the browser closes the tab entirely, local races will need to restart.
+
+## Play online
+
+Two to four friends can race from different places, each on their own screen. On the published page choose **Play online → Create a room**, then send the link or the six-character code. Friends open the link, choose **Join the room**, pick a driver and press **Ready**. The host chooses the course or the Roll Cup and starts. Computer rivals fill the free seats.
+
+The host's browser runs the race, so the host should keep the game open and in front. If the host's tab goes to the background, the race pauses for everyone. If the host leaves, the room closes. If a guest drops out, the computer drives until they return. After a refresh, choose **Rejoin room** in the same tab.
+
+**Privacy and limits.** The browsers connect directly to each other, so players in a room can see each other's IP address. A public PeerJS server and Google and PeerJS connection servers introduce them. There are no accounts. Share the code only with people you want to race. Some work, school and mobile networks block direct connections. There is no relay server, so try another network if joining fails.
 
 ## Private two-device race
 
