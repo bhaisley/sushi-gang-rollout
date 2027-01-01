@@ -196,6 +196,7 @@ function stageKey(){return ['grid',raceCourse(),humans(),...cfg.chars,...cfg.mod
 function setup(){
  const id=raceCourse()
  if(!sceneReady(id)&&!attempted.has(id))return withScene(id,setup)
+ audio.prepare(id)
  const key=stageKey(),stops=stopsFor(id)
  stop%=stops.length
  if(previewKey!==key){
@@ -293,6 +294,7 @@ function results(returning=false){
  net?.i?row('Waiting for host',btn('Leave','leave')):row(again,btn(net?'Room':'Main menu','home')))+
  '<div class="champion">'+burst('やった！','YATTA!','win')+cup+'<span id="champName">'+stamp(star)+' · '+names[star.char]+'</span></div>',true)
  if(table?.next)loadScene(cupCourse(table.next).id)
+ audio.prepare(table?.next?cupCourse(table.next).id:raceCourse())
 }
 function watchFinish(){
  if(screen!=='results'||!film?.ready)return

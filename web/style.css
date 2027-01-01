@@ -550,3 +550,12 @@ main.mode-review:not(:empty){justify-content:space-between;background:transparen
  .mode-lobby .seatList{grid-template-columns:repeat(3,1fr)}
  .mode-lobby .seatList .rivalSeat{flex-wrap:wrap;column-gap:.4em;font-size:.86em}
 }
+
+/* The cup table needs room on short screens. The next race must stay in reach. */
+@media(max-height:560px) and (orientation:landscape){
+ .mode-results .panel:has(.cupBoard){gap:.4em;padding:.7em .9em}
+ .mode-results .panel:has(.cupBoard) .standings td{padding:.14em .1em}
+ .mode-results .panel:has(.cupBoard) .standings small{display:none}
+ .mode-results .panel:has(.cupBoard)>.pill{display:none}
+ .mode-results .panel:has(.cupBoard) .recap small{display:none}
+}

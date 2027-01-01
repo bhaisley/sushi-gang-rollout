@@ -1,5 +1,18 @@
 # Sushi Gang Rollout · Playtest notes
 
+## Four courses, the Roll Cup and online play
+
+These checks ran in headless Chromium on Linux with software rendering, so they say nothing about frame rate on real graphics hardware.
+
+- `node course-test.mjs` drives six computer cars to the finish on all four courses and checks the road surface for gaps, the drift, air spin and rocket start rules, and the cup arithmetic.
+- A script checked every triangle of scenery on the three new courses against the road and the chase camera's path. None was in the way.
+- A full Roll Cup was played in the browser with each car moved close to the line, through all four results tables and the final standings.
+- Online rooms ran with two, three and four separate browsers over WebRTC and a local connection server: joining by link and code, readiness, driving, pausing, reloading and rejoining, a guest dropping out, the computer taking over, the host leaving, graphics loss and a cup.
+- With three guests on a simulated connection with delay and loss, the host sent about 520 kbit/s and each guest about 50 kbit/s.
+- `node online-test.mjs` repeats the room rules without a browser, including oversized, malformed and hostile messages.
+
+Not tested: online play on phones, in Safari or in Firefox, and a physical controller in the online menus. There is no relay server, so some pairs of networks cannot connect.
+
 ## Local build
 
 - One through four humans in six-driver races, a separate full-screen camera per device in a two-device PYH room, five weapon specials, moving pickups, recovery, the kitchen shortcut, the vertical loop and a steerable delivery tube are implemented.
@@ -65,4 +78,4 @@ In a set of scripted one-lap races, each of six drivers started in three differe
 
 Touch here was exercised through browser touch events. Individual iPad models, physical gamepads, keyboard rollover, speakers and the Wi-Fi link in your room need testing on those devices. Tab backgrounding and in-browser power saving can affect frame rate. LAN play supports one racer per device and exactly two devices.
 
-This game focuses on one course. The earlier game and its builder, saved tracks and free-roam modes remain separate.
+The earlier game and its builder, saved tracks and free-roam modes remain separate.
