@@ -4,6 +4,8 @@
 
 Choose **Race** for solo play or **Split screen** for 2–4 players on the same device. Select the player count and driver cards, then choose **Start race**. Player 1 can hold **W** to go, steer with **A/D** and hold **Space** to fire. On a phone or tablet, turn the screen sideways for more room.
 
+Choose **Fullscreen** at the top right of the title screen, or use the four-corner icon next to Pause during a race. In the pit stop, look beside Volume. **Exit fullscreen** or **Esc** returns to the window. All players share the same screen and keep their race progress. If the browser does not allow fullscreen, you can keep playing in the window.
+
 The browser game needs WebGL 2. You can play without an account or an installation. Settings and trophies stay in this browser on this site. Private two-device PYH rooms are available through the Mac launcher on the same Wi-Fi.
 
 Choose a member of the Sushi Gang, race five rivals and escape the conveyor belt in **Counter Escape**. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.

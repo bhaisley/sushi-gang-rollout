@@ -484,3 +484,22 @@ main.mode-review:not(:empty){justify-content:space-between;background:transparen
  .filmControls input{height:2.35em}
  .mode-results .panel .standings td{padding:.38em .1em}
 }
+
+/* Fullscreen shares the existing menu and HUD controls. */
+.corner{right:max(2.7vmin,env(safe-area-inset-right))}
+#fullscreen{min-width:32px;min-height:32px}
+.corner #fullscreen,.tr #fullscreen{color:var(--cream);border-color:var(--sun)}
+#fullscreen .glyph{width:max(17px,1.35em);height:max(17px,1.35em)}
+.corner #fullscreen .glyph,.tr #fullscreen .glyph{color:var(--sun)}
+.mode-setup #fullscreen span,.panel>.bar #fullscreen span,.tr #fullscreen span{display:none}
+.mode-setup #fullscreen,.panel>.bar #fullscreen{padding:.56em}
+.mode-pause .row #fullscreen{flex:1.5;background:var(--sun)}
+.tr{display:flex;flex-direction:column;gap:.5em;align-items:stretch;z-index:1}
+.tr #fullscreen{padding:.38em;min-width:max(32px,2.35em);min-height:max(32px,2.35em)}
+.tr:has(#fullscreen){top:max(.9em,env(safe-area-inset-top));right:max(1em,env(safe-area-inset-right))}
+.view:has(#fullscreen) .mini{right:max(4.7em,calc(env(safe-area-inset-right) + 3.7em))}
+@container (max-width:350px){
+ .tr{flex-direction:row-reverse}
+ .tr #fullscreen{min-width:26px;min-height:26px}
+ .view:has(#fullscreen) .mini{right:1em;top:4.6em}
+}
