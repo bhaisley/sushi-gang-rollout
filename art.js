@@ -299,6 +299,7 @@ export function projectDriver(i,p){
  if(z<0||z>1||x<-.85||x>.85||y<-.43||y>.58)return
  return [(x+1)*50,(1-y)*50]
 }
+export const world=()=>scene
 export const metrics=()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,...renderer.info.memory,pipeline:pipe.stats()})
 export function render(g,dt,views=[0],show='',t=performance.now()/1000){
  const w=innerWidth,h=innerHeight
