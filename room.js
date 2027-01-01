@@ -1,10 +1,11 @@
 // Authoritative race state for the two devices. No sockets or third-party
 // services are needed to run the lobby, rejoin and race regression tests.
 import {start,step,clamp,playerColors,chassis} from './web/sim.js'
+import {courseById} from './web/courses/index.js'
 
 function safe(n,max,def=0){return Number.isInteger(n)&&n>=0&&n<=max?n:def}
 function game(r,cfg){
- r.g=start({players:2,laps:safe(cfg.laps,5,1),models:r.cars.map(c=>c.model),paint:r.cars.map(c=>c.paint),chars:r.cars.map(c=>c.char),assist:cfg.assist!==false,expert:!!cfg.expert,seed:r.round%3})
+ r.g=start({players:2,laps:safe(cfg.laps,5,1),models:r.cars.map(c=>c.model),paint:r.cars.map(c=>c.paint),chars:r.cars.map(c=>c.char),assist:cfg.assist!==false,expert:!!cfg.expert,course:courseById(cfg.course).id,seed:r.round%3})
  r.round++;r.loaded=[false,false];r.inputs=[{},{}];r.paused=false
 }
 const signature=char=>({char,model:chassis[char],paint:playerColors[char]})
@@ -50,7 +51,7 @@ export function runCommand(r,i,d){
  }
  if(r.paused)return
  let a=d.u||{},u=r.inputs[i]
- u.turn=clamp(Number(a.turn)||0,-1,1);u.gas=clamp(Number(a.gas)||0,-1,1)
+ u.turn=clamp(Number(a.turn)||0,-1,1);u.gas=clamp(Number(a.gas)||0,-1,1);u.brake=clamp(Number(a.brake)||0,0,1)
  u.shoot=!!a.shoot;u.tap||=u.shoot
  for(let k of ['grab','mix','boost','check','brace','special','swing','reset'])u[k]||=!!a[k]
 }

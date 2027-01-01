@@ -1,7 +1,7 @@
 // Shared 60 Hz simulation for the browser and the private two-device host.
 import {
  clamp,smooth,mix,cycle,wrap,gap,frame,advance,inPipe,laneDelta,widthAt,shareRoad,roadGap,roadSide,
- markers as M,path,LENGTH,section,CIRCLE,RADIUS,boostStrips,hazards,swingAt,jumps,gridLane,branchRatio,kitchenCenter,diningCenter
+ markers as M,path,LENGTH,section,CIRCLE,RADIUS,boostStrips,hazards,swingAt,jumps,flows,slicks,openEdges,loops,activeCourse,gridLane,branchRatio,kitchenCenter,diningCenter
 } from './sky-track.js'
 
 const gravity=9.81
@@ -29,19 +29,8 @@ export function skyInit(g){
  g.path=path
  g.obstacles=[]
  g.ramps=[]
- g.pickups=[
-  [43,-2],[183,2],[319,0],
-  [M.fork+56,-1],[M.fork+152,-2],[M.fork+277,4],
-  [M.fork+132,0,true],[M.fork+279,0,true],
-  [M.join+23,3],[M.pipe+104,CIRCLE/2],[M.pipe+181,-7],[M.pipe+236,CIRCLE/2],
-  [M.out+52,-3],[M.out+146,3],[M.out+287,0],[M.out+406,-4],[M.out+546,2],
-  [M.city+104,-3],[M.city+232,2],[M.home+84,0],[LENGTH-132,1],[LENGTH-48,-3]
- ].map(([s,lane,branch=false],i)=>place({s,lane,at:lane,branch,k:i%5,ready:0}))
- g.cones=[
-  [27,2.3],[54,-6],[M.exit+42,-6.4],[M.fork+96,-4.5],[M.fork+176,-3,true],
-  [M.join+9,4.2],[M.out+46,-5.5],[M.out+107,3.3],[M.out+281,-4],
-  [M.city+100,5.1],[M.home+86,-5],[LENGTH-178,2],[LENGTH-111,-2]
- ].map(([s,lane,branch=false])=>place({s,lane,h:0,branch,s0:s,lane0:lane,branch0:branch,
+ g.pickups=activeCourse.pickups(M).map(([s,lane,branch=false],i)=>place({s,lane,at:lane,branch,k:i%5,ready:0}))
+ g.cones=activeCourse.cones(M).map(([s,lane,branch=false])=>place({s,lane,h:0,branch,s0:s,lane0:lane,branch0:branch,
     r:1.1,vx:0,vz:0,vy:0,ds:0,dx:0,tilt:0,twist:0,ready:0,reset:0}))
 }
 
@@ -52,7 +41,7 @@ export function skySpawn(g,p){
   lv:0,yaw:0,turn:0,drift:0,area:'Starting grid',wrong:false,sign:'',inverted:false,upside:false,
   check:0,checkSide:0,checkCD:0,brace:0,braceCD:0,checkNear:0,braceNow:0,kick:0,bodyHit:0,shovedUntil:0,
   boost:0,dash:0,draft:false,warning:0,hurt:0,stun:0,wall:0,crash:0,cutID:0,
-  dodge:0,hover:0,grabCD:0,fireTime:0,shield:0,telegraph:0,lap:1,pad:-1,nearMiss:0,cd:0})
+  dodge:0,hover:0,grabCD:0,slide:0,slideTime:0,trick:0,trickSide:0,tricked:false,slick:false,fireTime:0,shield:0,telegraph:0,lap:1,pad:-1,nearMiss:0,cd:0})
  p.progress=p.s
  place(p)
 }
@@ -76,6 +65,7 @@ function pop(g,p,source){
  record(g,'pop',p,{by:source?.i??-1})
  p.dead=2.8;p.hp=0;p.v=p.lv=p.vy=p.spin=p.stuck=p.soy=p.boost=p.dodge=p.hurt=0
  p.launch=null;p.hook=-1;p.hookTime=0;p.draft=false;p.warning=0;p.sign=''
+ p.slide=p.slideTime=p.trick=0;p.tricked=false
  p.throttle=p.braking=p.check=p.brace=p.kick=p.checkNear=p.braceNow=p.telegraph=0;p.inverted=p.upside=p.uy<0
 }
 function returnToRoad(g,p,revive){
@@ -92,7 +82,7 @@ function returnToRoad(g,p,revive){
  }
  Object.assign(p,{lane:chosen,h:0,v:revive||p.uy<-.3?23:0,lv:0,vy:0,turn:0,yaw:0,wall:0,stun:0,launch:null,
   dead:0,inv:revive?2.2:.45,dash:revive?0:p.dash,stuck:0,soy:0,spin:0,hover:0,
-  boost:0,dodge:0,kick:0,check:0,brace:0,bodyHit:0,shovedUntil:0,hook:-1,hurt:0,braking:0,warning:0,wrong:false,throttle:0,crash:0,telegraph:0})
+  boost:0,dodge:0,kick:0,check:0,brace:0,bodyHit:0,shovedUntil:0,hook:-1,hurt:0,braking:0,warning:0,wrong:false,slide:0,slideTime:0,trick:0,tricked:false,throttle:0,crash:0,telegraph:0})
  if(revive)p.hp=3
  p.cutID++
  place(p)
@@ -350,13 +340,13 @@ function computer(g,p,m){
  if(m>M.fork-57&&m<M.fork)lane=quick?6.7:-2.8
  if(p.branch)lane=1.25*Math.sin(m*.047+style)
  if(m>M.join-30&&m<M.join)lane=0
- if(m>M.join&&m<M.pipe+3)lane=0
+ if(m>M.pipe-45&&m<M.pipe+3)lane=0
  if(m>M.pipe+(pro?-6:3)&&m<M.out-60)lane=roll?CIRCLE*.5+(style-2)*(pro?1.31:.65):Math.sin(m*.05+p.i)*6.7
  const inTube=inPipe(m)
  if(!inTube){
   for(const [s,x,w,alt] of boostStrips){
    const d=gap(m,s)
-   if(d>-.6&&d<(pro?59:46)&&p.branch===alt&&s>M.exit&&!(m>M.fork-58&&m<M.fork))lane=x
+   if(d>-.6&&d<(pro?59:46)&&p.branch===alt&&s>90&&!(m>M.fork-58&&m<M.fork))lane=x
   }
  }
  for(let j=0;j<hazards.length;j++){
@@ -393,31 +383,88 @@ function computer(g,p,m){
 }
 
 function hint(p,m){
+ const {cut,main,cutHint,loopHint,finalHint,hints=[]}=activeCourse
  if(p.wrong)return 'Wrong way'
+ if(p.slide)return p.slideTime>.55?'Straighten to launch!':'Hold the drift…'
  if(p.uy<.21&&p.v<24)return 'Hold {gas}!'
- if(m>9&&m<M.loop+12)return 'Loop · hold {gas}'
- if(m>M.exit-40&&m<M.fork){
+ for(const c of loops)if(m>c.s-98&&m<c.s+12)return loopHint
+ if(m>M.fork-106&&m<M.fork){
    // Account for momentum at the end of a tap. A second instruction to
    // keep steering would take a driver through the edge before the fork.
    const x=p.lane+p.lv*.17
-   if(x>3.1&&(p.turn>.08||m>M.exit+18&&p.turn>-.08))return 'Kitchen · straighten!'
-   if(x< -3.1&&(p.turn<-.08||m>M.exit+18&&p.turn<.08))return 'Dining · straighten!'
-   return 'Tap {left} Kitchen / {right} Dining'
+   if(x>3.1&&(p.turn>.08||m>M.fork-48&&p.turn>-.08))return cut+' · straighten!'
+   if(x< -3.1&&(p.turn<-.08||m>M.fork-48&&p.turn<.08))return main+' · straighten!'
+   return 'Tap {left} '+cut+' / {right} '+main
  }
- if(p.branch&&m<M.fork+142)return 'Dodge the plates!'
+ if(p.branch&&m<M.fork+142)return cutHint
  if(m>M.pipe-7&&m<M.out-111){
    if(p.uy<-.71)return Math.abs(p.turn)>.26?'Release steering!':p.boost?'Ceiling boost!':'Ceiling ride'
    if(m<M.pipe+128)return 'Hold {left} or {right} to roll'
  }
  if(m>M.out-111&&m<M.out-7&&(Math.abs(p.turn)>.19||Math.abs(p.lane)>9))return 'Straighten to exit'
- if(m>LENGTH-133&&p.s>0)return 'Last order!'
+ for(const [from,to,text] of hints)if(m>M[from[0]]+from[1]&&m<M[to[0]]+to[1])return text
+ if(m>LENGTH-133&&p.s>0)return finalHint
  return ''
+}
+
+// A tap of the brake in a turn breaks the tail loose. Holding the turn on the
+// gas charges one of two launches, paid out when the driver straightens up.
+// Wet and icy surfaces charge faster. No extra button is needed.
+export const slideTiers=[.55,1.35]
+function drift(g,p,u,steer,gas,dt,tube){
+ if(!p.slide){
+  if((u.brake>0||gas<-.04)&&Math.abs(steer)>.5&&p.v>20&&!tube&&p.h<.05&&!p.spin&&!p.stuck){
+   p.slide=signOf(steer);p.slideTime=0;record(g,'drift',p)
+  }
+  return
+ }
+ const slipped=tube||p.v<13||p.spin||p.stuck||p.h>1.6
+ if(!slipped&&steer*p.slide>.2){
+  if(gas>0)p.slideTime+=dt*(p.slick?1.5:1)
+  return
+ }
+ const tier=slipped?0:slideTiers.filter(t=>p.slideTime>t).length
+ if(tier){
+  p.boost=Math.max(p.boost,tier>1?.88:.46)
+  p.v+=clamp(78-p.v,0,tier*3.4)
+  record(g,'slide',p,{k:tier})
+ }
+ p.slide=p.slideTime=0
+}
+// Roll the car once in the air. Land after the full turn for a boost. Landing
+// on its side only scrubs some speed, so trying costs very little.
+function stunt(g,p,u,dt){
+ if(p.trick){
+  p.trick=Math.max(0,p.trick-dt)
+  if(!p.trick)p.tricked=true
+ }else if(airborne(p)&&!p.tricked&&(p.ai?g.cfg.expert&&p.char%2===0&&p.vy<9:u.check)){
+  p.trick=.55;p.trickSide=Math.sign(u.turn||0)||1;record(g,'trick',p)
+ }
+}
+function touchdown(g,p){
+ if(p.tricked){
+  p.boost=Math.max(p.boost,.95);p.v+=clamp(80-p.v,0,6);p.score++
+  record(g,'stunt',p)
+ }else if(p.trick)p.v*=.9
+ p.trick=0;p.tricked=false
+}
+// Moving belts and currents carry a grounded car. Puddles and ice loosen it.
+const within=(p,m,[s,len,lane,width,branch=false])=>!!p.branch===!!branch&&m>=s&&m<=s+len&&Math.abs(inPipe(m)?wrap(p.lane-lane,CIRCLE):p.lane-lane)<=width*.5
+function surface(p,m,dt){
+ p.slick=p.h<.3&&slicks.some(z=>within(p,m,z))
+ if(p.h>.3)return
+ for(const z of flows)if(within(p,m,z)){
+  const [,,,,,push,side]=z
+  if(p.v<84)p.v+=push*dt
+  p.lane+=side*dt
+ }
 }
 
 // Resolve a timed body check in road coordinates. In the tube, impulse is
 // carried as angular momentum around the circumference. On the guardrails
 // it reflects, while the low branch and exposed bridges are true drop-offs.
-const exposed=m=>m>M.exit&&m<M.pipe||m>M.city&&m<M.home||m>M.out+168&&m<M.out+280
+const airborne=p=>p.jump>0&&p.h>1.2
+const exposed=m=>openEdges.some(([a,b])=>m>a&&m<b)
 const armor=p=>p.tune?.armor||1
 const recovery=p=>p.tune?.recover||1
 function sideChecks(g,inputs,dt){
@@ -445,7 +492,7 @@ function sideChecks(g,inputs,dt){
      p.brace=.42;p.braceCD=2;record(g,'brace',p)
    }
    // CPU drivers telegraph a check before committing to a side.
-   const canCheck=!p.checkCD&&!p.brace&&!p.bodyHit&&Math.abs(p.v)>2
+   const canCheck=!p.checkCD&&!airborne(p)&&!p.brace&&!p.bodyHit&&Math.abs(p.v)>2
    let aggressive=false
    if(p.ai){
      if(!canCheck||!p.checkNear||p.checkNear!==p.checkSide)p.telegraph=0
@@ -528,6 +575,9 @@ function stepCar(g,p,u,dt,cars){
   if(d>3&&d<reach&&Math.abs(laneDelta(p,q))<tolerance){p.draft=true;break}
  }
  p.throttle=gas;p.braking=gas<-.04&&p.v>.9?-gas:0
+ surface(p,m,dt)
+ if(!auto)drift(g,p,u,steer,gas,dt,tube)
+ stunt(g,p,u,dt)
  const speed=Math.abs(p.v),grip=tune.grip,boost=p.boost>0
  const familyAI=p.ai&&!g.cfg.expert
  const limit=(50+(tune.speed-22)*1.13)*(familyAI?.898+.011*(p.char%4):1)
@@ -546,7 +596,7 @@ function stepCar(g,p,u,dt,cars){
  p.turn+=(steer-p.turn)*(1-Math.exp(-dt*(tube?10:14)))
  const assisted=auto||g.cfg.assist!==false
  if(!tube){
-  const gripTurn=.33+tune.turn*.047
+  const gripTurn=(.33+tune.turn*.047)*(p.slide?1.26:1)
   if(assisted){
    let target=p.turn*gripTurn
    if(!auto&&Math.abs(steer)<.045&&p.shovedUntil<=g.t){
@@ -557,12 +607,12 @@ function stepCar(g,p,u,dt,cars){
   }else{
    // Manual mode integrates the steering angle against road curvature.
    // The nose can turn all the way around and drive backwards round a lap.
-   const yawRate=p.turn*tune.turn*clamp(p.v/10,-1,1)
+   const yawRate=p.turn*tune.turn*(p.slide?1.14:1)*clamp(p.v/10,-1,1)
    p.yaw=wrapAngle(p.yaw+dt*(yawRate-p.kl*p.v*Math.cos(p.yaw)))
   }
  }else p.yaw+=wrapAngle(p.turn*.56-p.yaw)*(1-Math.exp(-dt*9))
  const targetLV=tube?p.turn*clamp(p.v*.68,-16,38):p.v*Math.sin(p.yaw)
- p.lv+=(targetLV-p.lv)*(1-Math.exp(-dt*(p.h>.35?3:12+grip*4)))-dt*gravity*p.ly
+ p.lv+=(targetLV-p.lv)*(1-Math.exp(-dt*(p.h>.35?3:(12+grip*4)*(p.slick?.27:p.slide?.72:1))))-dt*gravity*p.ly
  const dy=tube?.81:1
  const ds=p.v*Math.cos(p.yaw*dy)*dt/clamp(1-p.kl*p.lane-p.ku*p.h,.64,1.54)
  const old=p.s
@@ -592,7 +642,7 @@ function stepCar(g,p,u,dt,cars){
     p.h+=p.vy*dt;p.vy-=dt*25
     if(p.h<=0){
      if(p.vy< -5){p.landed=g.t;p.v+=signOf(p.v)*2.8;record(g,'land',p)}
-     p.h=0;p.vy=0
+     p.h=0;p.vy=0;touchdown(g,p)
     }
   }
  }
@@ -608,7 +658,7 @@ function stepCar(g,p,u,dt,cars){
         p.kick*=-.69;p.lv*=-.34;p.v*=.86;p.shovedUntil=0;p.crash=.3
         record(g,'bump',p,{wall:true})
       }
-    }else if(p.wall<.42||auto||p.inv||m1>M.join&&m1<M.pipe+17||m1>M.out-17&&m1<M.out+10){
+    }else if(p.wall<.42||auto||p.inv||m1>M.pipe-45&&m1<M.pipe+17||m1>M.out-17&&m1<M.out+10){
       p.lane=clamp(p.lane,-edge,edge)
       p.lv*=.2
       if(!p.inv)p.v*=Math.exp(-dt*.59)
@@ -683,7 +733,7 @@ export function skyStep(g,inputs,dt,cars){
  // has broken away by about three seconds. To benefit, steer in line and
  // stay close enough. This changes forward thrust, never race distance.
  const lead=g.drivers[g.leader]
- g.openAir=!!(!g.cfg.expert&&lead&&!lead.finish&&lead.s>M.out&&g.drivers.every(q=>q===lead||lead.s-q.s>160))
+ g.openAir=!!(!g.cfg.expert&&lead&&!lead.finish&&lead.s>M.late&&g.drivers.every(q=>q===lead||lead.s-q.s>160))
  toys(g,dt)
  sideChecks(g,inputs,dt)
  for(const p of g.drivers){p.incoming=p.warning;p.warning=0}

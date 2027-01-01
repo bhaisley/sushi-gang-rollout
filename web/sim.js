@@ -1,4 +1,5 @@
 import {skyInit,skySpawn,skyStep,skyPrompt} from './sky.js'
+import {setCourse,courses} from './sky-track.js'
 export const cars=[
  // name, top speed, acceleration, turn speed, rough grip, length, width, tire radius, axle distances, tread
  ['Shark Dash',25,21,2.7,.56,2.8,1.68,.37, .87,-.85,.32],
@@ -8,7 +9,7 @@ export const cars=[
  ['Leaf Climber',22,22,2.5,1.05,3.35,1.96,.64,1.18,-1.17,.54],
  ['Seaweed RC',27,23,2.45,.71,3.45,1.85,.48,1.12,-1.19,.48]
 ]
-export const course='Counter Escape'
+export {courses}
 export const colors=['#ff493e','#16baff','#ffac16','#845bff','#2bcc76','#ff64ab','#0bc9c1','#e65518','#ff8019','#93e622','#ffc7da','#f4f7ff','#39465e','#7750ad','#3560ff','#bc8a42']
 export const names=['Nori','Ebi','Kani','Wasabi','Maki','Same']
 export const defaults=[4,2,0,1,3,5]
@@ -50,7 +51,7 @@ export function start(cfg){
  const cast=roster((cfg.chars||defaults).slice(0,cfg.players),8)
  const g={cfg:JSON.parse(JSON.stringify(cfg)),preview,rev:0,t:0,count:preview?0:2.85,drivers:[],balls:[],events:[],seq:0,done:false,leader:-1,changes:0}
  if(preview){g.cones=[];g.pickups=[];g.path=[]}
- else skyInit(g)
+ else{cfg.course=setCourse(cfg.course).id;g.cfg.course=cfg.course;skyInit(g)}
  for(let i=0;i<players+cfg.bots;i++){
    const ai=i>=cfg.players,id=i,char=cast[i]
    const spawn={x:0,y:0,z:0,a:0}
@@ -76,8 +77,15 @@ function event(g,type,p,extra={}){
 export const prompt=skyPrompt
 export function step(g,inputs,dt){
  if(g.done||g.preview)return
+ const waiting=g.count>0
+ // Squeeze the gas just before GO! for a rocket start. Holding it through the
+ // whole countdown is fine too. It simply gives an ordinary launch.
+ if(waiting)for(const p of g.drivers)if(!p.ai)p.rev=inputs[p.i]?.gas>0?(p.rev||0)+dt:0
  g.count-=dt
  if(g.count>0)return
+ if(waiting)for(const p of g.drivers)if(p.rev>.04&&p.rev<.8){
+   p.boost=.85;p.v=Math.max(p.v,9);event(g,'rocket',p)
+ }
  g.t+=dt
  g.events=g.events.filter(e=>g.t-e.t<2.85)
  skyStep(g,inputs,dt,cars)
