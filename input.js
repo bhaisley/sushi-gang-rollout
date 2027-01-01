@@ -49,6 +49,7 @@ function bindings(i){
  while(custom.length<actions.length)custom.push([preset[custom.length],...(device(i)>=2?[13,14,15,10,11,12]:['KeyX','KeyZ','KeyT','Tab',...defaults[0],...defaults[1]])].find(k=>!custom.includes(k)))
  return custom
 }
+export const usesKey=(i,code)=>device(i)===0&&bindings(i).includes(code)
 // Do not silently replace another player's saved keys. Flag overlaps among
 // the occupied local keyboard seats and let the family resolve them in Remap.
 export function sharedKeys(count){

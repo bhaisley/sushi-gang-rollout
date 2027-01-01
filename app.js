@@ -14,6 +14,7 @@ import * as audio from './sound.js'
 import * as input from './input.js'
 import {badges,accents,personality,icon} from './badges.js'
 import {logo} from './logo.js'
+import {createFullscreen} from './fullscreen.js'
 import {deployment} from './platform.js'
 const {local,guest,hosted}=deployment(location)
 const $=s=>document.querySelector(s),menu=$('#menu'),hud=$('#hud')
@@ -34,6 +35,8 @@ let quality=localStorage.rollingQuality||'auto'
 const qualities=['auto','high','balanced','low']
 const qualityNames=['Auto','High','Balanced','Fast']
 function toast(str){clearTimeout(toastID);$('#toast').textContent=str;toastID=setTimeout(()=>$('#toast').textContent='',2400)}
+const fullscreen=createFullscreen(toast)
+const displaySlot='<span data-fullscreen></span>'
 const btn=(name,id,cls='',attrs='')=>'<button data-id="'+id+'" class="'+cls+'" '+attrs+'>'+name+'</button>'
 const row=(...a)=>'<div class="row">'+a.join('')+'</div>'
 const bar=(...a)=>'<div class="bar">'+a.join('')+'</div>'
@@ -87,6 +90,7 @@ function page(s,html,hero=false){
  screen=s;menu.className=(hero?'hero ':'')+'mode-'+s;menu.innerHTML=html
  hud.innerHTML=''
  audio.drive();input.clear()
+ menu.querySelector('[data-fullscreen]')?.replaceWith(fullscreen)
  focusAfter(oldScreen,selected)
 }
 function nameplate(i){
@@ -100,7 +104,7 @@ function home(){
  row(btn(icon('race')+' Race '+icon('arrow'),'race','primary play'))+
  row(btn(icon('car')+' Garage','car0'),btn(icon('settings')+' Settings','settings'))+
  row(hosted?btn(icon('split')+' Split screen','split','dark'):btn(icon('link')+' Two devices · PYH','link','dark'),btn('How to play','help','dark'))+
- '</section><div class="corner">'+audioBtns()+btn(cup+' Trophies','trophies')+'</div><div class="heroSelect">'+nameplate(0)+faceStrip(0,true)+'</div>',true)
+ '</section><div class="corner">'+audioBtns()+btn(cup+' Trophies','trophies')+displaySlot+'</div><div class="heroSelect">'+nameplate(0)+faceStrip(0,true)+'</div>',true)
 }
 function trophies(){
  page('trophies',panel(
@@ -180,7 +184,7 @@ function setup(){
  const rivals=g.drivers.filter(p=>p.ai)
  const lineup='<div class="rivalList">'+icon('race')+'<b>'+rivals.length+' CPU</b>'+rivals.map(p=>'<span title="'+names[p.char]+' #'+raceNumbers[p.char]+'">'+badges[p.char]+'</span>').join('')+'<b>6 racers</b></div>'
  const tour='<aside class="courseGuide">'+bar(btn('‹','tourPrev','backStep','aria-label="Previous view"'),stack('<small>TRACK TOUR　0'+(stop+1)+' / 05</small>','<h3>'+stops[stop][0]+'</h3>','<p>'+stops[stop][1]+'</p>'),btn('›','tourNext','backStep','aria-label="Next view"'))+'</aside>'
- page('setup',panel(bar(title(course),btn('Back','backSetup')),people(),
+ page('setup',panel(bar(title(course),row(displaySlot,btn('Back','backSetup'))),people(),
  net?row(...[0,1].map(i=>pill(badges[cfg.chars[i]]+' P'+(i+1)+' · '+names[cfg.chars[i]],'gridName'))):playerGrid(),
  lineup,sharedWarning(),
  bar(btn(cfg.assist?'Steering help · On':'Steering help · Off','assist',cfg.assist?'mint small':'small'),level(),counter('Laps','laps',cfg.laps,1,5)),
@@ -198,7 +202,7 @@ function runningOrder(){
 function pause(){
  input.stopHeld()
  if(net){if(!net.i)send('pause');else action('guestMenu');return}
- page('pause',panel(bar(title('Pit stop'),btn('Resume','resume','primary')),missingText(),runningOrder(),row(btn('Restart','restart','grow'),btn('Controls','pitDevices','blue grow')),audioBtns(),btn('Volume','volume'),btn('How to play','help'),btn('Main menu','home')))
+ page('pause',panel(bar(title('Pit stop'),btn('Resume','resume','primary')),missingText(),runningOrder(),row(btn('Restart','restart','grow'),btn('Controls','pitDevices','blue grow')),audioBtns(),row(btn('Volume','volume','grow'),displaySlot),btn('How to play','help'),btn('Main menu','home')))
 }
 function help(){
  page('help',panel(title('How to play'),...Array.from({length:humans()},(_,i)=>'<div class="sub stack"><b>P'+(i+1)+' · '+input.deviceName(i)+'</b><p>'+(input.device(i)===1?'Open Touch layout in Settings to swap buttons. Hold Brake to reverse.':input.actions.map((a,j)=>input.labels[j]+' <strong>'+escapeHTML(input.button(i,a))+'</strong>').join('　'))+'</p></div>'),
@@ -314,6 +318,14 @@ function begin(reuse=false){
  if(!reuse)build(g)
  audio.theme(3);resume(true)
 }
+// Share one switch at the upper right, even when two players change
+// between side-by-side and stacked views during a fullscreen transition.
+const sideBySide=matchMedia('(min-aspect-ratio: 27/20)')
+function placeFullscreen(){
+ const right=views.length===4||views.length===2&&sideBySide.matches
+ hud.querySelectorAll('.tr')[right?1:0]?.append(fullscreen)
+}
+sideBySide.addEventListener('change',placeFullscreen)
 function resume(fresh=false){
  if(!fresh)input.stopHeld()
  missingPause=false
@@ -322,6 +334,7 @@ function resume(fresh=false){
  screen='play';menu.innerHTML='';menu.className='';if(!fresh)input.clear();last=performance.now()
  hud.innerHTML=views.map(i=>'<section class="view" id="v'+i+'"></section>').join('')
  huds=views.map(i=>createHUD($('#v'+i),g,i,touch(i),net?.i?btn('PYH','guestMenu'):btn('Ⅱ','pause','','aria-label="Pause"')))
+ placeFullscreen()
  hudUpdate()
 }
 function hudUpdate(){
@@ -467,7 +480,7 @@ function action(id){
  if(id==='host'||id==='join'||id==='rejoin')return connect(id)
  if(net){
   if(id==='leave')return leave()
-  if(id==='guestMenu')return page('guest',panel(title('PYH · Still playing'),missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Resume','resume'),btn('Leave room','leave')))
+  if(id==='guestMenu')return page('guest',panel(bar(title('PYH · Still playing'),displaySlot),missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Resume','resume'),btn('Leave room','leave')))
   if(screen==='guest'&&['music','effects'].includes(id)){audio.toggle(id);return action('guestMenu')}
   if(id==='ready'){
    if(input.unavailable(net.i)){controlsBack='lobby';toast('Reconnect a pad or choose a different device');return devices(net.i)}
@@ -572,6 +585,23 @@ onkeydown=e=>{
  if(screen==='staging'){input.down(e);e.preventDefault();return}
  if(e.target.tagName==='INPUT'&&e.code!=='Escape'){if(e.code==='Enter'&&screen==='online')action('join');return}
  audio.unlock()
+ if(e.code==='Escape'&&!input.mapping()&&(document.fullscreenElement||document.webkitFullscreenElement)){
+   if(!e.repeat)fullscreen.click()
+   return e.preventDefault()
+ }
+ if(e.code==='Tab'&&!input.mapping()&&(screen!=='play'||!views.some(i=>input.usesKey(i,'Tab')))){
+   padMode=false;menu.querySelector('.padfocus')?.classList.remove('padfocus')
+   // After Resume the browser's previous tab position is past the HUD.
+   if(screen==='play'&&e.target===document.body){
+     e.preventDefault()
+     fullscreen.focus({preventScroll:true})
+   }
+   return
+ }
+ if(screen==='play'&&e.target.closest?.('.tr button')&&(e.key==='Enter'||e.key===' ')){
+   if(e.repeat)e.preventDefault()
+   return
+ }
  if(input.down(e))return e.preventDefault()
  if(screen!=='play'&&!e.repeat&&['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code)){
    padMenu(e.code.slice(5).toLowerCase());e.preventDefault()
@@ -762,7 +792,7 @@ function send(action,cfg){net.commands.push({action,cfg})}
 function netPause(){
  input.stopHeld()
  const waiting=!net.joined||net.away
- page('pause',panel(title('PYH · Pit stop'),
+ page('pause',panel(bar(title('PYH · Pit stop'),displaySlot),
  net.i?'<p>Waiting for the host to resume.</p>':waiting?'<p>Player 2 is away. Rejoin PYH on the other device.</p>'+roomAddress():btn('Resume','resume','primary'),
  !net.i?(!waiting&&net.ready?btn('Restart','restart'):'')+btn('Choose drivers','lobby'):'',missingText(),waiting?'':runningOrder(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Leave room','leave')))
 }
