@@ -249,7 +249,9 @@ export function buildSky(scene,g){
    const count=Math.ceil(c.count/184)
    for(let j=0;j<count;j++)roadGeometry(stage,c,mix(c.s,c.end,j/count),mix(c.s,c.end,(j+1)/count))
  }
- roadMarkings(stage);roadEffects(stage);architecture(stage);routeSigns(stage);scenery.build(stage)
+ roadMarkings(stage);roadEffects(stage);architecture(stage);routeSigns(stage)
+ stage.root.traverse(o=>{o.userData.course=true})
+ scenery.build(stage)
  skyUpdate(g,0)
 }
 export function disposeSky(scene){

@@ -1,7 +1,7 @@
 import {finishFilm,reviewPanel,reviewPlayer} from './finish.js'
 import {menuMove,focusMenu,backId} from './couch.js'
 import {start,step,names,cars,colors,ranking,placeNumber,deadHeat,courses,traits,tuning,chassis,raceNumbers,playerColors,defaults,roster} from './sim.js'
-import {render,build,releaseScene,restoreGraphics,metrics,setQuality,setMotion,limitedMotion,resetView,cutReview,orbitGarage,resetOrbit} from './art.js'
+import {render,build,releaseScene,restoreGraphics,metrics,world,setQuality,setMotion,limitedMotion,resetView,cutReview,orbitGarage,resetOrbit} from './art.js'
 import {burst} from './lettering.js'
 import {LENGTH} from './sky-track.js'
 import {courseById} from './courses/index.js'
@@ -926,6 +926,6 @@ async function exchange(n){
  setTimeout(()=>exchange(n),n.backoff||(live?Math.max(2,1000/35-performance.now()+now):170))
 }
 
-if(location.search.includes('check'))window.inspectGame=()=>({g,screen,metrics:metrics(),audio:audio.meters(),samples:film?.count})
+if(location.search.includes('check'))window.inspectGame=()=>({g,screen,scene:world(),metrics:metrics(),audio:audio.meters(),samples:film?.count})
 document.body.classList.toggle('reduced',limitedMotion());home();if(guest)online();animation=requestAnimationFrame(frame)
 

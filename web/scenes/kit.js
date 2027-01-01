@@ -44,7 +44,9 @@ export function roadAbove(x,z,r=12){
 }
 // A graded dome with a painted panorama wrapped around the horizon.
 // colours: zenith, sky, horizon, ground. The picture is mirrored so it tiles.
-export function sky(stage,{zenith,high,horizon,ground,image='',bottom=-4,top=34,repeat=2,turn=0,gain=1,fade=.3,radius=900,center=[0,0,-120]}){
+// paint(ctx,w,h,random) draws that picture (2048x512, transparent sky) by hand
+// when there is no image file.
+export function sky(stage,{zenith,high,horizon,ground,image='',paint=null,bottom=-4,top=34,repeat=2,turn=0,gain=1,fade=.3,radius=900,center=[0,0,-120]}){
  const g=new T.SphereGeometry(radius,48,40),p=g.attributes.position,colors=new Float32Array(p.count*3)
  const a=new T.Color(),b=new T.Color()
  for(let i=0;i<p.count;i++){
@@ -59,7 +61,7 @@ export function sky(stage,{zenith,high,horizon,ground,image='',bottom=-4,top=34,
  dome.name='Sky';dome.renderOrder=-20;dome.position.set(...center);dome.frustumCulled=false
  dome.matrixAutoUpdate=false;dome.updateMatrix()
  stage.root.add(dome)
- const map=picture(image)
+ const map=picture(image)||paint&&canvasTexture(2048,512,(c,w,h)=>paint(c,w,h,random(41)))
  if(!map)return dome
  map.wrapS=T.MirroredRepeatWrapping
  const r=radius*.97,cols=72,rows=14,pos=[],uv=[],col=[],index=[]
