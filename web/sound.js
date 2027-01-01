@@ -81,6 +81,7 @@ export async function theme(n){
  // Keep just the current cue and the most likely next cue in memory.
  for(const name of themes)if(name!==themes[n]&&name!==themes[n===3?2:4])delete cache[name]
 }
+export const race=()=>theme(3)
 export function toggle(k){
  unlock()
  if(k==='music'){music=!music;localStorage.rollingMusic=music?'on':'off';musicBus.gain.setTargetAtTime(music?levels.music:0,ctx.currentTime,.02)}

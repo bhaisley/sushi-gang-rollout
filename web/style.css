@@ -503,3 +503,22 @@ main.mode-review:not(:empty){justify-content:space-between;background:transparen
  .tr #fullscreen{min-width:26px;min-height:26px}
  .view:has(#fullscreen) .mini{right:1em;top:4.6em}
 }
+/* Course cards, cup table and drift meter. */
+.courses{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4em}
+.courseCard{position:relative;flex-direction:column;padding:0;gap:0;overflow:hidden;white-space:normal;font-size:.62em;line-height:1.06;background:#252443;color:#fff7df;justify-content:flex-start;min-height:6.1em}
+.courseCard img{display:block;width:100%;aspect-ratio:1.5;object-fit:cover}
+.courseCard b{flex:1;display:flex;align-items:center;justify-content:center;padding:.3em .2em;min-height:2.5em}
+.courseCard .cup{width:3.1em;height:3.1em;margin-top:.5em}.cupCard b{padding:0;min-height:1.4em}.cupCard small{padding:0 .2em .35em;font-size:.88em}
+.courseCard.chosen{border-color:var(--sun);outline:.2em solid var(--sun);background:#fff2c4;color:var(--ink)}
+.cupBoard{background:#252443;color:#fff7df;border-radius:.7em;padding:.45em .7em .55em}
+.cupBoard .cup{width:1.3em;height:1.3em;vertical-align:-.25em}
+.cupBoard ol{display:grid;grid-template-columns:repeat(6,1fr);gap:.3em;list-style:none;margin:.3em 0 0;padding:0}
+.cupBoard li{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:.2em;background:#383764;border-radius:.45em;padding:.1em .3em;border-bottom:.2em solid var(--pilot)}
+.cupBoard li.mine{background:#5a4b12;outline:.12em solid var(--sun)}
+.cupBoard li .portrait{width:1.7em;height:1.7em;grid-row:1/3}.cupBoard li b{line-height:1}.cupBoard li small{font-size:.62em;color:var(--mint);line-height:1}
+.moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5em}.moves p{font-size:.72em}
+.slideMeter{height:.5em;border-radius:1em;background:#101024c9;border:2px solid #fff6dfcc;overflow:hidden;margin-top:.25em}
+.slideMeter[hidden]{display:none}
+.slideMeter i{display:block;height:100%;background:#ffd24a;transform-origin:left;transform:scaleX(0)}
+.slideMeter[data-tier="1"] i{background:#37c8ff}.slideMeter[data-tier="2"] i{background:#ff5fb0}
+@media(max-width:620px){.moves{grid-template-columns:1fr}.courses{grid-template-columns:repeat(3,minmax(0,1fr))}}

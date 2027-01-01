@@ -98,12 +98,11 @@ export function canvasTexture(w,h,draw){
  return t
 }
 const plane=new T.PlaneGeometry(1,1)
-export function sign(parent,p,text,w,h,bg='#14283f',fg='#fff3d5',yaw=0){
+export function sign(parent,p,text,w,h,{tint='#ff5a43',split=null,finish=false,bg='#14283f',fg='#fff3d5',yaw=0}={}){
  const tw=1024,th=clamp(Math.round(tw*h/w),80,512)
  const t=canvasTexture(tw,th,(c,w,h)=>{
    c.fillStyle=bg;c.fillRect(0,0,w,h)
-   const fork=text.includes('KITCHEN'),finish=text==='COUNTER ESCAPE'
-   const color=finish?'#ffc634':text==='CONVEYOR LOOP'?'#58f3f3':text==='RIDE THE WALLS'?'#77ffdb':text==='TEA BAR'?'#9ae358':'#ff5a43'
+   const fork=!!split,color=finish?'#ffc634':tint
    c.strokeStyle=fork?fg:color;c.lineWidth=6;c.strokeRect(9,9,w-18,h-18)
    c.fillStyle=fg;c.font='italic 1000 '+Math.floor(h*.67)+'px "Arial Black", Arial'
    c.textAlign='center';c.textBaseline='middle'
@@ -111,7 +110,7 @@ export function sign(parent,p,text,w,h,bg='#14283f',fg='#fff3d5',yaw=0){
      for(const i of [0,1]){
        c.fillStyle=i?'#047aab':'#d02f2f'
        c.fillRect(17+i*w*.49,17,w*.478,h-34)
-       c.fillStyle=fg;c.fillText(i?'DINING →':'← KITCHEN',w*(i?.745:.255),h*.55,w*.44)
+       c.fillStyle=fg;c.fillText(split[i],w*(i?.745:.255),h*.55,w*.44)
      }
    }else{
      for(const k of [-1,1]){
@@ -135,13 +134,13 @@ export function sign(parent,p,text,w,h,bg='#14283f',fg='#fff3d5',yaw=0){
  const o=new T.Mesh(plane,new T.MeshBasicMaterial({map:t}))
  skyPlace(o,p);o.rotateY(Math.PI+yaw);o.scale.set(w,h,1);parent.add(o);return o
 }
-export function surfaceMaterial(kind='road'){
+export function surfaceMaterial(kind='road',paint={}){
  const pipe=kind==='pipe',low=kind==='cut'
  let seed=41
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  const map=canvasTexture(1024,1024,(c,w,h)=>{
-   const base=pipe?'#354775':low?'#9d5447':'#34404d',edge=pipe?'#293557':low?'#6f3d48':'#172637'
-   const bright=pipe?'#2ecde5':low?'#ff8b32':'#f14632'
+   const base=paint.base||(pipe?'#354775':low?'#9d5447':'#34404d'),edge=paint.edge||(pipe?'#293557':low?'#6f3d48':'#172637')
+   const bright=paint.bright||(pipe?'#2ecde5':low?'#ff8b32':'#f14632')
    c.fillStyle=base;c.fillRect(0,0,w,h)
    // Paint stipple, compression seams, racing line wear and sketched scuffs.
    for(let i=0;i<14500;i++){
@@ -196,7 +195,7 @@ export function surfaceMaterial(kind='road'){
     for(let k=0;k<5;k++){c.beginPath();c.moveTo(x+6*k,y-2*k);c.lineTo(x+6*k+9,y-2*k-24*rand());c.stroke()}
    }
  })
- const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:pipe?.58:.82,metalness:pipe?.26:.03})
+ const mat=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:paint.roughness??(pipe?.58:.82),metalness:paint.metalness??(pipe?.26:.03)})
  mat.userData.road=true;mat.name='Conveyor '+kind
  return mat
 }
@@ -208,9 +207,13 @@ export function disposeTree(tree){
  const mats=new Set(),geos=new Set()
  tree.traverse(o=>{
   if(o.material)mats.add(o.material)
-  if(o.geometry&&o.geometry!==plane)geos.add(o.geometry)
+  if(o.geometry&&o.geometry!==plane&&!o.geometry.userData.keep)geos.add(o.geometry)
  })
- for(const m of mats){m.map?.dispose();m.dispose()}
+ for(const m of mats){
+  if(m.map&&!m.map.userData.keep)m.map.dispose()
+  for(const extra of m.userData.maps||[])extra.dispose()
+  m.dispose()
+ }
  tree.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
  for(const g of geos)g.dispose()
  tree.removeFromParent()

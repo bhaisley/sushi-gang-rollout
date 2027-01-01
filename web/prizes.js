@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.js'
 import {names,raceNumbers,clockUnit,deadHeat} from './sim.js'
 import {badges,accents} from './badges.js'
+import {courseById} from './courses/index.js'
 
 const key='rolloutTrophiesV1'
 const defaults=()=>names.map(()=>({wins:0,bests:{}}))
@@ -8,9 +9,9 @@ let records
 try{records=JSON.parse(localStorage.getItem(key))}catch{}
 if(!Array.isArray(records)||records.length!==6||records.some(a=>!a?.bests||!Number.isInteger(a.wins)))records=defaults()
 
-const category=cfg=>[cfg.expert?'expert':'family',cfg.laps,cfg.assist===false?'manual':'assist'].join('-')
+const category=cfg=>[...(cfg.course&&cfg.course!=='counter'?[cfg.course]:[]),cfg.expert?'expert':'family',cfg.laps,cfg.assist===false?'manual':'assist'].join('-')
 export function placeSummary(cfg){
- return (cfg.expert?'Expert':'Family')+' · '+cfg.laps+(cfg.laps===1?' lap':' laps')+' · '+(cfg.assist===false?'Manual':'Steering help')
+ return (cfg.course?courseById(cfg.course).name+' · ':'')+(cfg.expert?'Expert':'Family')+' · '+cfg.laps+(cfg.laps===1?' lap':' laps')+' · '+(cfg.assist===false?'Manual':'Steering help')
 }
 // Finishing order uses the simulation's interpolated crossing times. Give
 // a close pair the extra digit so side-by-side finishes remain legible.
@@ -27,6 +28,16 @@ export function elapsed(driver,order){
  return time.toFixed(digits)+'s'
 }
 export const wins=i=>records[i].wins
+// Cups won live beside the older records, which keep their format.
+const cupKey='rolloutCupsV1'
+let cups
+try{cups=JSON.parse(localStorage.getItem(cupKey))}catch{}
+if(!Array.isArray(cups)||cups.length!==6||cups.some(n=>!Number.isInteger(n)||n<0))cups=names.map(()=>0)
+export function awardCup(champion,views){
+ if(champion.ai||!views.includes(champion.i))return
+ cups[champion.char]++
+ try{localStorage.setItem(cupKey,JSON.stringify(cups))}catch{}
+}
 export function award(g,list,views){
  const record=category(g.cfg),rewards=[]
  for(let d of list){
@@ -46,7 +57,7 @@ export function cabinet(cfg){
  return '<div class="cabinet">'+names.map((n,i)=>{
   const best=records[i].bests[category(cfg)]
   return '<article style="--pilot:'+accents[i]+'">'+badges[i]+'<h3>'+n+' #'+raceNumbers[i]+'</h3>'+
-   '<div class="tally '+(wins(i)?'gold':'')+'">'+cup+' '+wins(i)+(wins(i)===1?' win':' wins')+'</div><small>'+(best?'Best · '+Number(best).toFixed(2)+' s':'No time yet')+'</small></article>'
+   '<div class="tally '+(wins(i)?'gold':'')+'">'+cup+' '+wins(i)+(wins(i)===1?' win':' wins')+(cups[i]?' · '+cups[i]+(cups[i]===1?' cup':' cups'):'')+'</div><small>'+(best?'Best · '+Number(best).toFixed(2)+' s':'No time yet')+'</small></article>'
  }).join('')+'</div>'
 }
 

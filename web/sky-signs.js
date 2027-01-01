@@ -32,16 +32,16 @@ function arrow(b,s,x,angle,w,l,col,solid=false,h=.054){
 function fork(stage){
  const b=new Batch(stage.root,stage.glow)
  for(let i=0;i<4;i++){
-   const s=325+10*i
+   const s=M.fork-41+10*i
    const x=4.42+i*.76,z=-2.9-i*.63
    arrow(b,s,x,.22,4.15,9.63,hot,true)
    arrow(b,s,z,-.16,5.36,9.63,teal,true)
  }
- for(let s=324;s<M.fork;s+=3){
-   const x=Math.min(2.2,(s-324)*.088)
+ for(let s=M.fork-42;s<M.fork;s+=3){
+   const x=Math.min(2.2,(s-M.fork+42)*.088)
    b.quad(cream,vertex(s,x-.13),vertex(s+1.91,x-.13),vertex(s+1.91,x+.13),vertex(s,x+.13))
  }
- for(let s=325;s<M.fork;s+=.94){
+ for(let s=M.fork-41;s<M.fork;s+=.94){
    for(const d of [-1,1]){
      const a=d*(widthAt(s)-1.31),r=d*(widthAt(s+.94)-1.31)
      b.quad(d>0?hot:teal,vertex(s,a),vertex(s+.94,r),vertex(s+.94,r-d*.38),vertex(s,a-d*.38))
@@ -50,9 +50,10 @@ function fork(stage){
  b.finish('Kitchen and dining split',false)
 }
 function tube(stage){
+ if(!(M.pipe>0))return
  const b=new Batch(stage.root,stage.glow)
  for(let d of [-1,1]){
-   for(let j=0;j<2;j++)arrow(b,728+j*9,d*(3.6+j*.71),d*.55,4.23,7.4,teal,true)
+   for(let j=0;j<2;j++)arrow(b,M.pipe-14+j*9,d*(3.6+j*.71),d*.55,4.23,7.4,teal,true)
    // The direction of the trail is measured in radians around the cylinder.
    // Its first section climbs to the ceiling. The last returns to the belt.
    for(let j=0;j<9;j++){
@@ -88,7 +89,7 @@ function caution(stage){
 }
 function curveBoards(stage){
  // Repeated reflector boards on the outer edge of the steeper banks.
- for(const [start,end] of [[M.fork+6,M.join-6],[M.out+19,M.city],[M.city,M.home],[M.home+31,M.length-25]]){
+ for(const [start,end] of stage.scenery.curves(M)){
    const b=new Batch(stage.root,stage.glow)
    for(let s=start;s<end;s+=16){
      const base=frame(s)
@@ -101,7 +102,7 @@ function curveBoards(stage){
      const v=(x,y)=>[direction*(x*.83-.28),y+2.01,-.42-x*.549]
      for(let i=0;i<2;i++){
        const x=i*.98-.83
-       const color=s>M.home?lemon:cream
+       const color=s>M.length-325?lemon:cream
        b.quad(color,v(x,-.69),v(x+.55,-.69),v(x+1.21,0),v(x+.66,0))
        b.quad(color,v(x,.69),v(x+.55,.69),v(x+1.21,0),v(x+.66,0))
      }
@@ -130,7 +131,6 @@ function signals(stage){
  stage.signal=-1
 }
 export function routeSigns(stage){
- stage.arrowBoards=[]
  fork(stage);tube(stage);caution(stage);curveBoards(stage);signals(stage)
 }
 const lamp=new T.Color()
