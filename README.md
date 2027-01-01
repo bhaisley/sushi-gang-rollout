@@ -8,7 +8,7 @@ Choose **Fullscreen** at the top right of the title screen, or use the four-corn
 
 The browser game needs WebGL 2. You can play without an account or an installation. Settings and trophies stay in this browser on this site. Private two-device PYH rooms are available through the Mac launcher on the same Wi-Fi.
 
-Choose a member of the Sushi Gang, race five rivals and escape the conveyor belt in **Counter Escape**. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.
+Choose a member of the Sushi Gang, race five rivals over four courses, or run all four back to back for the **Roll Cup**. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.
 
 ![Maki waves from the No. 01 Salmon GT on the title screen](evidence/maki-title.jpg)
 
@@ -26,9 +26,26 @@ The launcher needs Node.js 20 or later, and the browser needs WebGL 2. If macOS 
 
 ## Try a lap
 
-Use the arrows beside the course tour on the race setup screen to scout the track. Choose one to five laps.
+Pick a course card on the race setup screen and use the arrows beside the tour to scout the track. Choose one to five laps.
 
-Hold the gas through the loop. Take the left fork for a risky kitchen shortcut, or the wide dining-room route to avoid the moving plates. In the delivery tube hold left or right to climb the wall, then release steering once upside down. Ceiling boosts are worth the climb. Aim for the bright stripes at the exit. Use the reset button if you get turned around. A fall or a knockout brings the driver’s family running with a potion.
+| Course | What to expect |
+| --- | --- |
+| **Counter Escape** | The sushi bar. A vertical loop, a kitchen shortcut with moving plates and a delivery tube you can drive upside down |
+| **Neon Night Market** | Wet streets, a choice of rooftops or back alley, and the Noodle Twist, which rolls the whole road over |
+| **Big Tuna Harbor** | Wharves, a crane loop, a fish-belt shortcut and a glass tunnel under the sea |
+| **Wasabi Peak** | A climb round the mountain, an ice cave, then big jumps down to the hot springs |
+
+**Roll Cup** runs all four in that order. Places score 10, 7, 5, 3, 2 and 1 points, and the highest total takes the cup.
+
+Three moves are worth learning on any course. They need no extra buttons.
+
+- **Drift** — tap the brake while turning at speed, then hold the turn and the gas. The sparks turn blue, then pink. Straighten up to launch. Pink launches harder.
+- **Air spin** — press Roll Check while you are off a ramp. Finish the spin before you land for a boost.
+- **Rocket start** — press the gas in the last moment before **GO!** Holding it from the beginning gives an ordinary start.
+
+Puddles and ice make the car slide, which also charges a drift faster. Moving belts carry you along with them.
+
+On Counter Escape, hold the gas through the loop. Take the left fork for a risky kitchen shortcut, or the wide dining-room route to avoid the moving plates. In the delivery tube hold left or right to climb the wall, then release steering once upside down. Ceiling boosts are worth the climb. Aim for the bright stripes at the exit. Use the reset button if you get turned around. A fall or a knockout brings the driver’s family running with a potion.
 
 **Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. On the final approach, the lap counter counts down the last 220 metres. Finish times lock at the line. The clock interpolates each car’s centre crossing within a simulation step. Close finishes show extra digits. If two drivers tie down to the microsecond, they share a place. Both drivers get trophies in a tie for first. If you finish before another player, your view shows live standings while they keep driving. Once all humans have finished, any remaining computer cars are ranked by their distance.
 
@@ -40,7 +57,7 @@ Hold the gas through the loop. Take the left fork for a risky kitchen shortcut, 
 
 ## Meet the six
 
-Open **Trophies** on the title screen to see your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of laps, rival difficulty and steering help.
+Open **Trophies** on the title screen to see your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of course, laps, rival difficulty and steering help.
 
 | Driver | Number | Signature car | Speciality |
 | --- | --- | --- | --- |
@@ -97,6 +114,6 @@ GitHub Pages serves the root of the `gh-pages` branch. Its contents come from `w
 
 ## Build and test
 
-Run `node test.mjs` in this directory for offline checks. Three.js and its RoundedBoxGeometry helper are bundled with their [MIT license](web/vendor/LICENSE). The course, character models, vehicle designs, drawings, materials and graphics are original game assets. Five original cues for the title, garage, race, final lap or sprint, and podium were generated locally with ACE Music V1 Flash. [SuperCollider source](audio/rollout.scd) is included for 36 effects, including five different special throws, a returning boomerang and the rescue potion. Web Audio mixes the effects with original engine, tire, motor and pop recordings from Sound.
+Run `node test.mjs` in this directory for offline checks. Three.js and its RoundedBoxGeometry helper are bundled with their [MIT license](web/vendor/LICENSE). The courses, character models, vehicle designs, drawings, materials and graphics are original game assets. Five original cues for the title, garage, race, final lap or sprint, and podium were generated locally with ACE Music V1 Flash. [SuperCollider source](audio/rollout.scd) is included for 36 effects, including five different special throws, a returning boomerang and the rescue potion. [A short Python script](audio/moves.py) makes the seven newer effects for drifts, spins, rocket starts and splashes. Web Audio mixes the effects with original engine, tire, motor and pop recordings from Sound.
 
 See [playtest notes](PLAYTEST.md) for scope and limitations, and [graphics](RENDERING.md) for lighting, frame timing, comparisons and quality settings. For a longer comparison of driver traits, routes, controls, weapons and rival classes, run `node sky-test.mjs --trials`.
