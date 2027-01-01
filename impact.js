@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.js'
 import {Batch,skyPlace} from './sky-paint.js'
 import {frame,clamp,traceTether} from './sky-track.js'
 import {colors} from './sim.js'
+import {slideTiers} from './sky.js'
 const {sin,cos,abs,PI,max,min}=Math
 const scratch=new T.Object3D(),color=new T.Color(),V=new T.Vector3(),B=new T.Vector3(),UP=new T.Vector3(0,1,0)
 const vanilla=0xfff9e1,honey=0xffcf17,red=0xff4223,aqua=0x21fff3,ink=0x191431
@@ -75,7 +76,8 @@ function template(kind){
  const m=b.finish(kind,false)
  bases.set(kind,m.geometry);return m.geometry
 }
-const strength={pop:1,rebound:.72,smack:.86,bump:.25,hit:.53,cone:.32,revive:.6,grab:.26,jump:.43,land:.42,graze:.23,check:.4,brace:.18,finish:.9}
+const strength={pop:1,rebound:.72,smack:.86,bump:.25,hit:.53,cone:.32,revive:.6,grab:.26,jump:.43,land:.42,graze:.23,check:.4,brace:.18,finish:.9,slide:.44,stunt:.72,rocket:.7}
+const sparks=[0xffd24a,0x37c8ff,0xff5fb0]
 function pool(root,kind,n,material=basic){
  const mesh=new T.InstancedMesh(shapes[kind]||template(kind),material,n)
  mesh.name='Effects · '+kind
@@ -114,9 +116,9 @@ export function makeEffects(scene,g){
  const marks=motifs.map((_,k)=>pool(root,'mark'+k,38,flatInk))
  const where={}
  function effects(e,age){
-  const pow=strength[e.type]||0
+  const pow=e.type==='slide'&&!e.k?0:strength[e.type]||0
   if(!pow)return
-  const p=g.drivers[e.i],big=e.type==='pop',defend=e.type==='rebound'||e.type==='brace'||e.type==='revive'
+  const p=g.drivers[e.i],big=e.type==='pop',defend=e.type==='rebound'||e.type==='brace'||e.type==='revive'||e.type==='stunt'||e.type==='rocket'||e.type==='slide'
   const contact=e.type==='smack'||e.type==='rebound'
   const damage=e.type==='hit'||contact||e.type==='bump',crush=pow>=.6
   const tint=e.k===1?0x52213c:e.k===0?0xfff3c2:contact&&defend?aqua:red
@@ -230,6 +232,33 @@ export function makeEffects(scene,g){
       traceTether(p,q,(x,y,z,dx,dy,dz,u)=>line(link,u<.95?honey:vanilla,x,y,z,dx,dy,dz,.135),reduced?0:g.t)
       place(ring,honey,q,0,.99,0,1.73,1.73,1.46,PI/2)
       place(ring,vanilla,q,0,1.45,0,1.48,1.48,1.35,PI/2+.13)
+    }
+    // Drift sparks fan out behind the tyres. Their colour is the charge.
+    if(p.slide&&p.h<.3){
+      const tier=slideTiers.filter(x=>p.slideTime>x).length,hue=sparks[tier],n=reduced?6:12+tier*5
+      for(let j=0;j<n;j++){
+       const a=(g.t*(3.1+tier*.5)+j*.618)%1,side=j%2?-1:1
+       const x=side*(1.12+a*.5)-p.slide*a*(1.1+j%3*.5),y=.22+sin(a*PI)*(.5+(j%4)*.24+tier*.2),z=-1.35-a*(2.1+j%3)
+       place(burst,j%4===0?vanilla:hue,p,x,y,z,.075*(1-a*.6),.07*(1-a*.6),(.3+.16*tier)*(1-a*.55),-.5+a,-p.slide*.5)
+      }
+      for(const side of [-1,1]){
+       const pulse=.3+.06*sin(t*40+side)+tier*.07
+       place(burst,hue,p,side*1.14,.25,-1.33,pulse,pulse*.8,pulse)
+      }
+      if(!reduced)for(let j=0;j<6;j++){
+       const a=(t*2.2+j*.37)%1
+       place(smoke,vanilla,p,(j%2?-1:1)*(1.1+a*.4)-p.slide*a*1.4,.2+a*.7,-1.9-a*4,sin(a*PI)*.5)
+      }
+    }
+    // Wet or icy road throws a low rooster tail.
+    if(p.slick&&speed>14&&p.h<.1&&!reduced)for(let j=0;j<12;j++){
+      const a=(g.t*2.9+j*.271)%1,side=j%2?-1:1
+      place(rice,j%3?0xcdf4ff:vanilla,p,side*(1.05+a*(.7+j%3*.35)),.1+sin(a*PI)*(.55+j%4*.17),-1.2-a*3.6,.09*(1-a),.1*(1-a),.22*(1-a),a*4,j)
+    }
+    // A curling ribbon follows a spin through the air.
+    if(p.trick&&!reduced)for(let j=0;j<16;j++){
+      const a=j/16,q=p.trickSide*(g.t*11-a*3.1)
+      place(bars,sparks[j%3],p,cos(q)*2.35,1+sin(q)*1.9,-.4-a*3.4,.07*(1-a),.07*(1-a),.42)
     }
     if(p.skidding&&!reduced&&p.h<.1)for(let j=0;j<8;j++){
       const a=(t*2.88+j*.31)%1,size=sin(a*PI)*.46

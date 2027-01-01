@@ -20,13 +20,13 @@ async function image(name){
  t.userData.keep=true
  images.set(name,t)
 }
-// A .mesh file is a 16 byte header (vertex count, index count, height, unused)
+// A .mesh file is a 16 byte header (vertex count, index count, extent * 1000, 0)
 // followed by int16 positions, int8 normals and uint16 uvs, all normalized,
-// then uint16 indices. Positions stand on y=0, one unit tall.
+// then uint16 indices. Times the extent, a prop stands on y=0 one unit tall.
 async function model(name){
  const [r]=await Promise.all([fetch(new URL(name+'.mesh',base)),image(name)])
  if(!r.ok)throw Error(name)
- const data=await r.arrayBuffer(),[n,count]=new Uint32Array(data,0,2)
+ const data=await r.arrayBuffer(),[n,count,extent]=new Uint32Array(data,0,3)
  const g=new T.BufferGeometry()
  let at=16
  const take=(Type,length)=>{const a=new Type(data,at,length);at+=Math.ceil(a.byteLength/4)*4;return a}
@@ -34,8 +34,8 @@ async function model(name){
  g.setAttribute('normal',new T.BufferAttribute(take(Int8Array,n*4),4,true))
  g.setAttribute('uv',new T.BufferAttribute(take(Uint16Array,n*2),2,true))
  g.setIndex(new T.BufferAttribute(take(Uint16Array,count),1))
- g.boundingSphere=new T.Sphere(new T.Vector3(0,.5,0),1.1)
- g.userData.keep=true
+ g.computeBoundingSphere()
+ g.userData.keep=true;g.userData.extent=extent/1000
  models.set(name,g)
 }
 // Resolves when a course can be built. Never rejects, and never holds the

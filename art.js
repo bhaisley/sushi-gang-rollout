@@ -228,7 +228,13 @@ function update(g,t,dt,show){
    const m=models[p.i]
    if(show)m.rotation.y=show==='garage'?-orbit:0
    if(!show){
-     skyPlace(m,p,0,-p.h,0).rotateY(p.yaw+(p.spin/1.12)*2*pi+(p.launch&&!reduced?p.launch.t*pi*3:0))
+     // A drifting car points into the corner while it travels across it.
+     const lean=m.userData.slip=(m.userData.slip||0)+((p.slide||0)*(reduced?.16:.4)-(m.userData.slip||0))*(1-Math.exp(-dt*9))
+     skyPlace(m,p,0,-p.h,0).rotateY(p.yaw+lean+(p.spin/1.12)*2*pi+(p.launch&&!reduced?p.launch.t*pi*3:0))
+     if(p.trick>0&&!reduced){
+       const q=1-p.trick/.55,turn=q*q*(3-2*q)
+       m.translateY(1.1*Math.sin(turn*pi)).rotateZ(p.trickSide*turn*2*pi);m.translateY(-1.1*Math.sin(turn*pi))
+     }
      if(!reduced&&p.check>0){
        const lean=p.check>.28?-.64*Math.sin(pi*(p.check-.28)/.2):Math.sin(pi*p.check/.28)
        m.rotateZ(-p.checkSide*.14*lean)

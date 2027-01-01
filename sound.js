@@ -1,5 +1,5 @@
 // Playback is unlocked synchronously in the first click or key gesture.
-let bank,stem,popClip,ctx,musicBus,fx,master,loop,room=4,playing=-1,serial=0,lastCount=0
+let bank,moves,stem,popClip,ctx,musicBus,fx,master,loop,room=4,playing=-1,serial=0,lastCount=0
 // Garage, podium, final dash, race and title, all original local ACE cues.
 const themes=['crown','victory','express','welcome','sprint'],gain=[.65,.67,.72,.68,.68],cache={}
 export let music=localStorage.rollingMusic!=='off',sound=localStorage.rollingFx!=='off'
@@ -57,6 +57,7 @@ export function unlock(){
  for(let j=0;j<4;j++)motors.push(motor(j))
  load('strikes').then(b=>bank=b)
  load('pop').then(b=>popClip=b)
+ load('moves').then(b=>moves=b)
  theme(room)
 }
 export async function theme(n){
@@ -153,7 +154,7 @@ export function drive(drivers=[],count=-2,active=false){
   mixPart(m.tires,fast*(floating?.47:1.14),.83+fast*.66)
   const brake=p.v>1&&!floating?(p.braking||0)*Math.min(1,speed/9):0
   mixPart(m.brakes,brake*.55,.67+fast*.46)
-  mixPart(m.skid,!floating&&!brake?Math.max(0,Math.abs(p.turn)*speed-13)*.005:0,.41+fast*.22)
+  mixPart(m.skid,p.slide&&!floating?.3+.1*Math.min(2,p.slideTime||0):!floating&&!brake?Math.max(0,Math.abs(p.turn)*speed-13)*.005:0,.41+fast*.22)
  }
  const tick=Math.ceil(count)
  if(tick>=0&&tick!==lastCount){cue(tick?'tick':'go');lastCount=tick}
@@ -168,6 +169,9 @@ const bankCues={
  jump:[20,.72,.14],check:[21,.58,.07],swing:[22,.92,.093],cone:[23,.9,.06],
  return:[29,.72,.12],pour:[32,.72,.18],menu:[33,.53,.074],choose:[34,.61,.116],lastOrder:[35,.64,.6],inverted:[18,.3,.85],lead:[12,.32,3]
 }
+// Newer moves live in their own bank, one cue every 1.1 seconds.
+const moveCues={rocket:[0,.9,.3],drift:[3,.5,.25],trick:[4,.66,.1],stunt:[5,.72,.12],slick:[6,.55,.5]}
+const charges=[null,[1,.62,.12],[2,.78,.12]]
 const throws=[[24,.92,.09],[25,.72,.09],[26,.91,.09],[27,.77,.09],[28,.81,.09]]
 const impacts=[[31,.76,.056],[30,.64,.059],[1,.27,.05],[2,.51,.06],[1,.23,.07]]
 const lastPlayed={},cueCounts={},slots={}
@@ -177,8 +181,9 @@ const lastPlayed={},cueCounts={},slots={}
 const chatter={bounce:.55,fire:.45,shift:.31,boost:.25,hit:.27,lead:.42,revive:.22,earn:.24,land:.15}
 let activity=0,busyAt=0
 export function cue(k,vol=1,side=0,pet=4,kind=-1){
- if(!ctx||!sound)return
- const entry=(k==='special'?throws[kind]:k==='hit'?impacts[kind]:null)||bankCues[k]
+ if(!ctx||!sound||k==='slide'&&!kind)return
+ const move=k==='slide'?charges[kind]:moveCues[k]
+ const entry=move||(k==='special'?throws[kind]:k==='hit'?impacts[kind]:null)||bankCues[k]
  if(!entry)return
  const [slot,volume,gate]=entry,t=ctx.currentTime
  const elapsed=t-(lastPlayed[k]??-10)
@@ -192,6 +197,14 @@ export function cue(k,vol=1,side=0,pet=4,kind=-1){
  if(k==='pop'&&elapsed<.46)vol*=.73
  busyAt=t;activity+=Math.min(1,vol*1.6)
  lastPlayed[k]=t
+ if(move){
+   if(!moves)return
+   const source=ctx.createBufferSource(),pan=ctx.createStereoPanner()
+   pan.pan.value=side;source.buffer=moves;source.playbackRate.value=.97+.06*Math.random()
+   source.connect(pan);pan.connect(bus(fx,volume*vol));source.start(t,.05+1.1*slot,1.06)
+   cueCounts[k]=(cueCounts[k]||0)+1
+   return
+ }
  if(bank){
    const source=ctx.createBufferSource(),pan=ctx.createStereoPanner()
    const timbre=([1.09,1.22,.76,.95,1,.86][pet]||1)

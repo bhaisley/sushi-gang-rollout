@@ -96,7 +96,7 @@ export function prop(stage,name,x,y,z,height,yaw=0,{shine=.55,glow=0,range=0}={}
   m.name=name;stage.sculpted.set(name,m)
  }
  const o=new T.Mesh(geometry,m)
- o.name=name;o.position.set(x,y,z);o.rotation.y=yaw;o.scale.setScalar(height)
+ o.name=name;o.position.set(x,y,z);o.rotation.y=yaw;o.scale.setScalar(height*geometry.userData.extent)
  o.castShadow=o.receiveShadow=true
  stage.root.add(o)
  if(range)near(stage,o,range)
