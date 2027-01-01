@@ -80,9 +80,11 @@ export async function theme(n){
  join(buf,n)
  loop=play(buf,stem,1,true,n===3?3.15:0,n);playing=n
  // Keep just the current cue and the most likely next cue in memory.
- for(const name of themes)if(name!==themes[n]&&name!==themes[n===3?2:4])delete cache[name]
+ for(const name of themes)if(name!==themes[n]&&name!==themes[n>2?2:4])delete cache[name]
 }
-export const race=()=>theme(3)
+// Two tunes alternate through the cup, so neighbouring courses never sound alike.
+const raceThemes={market:4,peak:4}
+export const race=course=>theme(raceThemes[course]??3)
 export function toggle(k){
  unlock()
  if(k==='music'){music=!music;localStorage.rollingMusic=music?'on':'off';musicBus.gain.setTargetAtTime(music?levels.music:0,ctx.currentTime,.02)}
