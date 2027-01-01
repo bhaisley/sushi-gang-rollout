@@ -215,8 +215,10 @@ function weave(k){let n=0;return p=>{n++;return {gas:1,turn:Math.sin(n*.021+k)*.
 // then the race starts for everybody. Later the same silence means trouble.
 {
  open();const p=join({char:5});ready()
- p.slow=22000;assert(host.command('start',{laps:1,course:'market'}));pass(.3)
  const quiet=on=>{host.idle=on;p.end.cut=p.far.cut=on}
+ quiet(true);pass(30);quiet(false);pass(.5)
+ assert(!p.dropped,'The guest hung up in the lobby')
+ p.slow=22000;assert(host.command('start',{laps:1,course:'market'}));pass(.3)
  quiet(true);pass(20);quiet(false)
  assert(!p.dropped,'The guest hung up on a loading host')
  host.command('loaded');pass(7)

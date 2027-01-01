@@ -460,8 +460,9 @@ export function createGuest({token,car,clock=()=>performance.now(),on={}}){
  function run(now,read){
   const gap=clamp(now-last,0,250);last=now;silent+=gap;ping+=gap
   if(link&&ping>500){ping=0;say({a:'ping',t:clock()})}
-  // A slow host goes quiet while it builds the course. Do not hang up on it.
-  if(link&&silent>(state?.active&&!started?30000:8000)){const old=link;link=null;old.close();on.drop?.()}
+  // A slow host goes quiet while it builds a course, in the lobby too. Only
+  // hang up quickly once a race is running.
+  if(link&&silent>(state?.active&&started?8000:45000)){const old=link;link=null;old.close();on.drop?.()}
   if(!g||!loaded||over)return view?.view
   if(inbox)correct()
   if(live&&!frozen()){
