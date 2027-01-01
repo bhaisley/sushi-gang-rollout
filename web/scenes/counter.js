@@ -2,6 +2,7 @@
 // its lighting, its gates and the stops of the tour.
 import {Batch,ink,red,brass,lemon,teal,pink} from '../sky-paint.js'
 import {smooth} from '../course-kit.js'
+import {halos,weather} from './kit.js'
 import {makeDish} from '../sky-food.js'
 import {buildVenue,animateVenue,focusVenue} from '../sky-venue.js'
 export const look={
@@ -31,7 +32,13 @@ export function sushiOrder(stage,pivot,kind){
  b.finish('Sliding sushi order')
 }
 export const hazard=(stage,pivot,j)=>sushiOrder(stage,pivot,menu[j%8])
-export const build=buildVenue,animate=animateVenue,focus=focusVenue
+// Lantern light catches the haze of a busy kitchen.
+export function build(stage){
+ buildVenue(stage)
+ halos(stage,stage.root.userData.lanterns.map(([x,y,z,r])=>[x,y,z,r*6.4,0xff9a4a]),.2,260)
+ weather(stage,{count:170,size:.1,colors:[0xffd89a,0xffb765,0xfff0cf],box:[64,34,64],fall:-.5,sway:2.2,opacity:.7})
+}
+export const animate=animateVenue,focus=focusVenue
 // The downhill face of the conveyor loop stands immediately beside the
 // banked dining bridge. Lift along the bank while clearing its rollers.
 export function camera(position,m,up,M){

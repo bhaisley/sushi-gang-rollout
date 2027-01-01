@@ -467,6 +467,9 @@ export function buildVenue(stage){
   ['chopsticks',-65,-120,.2,1.29],['maki',-137,-104,-.28,1.13],['tea',-58,-92,.6,1.3],
   ['soy',-137,-72,.14,1.43],['egg',-62,-189,.05,1.04]
  ])addFood(stage,kind,x,13.71,z,s,a)
+ // A set meal on either side of the order split.
+ for(const [kind,x,z,a,s] of [['shrimp',-96,3,.3,1.25],['tea',-37,-4,.7,1.35],['soy',-34,13,.1,1.2],['roe',-24,-16,.4,.95]])
+  addFood(stage,kind,x,5.43,z,s,a)
  for(let j=0;j<6;j++){
   addFood(stage,j%2?'miso':'tea',-24,11.81,-302+j*37,1.42,.2*j)
   addFood(stage,j%2?'chopsticks':'soy',47,11.81,-294+j*35,1.13,.12*j)

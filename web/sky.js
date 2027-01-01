@@ -409,7 +409,7 @@ function hint(p,m){
 
 // A tap of the brake in a turn breaks the tail loose. Holding the turn on the
 // gas charges one of two launches, paid out when the driver straightens up.
-// Wet and icy surfaces charge faster. No extra button is needed.
+// Wet and icy surfaces charge faster, straight road charges slowly.
 export const slideTiers=[.55,1.35]
 function drift(g,p,u,steer,gas,dt,tube){
  if(!p.slide){
@@ -420,7 +420,7 @@ function drift(g,p,u,steer,gas,dt,tube){
  }
  const slipped=tube||p.v<13||p.spin||p.stuck||p.h>1.6
  if(!slipped&&steer*p.slide>.2){
-  if(gas>0)p.slideTime+=dt*(p.slick?1.5:1)
+  if(gas>0)p.slideTime+=dt*(p.slick?1.5:p.kl*p.slide>.004?1:.45)
   return
  }
  const tier=slipped?0:slideTiers.filter(t=>p.slideTime>t).length
@@ -450,8 +450,10 @@ function touchdown(g,p){
 }
 // Moving belts and currents carry a grounded car. Puddles and ice loosen it.
 const within=(p,m,[s,len,lane,width,branch=false])=>!!p.branch===!!branch&&m>=s&&m<=s+len&&Math.abs(inPipe(m)?wrap(p.lane-lane,CIRCLE):p.lane-lane)<=width*.5
-function surface(p,m,dt){
- p.slick=p.h<.3&&slicks.some(z=>within(p,m,z))
+function surface(g,p,m,dt){
+ const wet=p.h<.3&&slicks.some(z=>within(p,m,z))
+ if(wet&&!p.slick&&p.v>18)record(g,'slick',p)
+ p.slick=wet
  if(p.h>.3)return
  for(const z of flows)if(within(p,m,z)){
   const [,,,,,push,side]=z
@@ -575,7 +577,7 @@ function stepCar(g,p,u,dt,cars){
   if(d>3&&d<reach&&Math.abs(laneDelta(p,q))<tolerance){p.draft=true;break}
  }
  p.throttle=gas;p.braking=gas<-.04&&p.v>.9?-gas:0
- surface(p,m,dt)
+ surface(g,p,m,dt)
  if(!auto)drift(g,p,u,steer,gas,dt,tube)
  stunt(g,p,u,dt)
  const speed=Math.abs(p.v),grip=tune.grip,boost=p.boost>0
@@ -598,7 +600,8 @@ function stepCar(g,p,u,dt,cars){
  if(!tube){
   const gripTurn=(.33+tune.turn*.047)*(p.slide?1.26:1)
   if(assisted){
-   let target=p.turn*gripTurn
+   // A drift swings wide, so a held turn carries it round the bend.
+   let target=(p.turn-p.slide*.6)*gripTurn
    if(!auto&&Math.abs(steer)<.045&&p.shovedUntil<=g.t){
     const edge=Math.abs(p.lane)-(w-2.4)
     target=-signOf(p.lane)*clamp(edge*.15,0,.33)*signOf(p.v)
