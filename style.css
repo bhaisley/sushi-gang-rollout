@@ -522,3 +522,31 @@ main.mode-review:not(:empty){justify-content:space-between;background:transparen
 .slideMeter i{display:block;height:100%;background:#ffd24a;transform-origin:left;transform:scaleX(0)}
 .slideMeter[data-tier="1"] i{background:#37c8ff}.slideMeter[data-tier="2"] i{background:#ff5fb0}
 @media(max-width:620px){.moves{grid-template-columns:1fr}.courses{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Online rooms: the code, the seats and what everyone is waiting for. */
+.fine{font-size:.76em;font-weight:600;line-height:1.35;opacity:.85}
+.mode-online .panel,.mode-invited .panel,.mode-linking .panel{width:min(96vw,30em)}
+.roomCode{font-size:2.6em;font-weight:1000;letter-spacing:.14em;margin-right:-.14em;line-height:1;text-align:center;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
+.mode-invited .roomCode{background:var(--ink);color:var(--sun);border-radius:.25em;padding:.3em 0;margin:0;text-indent:.14em}
+.joinRow{display:flex;gap:.55em}
+.joinRow input{flex:1;text-align:center;text-transform:uppercase;letter-spacing:.16em;font-size:1.15em;cursor:text}
+.joinRow input::placeholder{letter-spacing:0;text-transform:none;color:#8a7f86}
+.codeKeys{display:grid;grid-template-columns:repeat(8,1fr);gap:.3em}
+.codeKeys button{padding:.35em 0}
+.mode-linking .panel{align-items:center;text-align:center}
+.linking .portrait{width:5em;height:5em;animation:start .67s ease-in-out infinite alternate}
+.mode-lobby .panel{gap:.7em}
+.roomCard{display:flex;align-items:center;justify-content:space-between;gap:.8em;background:#252443;color:var(--cream);border-radius:.77em;padding:.6em .8em}
+.roomCard small{display:block;color:var(--mint);font-size:.7em;margin-bottom:.25em}
+.roomCard .roomCode{font-size:2.05em;color:var(--sun)}
+.roomCard .stack{gap:.35em}.roomCard button{font-size:.84em;color:var(--ink)}
+.play.isReady{background:var(--mint)}
+.seatList{display:grid;gap:.35em}
+.seatList .rivalSeat{justify-content:flex-start;padding:.16em .7em .16em .35em;border-left:.4em solid var(--pilot);min-height:2.35em}
+.seatList .free{--pilot:#5b5973;background:#1c1a3326;color:#4c485f;padding-left:.7em}.seatList .free small{color:inherit}
+.lobbyStatus{text-align:center}
+#note:not(:empty){position:fixed;z-index:11;left:50%;top:26%;transform:translateX(-50%);max-width:92vw;padding:.55em 1.1em;text-align:center;background:var(--ink);color:var(--cream);border:.15em solid var(--sun);border-radius:.8em;pointer-events:none}
+@media(max-height:560px) and (orientation:landscape){
+ .mode-lobby .panel{width:min(96vw,44em);gap:.5em;padding:.8em 1em}
+ .mode-lobby .seatList{grid-template-columns:repeat(3,1fr)}
+ .mode-lobby .seatList .rivalSeat{flex-wrap:wrap;column-gap:.4em;font-size:.86em}
+}

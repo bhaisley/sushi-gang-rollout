@@ -6,11 +6,11 @@ const keyOf=el=>el?.dataset.id||el?.dataset.level
 const firstChoice={
  review:'filmPlay',home:'race',setup:'start',garage:'.chosen',pause:'resume',results:'restart',
  settings:'car0',trophies:'race',devices:'.mint',volume:'music',guest:'resume',
- online:'host',lobby:'.driver',help:'helpBack',arsenal:'learn',pitDevices:'device0'
+ online:'host',invited:'join',linking:'cancelLink',lobby:'.driver',help:'helpBack',arsenal:'learn',pitDevices:'device0'
 }
 const back={
  review:'backBoard',setup:'backSetup',garage:'garageBack',settings:'home',pause:'resume',guest:'resume',
- devices:'controlsBack',volume:'audioBack',trophies:'home',online:'home',
+ devices:'controlsBack',volume:'audioBack',trophies:'home',online:'home',invited:'home',linking:'cancelLink',
  help:'helpBack',arsenal:'learn',pitDevices:'pitBack',results:'home'
 }
 export function defaultId(screen){
