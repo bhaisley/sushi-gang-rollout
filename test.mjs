@@ -72,6 +72,8 @@ for(const k of Object.keys(base[0]))assert(new Set(base.map(v=>v[k])).size>=4)
 for(let c=0;c<6;c++)for(let m=0;m<6;m++)assert(Object.values(tuning(c,m)).every(k=>k>0&&Number.isFinite(k)))
 console.log('✓ 24 player/CPU lineups, all 36 driver and chassis pairings, six tuning curves')
 await import('./sky-test.mjs')
+await import('./course-test.mjs')
+await import('./online-test.mjs')
 const results=[]
 for(let i=0;i<6;i++){
  const first=start({players:1,assist:true,chars:[i],seed:0})

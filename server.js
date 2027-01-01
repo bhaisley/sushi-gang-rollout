@@ -4,7 +4,7 @@ import path from 'node:path'
 import os from 'node:os'
 import {randomBytes,randomInt} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
-import {selectCar,seat,hold,runCommand,snapshot,away,tick,createRoom} from './room.js'
+import {selectCar,seat,vacate,runCommand,snapshot,away,tick,createRoom} from './room.js'
 
 const root=fileURLToPath(new URL('./web/',import.meta.url))
 const port=Number(process.env.PORT||8766)
@@ -63,7 +63,7 @@ async function api(req,res,d,name){
  if(name==='rejoin')return reply(res,200,seat(r,i))
  if(name==='leave'){
   if(!i)closeRoom()
-  else{r.tokens[1]=null;r.ready=false;hold(r)}
+  else vacate(r,i)
   return reply(res,200,{})
  }
  if(name!=='sync')return fail('Unknown room action.',404)
@@ -86,7 +86,7 @@ async function serve(req,res){
   }
   const name=url.pathname==='/'?'index.html':url.pathname.slice(1)
   if(!/^[\w.\-/]+$/.test(name)||name.includes('..')||!fs.statSync(root+name,{throwIfNoEntry:false})?.isFile())return res.writeHead(404).end()
-  res.writeHead(200,{'Content-Type':({'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.mp3':'audio/mpeg'})[path.extname(name)]||'text/plain','Cache-Control':'no-cache'})
+  res.writeHead(200,{'Content-Type':({'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.webp':'image/webp','.mesh':'application/octet-stream','.svg':'image/svg+xml','.mp3':'audio/mpeg'})[path.extname(name)]||'text/plain','Cache-Control':'no-cache'})
   fs.createReadStream(root+name).pipe(res)
  }catch{reply(res,400,{error:'Could not read that message.'})}
 }

@@ -18,7 +18,8 @@ import * as input from './input.js'
 import {badges,accents,personality,icon} from './badges.js'
 import {logo} from './logo.js'
 import {createFullscreen} from './fullscreen.js'
-import {deployment} from './platform.js'
+import {deployment,broker} from './platform.js'
+import {hostOnline,joinOnline,cleanCode,codeLength} from './online.js'
 const {local,guest,hosted}=deployment(location)
 const $=s=>document.querySelector(s),menu=$('#menu'),hud=$('#hud')
 const types=['Tiny die-cast','Sports car','Monster truck','Race car','Rock crawler','Classic RC']
@@ -49,9 +50,11 @@ const title=t=>'<h2>'+t+'</h2>'
 function panel(...a){return '<section class="panel stack">'+a.join('')+'</section>'}
 const tab=(name,id,active)=>btn(name,id,active?'selected grow':'grow','aria-pressed="'+active+'"')
 const counter=(label,key,n,min,max)=>bar('<b>'+label+'</b>','<div class="counter">'+btn('−',key+'-','',n<=min?'disabled':'aria-label="Remove '+label+'"')+'<b>'+n+'</b>'+btn('+',key+'+','',n>=max?'disabled':'aria-label="Add '+label+'"')+'</div>')
-const humans=()=>net?2:cfg.players
+const humans=()=>net?.online?net.seats.reduce((n,s,i)=>s.here?i+1:n,1):net?2:cfg.players
+// Somebody else sits there, so their driver is taken.
+const occupied=k=>net.online?!!net.seats[k]?.here:k<2&&!!(net.i||net.joined)
 const level=()=>btn('Rivals · '+(cfg.expert?'Expert':'Family'),'level',cfg.expert?'hot small':'blue small')
-const people=()=>net?pill('PYH  ·  Two devices'):bar('<b>Players</b>','<div class="row seats">'+['one','two','three','four'].map((id,j)=>tab(j+1,id,cfg.players===j+1)).join('')+'</div>')
+const people=()=>net?pill(net.online?'Online room  ·  '+net.code:'PYH  ·  Two devices'):bar('<b>Players</b>','<div class="row seats">'+['one','two','three','four'].map((id,j)=>tab(j+1,id,cfg.players===j+1)).join('')+'</div>')
 const audioBtns=()=>row(btn(icon('music')+' Music '+(audio.music?'on':'off'),'music',audio.music?'mint':''),btn(icon('sound')+' Effects '+(audio.sound?'on':'off'),'effects',audio.sound?'mint':''))
 const controls=(i)=>row(btn(input.deviceName(i)+' ›','device'+i,'small grow'),input.device(i)===1?btn('Touch layout','map'+i,'blue touchSetup'):btn('Remap','map'+i,'small'))
 const garageRow=(i,buttons=true)=>{
@@ -63,7 +66,7 @@ function selectPet(i,c){
  const from=cfg.chars.indexOf(c),was=cfg.chars[i]
  if(c===was)return
  if(from>=0&&from!==i){
-    if(net&&from<2&&(net.i||net.joined))return toast(names[c]+' is already on the grid')
+    if(net&&occupied(from))return toast(names[c]+' is already on the grid')
     cfg.chars[from]=was
     if(cfg.models[from]===chassis[c])cfg.models[from]=chassis[was]
     if(cfg.paint[from]===playerColors[c])cfg.paint[from]=playerColors[was]
@@ -75,7 +78,7 @@ function selectPet(i,c){
 }
 function faceStrip(i,compact=false){
  return '<div class="faces'+(compact?' compact':'')+'">'+names.map((n,j)=>{
-    const k=cfg.chars.indexOf(j),taken=k!==i&&k!==-1&&k<humans()&&(!net||net.i||net.joined)
+    const k=cfg.chars.indexOf(j),taken=k!==i&&k!==-1&&k<humans()&&(!net||occupied(k))
     return btn(badges[j]+'<span>'+n+'</span>'+(taken?'<b>P'+(k+1)+'</b>':''),'pilot'+j,'face'+(cfg.chars[i]===j?' chosen':''),'style="--pilot:'+accents[j]+'" aria-label="'+n+' '+raceNumbers[j]+'" aria-pressed="'+(cfg.chars[i]===j)+'"'+(net&&taken?' disabled':''))
  }).join('')+'</div>'
 }
@@ -106,7 +109,8 @@ function home(){
  page('home','<section class="title stack">'+logo+
  row(btn(icon('race')+' Race '+icon('arrow'),'race','primary play'))+
  row(btn(icon('car')+' Garage','car0'),btn(icon('settings')+' Settings','settings'))+
- row(hosted?btn(icon('split')+' Split screen','split','dark'):btn(icon('link')+' Two devices · PYH','link','dark'),btn('How to play','help','dark'))+
+ (hosted?row(btn(icon('link')+' Play online','link','dark'),btn(icon('split')+' Split screen','split','dark'))+row(btn('How to play','help','dark')):
+ row(btn(icon('link')+' Two devices · PYH','link','dark'),btn('How to play','help','dark')))+
  '</section><div class="corner">'+audioBtns()+btn(cup+' Trophies','trophies')+displaySlot+'</div><div class="heroSelect">'+nameplate(0)+faceStrip(0,true)+'</div>',true)
 }
 function trophies(){
@@ -196,6 +200,7 @@ function setup(){
  stop%=stops.length
  if(previewKey!==key){
    const family=start({...raceConfig(),players:humans(),seed})
+   if(net?.online)for(let i=0;i<humans();i++)family.drivers[i].ai=!net.seats[i].here
    const sameLineup=g?.tour!==undefined&&g.cfg.course===family.cfg.course&&g.drivers.every((d,j)=>d.char===family.drivers[j].char&&d.model===family.drivers[j].model&&d.paint===family.drivers[j].paint)
    g=family
    previewKey=key;views=[0]
@@ -206,7 +211,7 @@ function setup(){
  const lineup='<div class="rivalList">'+icon('race')+'<b>'+rivals.length+' CPU</b>'+rivals.map(p=>'<span title="'+names[p.char]+' #'+raceNumbers[p.char]+'">'+badges[p.char]+'</span>').join('')+'<b>6 racers</b></div>'
  const tour='<aside class="courseGuide">'+bar(btn('‹','tourPrev','backStep','aria-label="Previous view"'),stack('<small>TRACK TOUR　0'+(stop+1)+' / 0'+stops.length+'</small>','<h3>'+stops[stop][0]+'</h3>','<p>'+stops[stop][1]+'</p>'),btn('›','tourNext','backStep','aria-label="Next view"'))+'</aside>'
  page('setup',panel(bar(title(cfg.event==='cup'?'Roll Cup':courseById(id).name),row(displaySlot,btn('Back','backSetup'))),courseCards(),people(),
- net?row(...[0,1].map(i=>pill(badges[cfg.chars[i]]+' P'+(i+1)+' · '+names[cfg.chars[i]],'gridName'))):playerGrid(),
+ net?row(...(net.online?net.seats.map((_,i)=>i).filter(i=>net.seats[i].here):[0,1]).map(i=>pill(badges[cfg.chars[i]]+' P'+(i+1)+' · '+names[cfg.chars[i]],'gridName'))):playerGrid(),
  lineup,sharedWarning(),
  bar(btn(cfg.assist?'Steering help · On':'Steering help · Off','assist',cfg.assist?'mint small':'small'),level(),counter('Laps','laps',cfg.laps,1,5)),
  btn(icon('race')+(cfg.event==='cup'?' Start cup ':' Start race ')+icon('arrow'),'start','primary play'))+tour,true)
@@ -252,9 +257,10 @@ function results(returning=false){
  const table=g.cfg.cup?cupTable(g.cfg.cup,list):null
  if(table&&!net?.i)cupRun=table.next||newCup()
  if(!returning){
-   lastAwards=net&&sessionStorage.rollAward===String(net.round)?[]:award(g,list,views)
-   if(table?.last&&(!net||sessionStorage.rollAward!==String(net.round)))awardCup(table.champion,views)
-   if(net)sessionStorage.rollAward=String(net.round)
+   const race=net&&(net.online?net.code:'')+String(net.round)
+   lastAwards=net&&sessionStorage.rollAward===race?[]:award(g,list,views)
+   if(table?.last&&(!net||sessionStorage.rollAward!==race))awardCup(table.champion,views)
+   if(net)sessionStorage.rollAward=race
  }
  const stamp=p=>p.ai?'CPU':'P'+(p.i+1)
  const winners=list.filter(d=>deadHeat(d,best)),shared=winners.length>1
@@ -316,7 +322,8 @@ canvas.addEventListener('webglcontextlost',()=>{
  input.stopHeld();audio.drive()
  if(review)review.command('freeze')
  if(screen==='play'&&!net)pause()
- if(net?.active&&!g.done){
+ if(net?.online)net.absent(true)
+ else if(net?.active&&!g.done){
    // Reuse the refresh handshake so either machine can stop the clock.
    net.graphicsHold=post('away',{token:net.token,round:net.round}).catch(()=>{})
  }
@@ -328,11 +335,12 @@ canvas.addEventListener('webglcontextrestored',()=>{
    restoreGraphics(screen==='review'?review.tick(0).g:screen==='results'?winnerView:g)
    input.stopHeld()
    if(screen==='play'&&!net)pause()
+   if(net?.online)net.absent(false)
    graphicsLost=false;hideAfterRender=true;frozen=true
    last=performance.now();animation=requestAnimationFrame(frame)
  }catch(error){
    console.error(error)
-   loading(net?'Graphics could not restart. Reload to rejoin PYH.':'Graphics could not restart. Reload the page to play.')
+   loading(net?'Graphics could not restart. Reload to rejoin '+(net.online?'the room.':'PYH.'):'Graphics could not restart. Reload the page to play.')
  }
 })
 function loading(text){
@@ -375,7 +383,7 @@ function resume(fresh=false){
  resetView()
  screen='play';menu.innerHTML='';menu.className='';if(!fresh)input.clear();last=performance.now()
  hud.innerHTML=views.map(i=>'<section class="view" id="v'+i+'"></section>').join('')
- huds=views.map(i=>createHUD($('#v'+i),g,i,touch(i),net?.i?btn('PYH','guestMenu'):btn('Ⅱ','pause','','aria-label="Pause"')))
+ huds=views.map(i=>createHUD($('#v'+i),g,i,touch(i),net?.i?btn(net.online?'Menu':'PYH','guestMenu'):btn('Ⅱ','pause','','aria-label="Pause"')))
  placeFullscreen()
  hudUpdate()
 }
@@ -443,6 +451,7 @@ function focusAfter(screenBefore,oldId){
 }
 function padMenu(key,which){
  if(screen==='staging')return
+ if(which&&!padMode&&screen==='online'){padMode=true;online()}
  padMode=true
  // Use the first controller that confirms on a fresh title screen. Saved
  // device assignments and other players' controllers always take precedence.
@@ -487,6 +496,7 @@ function leaveFocus(){
 window.addEventListener('blur',leaveFocus)
 window.addEventListener('focus',()=>input.focus(true))
 document.addEventListener('visibilitychange',()=>{
+ if(net?.online)net.absent(document.hidden)
  if(document.hidden)leaveFocus()
  else input.focus(true)
 })
@@ -519,10 +529,22 @@ function action(id){
  if(id==='pitBack')return net?.i&&!net.paused?action('guestMenu'):net?netPause():pause()
  if(id==='controlsBack'&&controlsBack==='pitDevices')return pitDevices()
  if(id==='resume'&&problem()!==undefined)return pitDevices()
- if(id==='host'||id==='join'||id==='rejoin')return connect(id)
+ if(id==='host'||id==='join'||id==='rejoin')return hosted?enterRoom(id):connect(id)
+ if(id==='cancelLink'){attempt++;return online()}
+ if(id.startsWith('type-'))return typeCode(id.slice(5))
  if(net){
+  if(id==='copyLink'||id==='shareLink')return invite(id==='shareLink')
+  if(net.online){
+   if(id==='resume'&&screen==='pause')return net.i?undefined:send('resume')
+   // A cup in progress survives a visit to the lobby.
+   if(id==='race'){stop=0;return net.i?undefined:setup()}
+   if(id==='restart'){
+    if(!net.host.canStart()){toast('Someone still has to press Ready');return send('lobby')}
+    return send('start',{...g.cfg,course:raceCourse(),cup:g.cfg.cup?cupRun||g.cfg.cup:null})
+   }
+  }
   if(id==='leave')return leave()
-  if(id==='guestMenu')return page('guest',panel(bar(title('PYH · Still playing'),displaySlot),missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Resume','resume'),btn('Leave room','leave')))
+  if(id==='guestMenu')return page('guest',panel(bar(title(net.online?'Still racing':'PYH · Still playing'),displaySlot),missingText(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Resume','resume'),btn('Leave room','leave')))
   if(screen==='guest'&&['music','effects'].includes(id)){audio.toggle(id);return action('guestMenu')}
   if(id==='ready'){
    if(input.unavailable(net.i)){controlsBack='lobby';toast('Reconnect a pad or choose a different device');return devices(net.i)}
@@ -614,7 +636,7 @@ function action(id){
    return
  }
  if(id==='music'||id==='effects'){audio.toggle(id);if(screen==='volume')return volume()}
- if(id==='link')return online()
+ if(id==='link'){trouble='';return online()}
  persist()
  if(screen==='settings')settings()
  else if(screen==='setup')setup()
@@ -666,6 +688,7 @@ onkeydown=e=>{
    else if(screen==='volume')action('audioBack')
    else if(screen==='help')action('helpBack')
    else if(screen==='arsenal')action('learn')
+   else if(screen==='linking')action('cancelLink')
    else if(net){if(screen==='lobby')leave();else if(!net.active)lobby()}else home()
  }
 }
@@ -717,12 +740,14 @@ function frame(now){
  const lockedAudio=!!audio.needsGesture()
  if(enable.hidden===lockedAudio)enable.hidden=!lockedAudio
  input.poll();input.navigate(screen==='play',padMenu,binding)
+ if(net?.online)net.run(performance.now())
  if(screen==='play'&&!missingPause&&problem()!==undefined){
    missingPause=true;input.stopHeld();pause()
  }
  if(screen==='play'&&!frozen){
   if(net)audio.drive([g.drivers[net.i]],g.count,!g.done&&g.count<=0)
   else update(dt)
+  if(net?.online){feedback();hudUpdate()}
  }
  if(screen==='review'&&review)reviewFrame(dt)
  else if(screen==='results'&&winnerView){
@@ -742,7 +767,7 @@ function frame(now){
  if(hideAfterRender&&screen!=='staging'){
    hideAfterRender=false;veil.hidden=true
    last=performance.now();frozen=false
-   if(net?.active)net.loaded=true
+   if(net?.active&&!net.loaded){net.loaded=true;net.arrived?.()}
  }
  animation=requestAnimationFrame(frame)
 }
@@ -758,9 +783,11 @@ async function post(name,data){
 // Request a hold before a deliberate refresh. The host also stops the
 // simulation after four seconds of silence if the Wi-Fi path fails outright.
 window.addEventListener('pagehide',()=>{
+ if(net?.online){net.giveBack();return net.i?net.absent(true):net.host.close()}
  if(net?.active&&!g.done)post('away',{token:net.token,round:net.round}).catch(()=>{})
 })
 window.addEventListener('pageshow',e=>{
+ if(e.persisted&&net?.online)return location.reload()
  if(e.persisted&&net)post('rejoin',{token:net.token}).catch(()=>{})
 })
 const loadout=i=>({paint:cfg.paint[i],model:cfg.models[i],char:cfg.chars[i]})
@@ -782,8 +809,8 @@ function forgetSeat(){
 }
 let connecting=false
 function online(){
- if(hosted)return home()
  if(net)return lobby()
+ if(hosted)return onlineMenu()
  page('online',panel(bar(title('Two devices'),btn('Back','home')),
   sessionStorage.rollSeat?btn('Rejoin PYH','rejoin','mint play'):'',
   local?'<p>Host on your Mac. Connect both devices to the same trusted Wi-Fi. Keep the join code between you.</p>':'<p>Ask the host for your private six-digit code.</p>',
@@ -791,7 +818,7 @@ function online(){
   '<input id="roomName" maxlength="8" value="PYH" aria-label="Room name"><input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Join code" aria-label="Join code">',btn('Join as Player 2','join','mint')))
 }
 async function connect(name){
- if(hosted||connecting||net)return
+ if(connecting||net)return
  connecting=true
  const host=name==='host',restore=name==='rejoin'
  try{
@@ -822,6 +849,7 @@ function roomAddress(){
  return '<div class="sub stack"><p>Open this address on the second device</p><strong>'+escapeHTML(net.url)+'</strong>'+bar('Private code','<h2>'+escapeHTML(net.code)+'</h2>')+'</div>'
 }
 function lobby(){
+ if(net.online)return onlineLobby()
  audio.theme(4)
  const i=net.i
  preview(i)
@@ -832,14 +860,19 @@ function lobby(){
  audioBtns()))
 }
 function leave(){
+ if(net?.online)return leaveRoom()
  const n=net;net=null
  if(n){forgetSeat();Object.assign(cfg,JSON.parse(n.before));post('leave',{token:n.token}).catch(()=>{})}
  previewKey='';home()
 }
-function send(action,cfg){net.commands.push({action,cfg})}
+function send(action,cfg){net.online?net.send(action,cfg):net.commands.push({action,cfg})}
 function netPause(){
  input.stopHeld()
  const waiting=!net.joined||net.away
+ if(net.online)return page('pause',panel(bar(title('Pit stop'),displaySlot),
+  net.i?'<p>'+(net.hidden?'The host’s game is in the background. The race waits for them.':'The host paused the race. It goes on when they resume.')+'</p>':
+  (net.hidden?'<p>The race stopped for everyone while this game was in the background.</p>':'')+btn('Resume','resume','primary')+row(btn('Restart','restart','grow'),btn('Choose drivers','lobby','grow')),
+  missingText(),runningOrder(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Leave room','leave')))
  page('pause',panel(bar(title('PYH · Pit stop'),displaySlot),
  net.i?'<p>Waiting for the host to resume.</p>':waiting?'<p>Player 2 is away. Rejoin PYH on the other device.</p>'+roomAddress():btn('Resume','resume','primary'),
  !net.i?(!waiting&&net.ready?btn('Restart','restart'):'')+btn('Choose drivers','lobby'):'',missingText(),waiting?'':runningOrder(),btn('Controls','pitDevices','blue'),audioBtns(),btn('Leave room','leave')))
@@ -926,6 +959,245 @@ async function exchange(n){
  setTimeout(()=>exchange(n),n.backoff||(live?Math.max(2,1000/35-performance.now()+now):170))
 }
 
-if(location.search.includes('check'))window.inspectGame=()=>({g,screen,scene:world(),metrics:metrics(),audio:audio.meters(),samples:film?.count})
-document.body.classList.toggle('reduced',limitedMotion());home();if(guest)online();animation=requestAnimationFrame(frame)
+// ---- Play online. online.js carries the messages, this part shows them. ----
+let attempt=0,trouble='',invited='',typed=''
+const note=$('#note')
+const reasons={
+ 'peer-unavailable':'No open room has that code. Check it, and ask the host to keep the game open.',
+ full:'That room is full. All four seats are taken.',
+ version:'This page and the host’s page have different versions. Both reload, then try again.',
+ blocked:'Could not connect. Some work, school and mobile networks block direct play. Try another network.',
+ 'browser-incompatible':'This browser cannot play online. Try a current Chrome, Edge, Firefox or Safari.',
+ moved:'Your seat is open in another tab.',
+ flood:'The host’s game closed the connection.',
+ closed:'The host closed the room. Thanks for racing!',
+ lost:'The connection to the host is gone. Try to rejoin.'
+}
+const reason=code=>Object.hasOwn(reasons,code)&&reasons[code]||'Could not reach the server that introduces players. Check your internet connection.'
+let pass=null
+try{pass=JSON.parse(sessionStorage.rollOnline||'null');if(pass)pass={code:cleanCode(pass.code),token:String(pass.token)}}catch{}
+const keepPass=p=>{pass=p;p?sessionStorage.rollOnline=JSON.stringify(p):sessionStorage.removeItem('rollOnline')}
+// An invitation sits after the #, which browsers never send to a web server.
+const readInvite=()=>{const code=cleanCode(/^#join=(\w+)$/.exec(location.hash)?.[1]||'');return hosted&&code.length===codeLength?code:''}
+const inviteLink=()=>location.origin+location.pathname+(broker(location)?location.search:'')+'#join='+net.code
+const privacy='<p class="fine">Playing online connects your browsers directly, so players in a room can see each other’s IP address. Public PeerJS and Google servers introduce you. Some strict networks cannot connect.</p>'
+function onlineMenu(){
+ preview();audio.theme(4)
+ const sorry=trouble?'<p class="lostPad" role="alert">'+trouble+'</p>':''
+ const again=pass?btn('Rejoin room '+pass.code,'rejoin','play isReady'):''
+ if(invited&&invited!==pass?.code)return page('invited',panel(bar(title('You’re invited!'),btn('Back','home')),sorry,
+  '<div class="roomCode" aria-label="Room code">'+invited+'</div>','<p>A friend wants to race you. You can still change your driver inside.</p>',
+  btn('Join the room','join','primary play'),btn('Create my own room','host'),privacy))
+ // The letter keys are for controllers. Everyone else can just type.
+ const keys=padMode?'<div class="codeKeys">'+[...'ABCDEFGHJKMNPQRSTUVWXYZ23456789','⌫'].map(k=>btn(k,'type-'+(k==='⌫'?'back':k),'small')).join('')+'</div>':''
+ page('online',panel(bar(title('Play online'),btn('Back','home')),sorry,again,
+  '<p>Race up to three friends, each on their own screen. One of you creates a room and shares the code.</p>',
+  btn(icon('race')+' Create a room','host','primary play'),
+  '<div class="joinRow"><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code" value="'+typed+'">'+btn('Join','join','mint')+'</div>',keys,privacy))
+}
+menu.addEventListener('input',e=>{
+ if(e.target.id!=='code'||!hosted)return
+ // Pasting the whole link works too.
+ typed=e.target.value=cleanCode(e.target.value.split('#join=').pop())
+})
+function typeCode(k){
+ typed=k==='back'?typed.slice(0,-1):cleanCode(typed+k)
+ online()
+}
+// A guest drives with the keys, pad and touch layout of Player 1 on this
+// device, whatever seat the room gave them. Changes stay with Player 1.
+const firstKeys=['KeyW','KeyS','KeyA','KeyD','Space','KeyE','KeyQ','KeyF','KeyC','KeyR','ShiftLeft','KeyG','KeyV']
+const mapsOf=(maps,a,b)=>Object.fromEntries(Object.entries(maps).filter(([k])=>k[0]===String(a)).map(([k,v])=>[b+k.slice(1),[...v]]))
+const mapsBut=(maps,a)=>Object.fromEntries(Object.entries(maps).filter(([k])=>k[0]!==String(a)))
+function borrowControls(i){
+ const {state}=input,own=structuredClone(state)
+ if(!i)return ()=>{}
+ state.device[i]=state.device[0]
+ state.maps={...mapsBut(own.maps,i),...mapsOf(own.maps,0,i)};state.maps[i+'/0']??=[...firstKeys]
+ state.touch={...own.touch,[i]:structuredClone(own.touch[0])}
+ const before=JSON.stringify(state)
+ return ()=>{
+  if(JSON.stringify(state)===before)return Object.assign(state,own)
+  const maps={...mapsBut(own.maps,0),...mapsOf(state.maps,i,0)}
+  if(String(maps['0/0'])===String(firstKeys))delete maps['0/0']
+  Object.assign(state,{device:[state.device[i],...own.device.slice(1)],maps,touch:{...own.touch,0:state.touch[i]}})
+  localStorage.rollingControls=JSON.stringify(state)
+ }
+}
+async function enterRoom(how){
+ if(net)return
+ const box=$('#code'),code=how==='rejoin'?pass?.code:screen==='invited'?invited:cleanCode(box?.value||typed)
+ if(how!=='host'&&code?.length!==codeLength){trouble='';toast('A room code has '+codeLength+' letters and numbers');return box?.focus()}
+ trouble='';const turn=++attempt
+ page('linking',panel(title(how==='host'?'Opening a room…':'Joining '+code+'…'),'<div class="linking" aria-hidden="true">'+badges[cfg.chars[0]]+'</div>',
+  '<p>'+(how==='host'?'Asking the PeerJS server for a free room.':'Looking for the host. This can take a few seconds.')+'</p>',btn('Cancel','cancelLink')))
+ try{
+  const where=broker(location),car=loadout(0),n={online:true,i:0,code,seats:[],before:JSON.stringify(cfg),active:false,paused:false,round:-1,loaded:false}
+  const early=[]
+  // Messages can arrive before the connection is handed over.
+  const on=Object.fromEntries(['welcome','room','race','news','finish','join','drop','leave','retry','gone','refused','trouble','step'].map(k=>[k,(...a)=>n.hear?n.hear[k]?.(...a):early.push([k,a])]))
+  const end=how==='host'?await hostOnline({car,where,on}):await joinOnline({code,token:how==='rejoin'?pass.token:undefined,car,where,on})
+  if(turn!==attempt||net){end.leave?.();end.close();return}
+  how==='host'?seatHost(n,end):seatGuest(n,end)
+  for(const [k,a] of early)n.hear[k]?.(...a)
+  if(screen==='linking')lobby()
+ }catch(e){
+  if(turn!==attempt)return
+  if(!e.code)console.error(e)
+  trouble=reason(e.code)
+  if(how==='rejoin'&&['peer-unavailable','full','version'].includes(e.code))keepPass(null)
+  online()
+ }
+}
+function seatIn(n){
+ net=n;typed='';note.textContent=''
+ if(invited||location.hash){invited='';history.replaceState(null,'',location.pathname+location.search)}
+ n.giveBack=borrowControls(n.i)
+ n.sent=loadout(n.i)
+ // One room update for both ends: seats, cars, pauses and the way back.
+ n.update=info=>{
+  const old=n.info||{seats:[]},seats=info.seats,mine=info.cars[n.i],told=n.hidden!==info.hidden
+  n.info=info;n.seats=seats;n.hidden=info.hidden;n.waiting=info.waiting
+  n.ready=n.i?!!seats[n.i]?.ready:n.host.canStart();n.joined=seats.some((s,i)=>i&&s.here);n.away=seats.some(s=>s.away)
+  // A choice on its way to the host stays on screen until it is answered.
+  const lost=info.cars.some((c,i)=>i!==n.i&&seats[i].here&&c.char===n.sent.char)
+  if(n.sentAt&&(matches(mine,n.sent)||lost||performance.now()-n.sentAt>2500)){
+   if(!matches(mine,n.sent)&&lost)toast(names[n.sent.char]+' was picked first')
+   n.sentAt=0
+  }
+  const cars=n.sentAt?info.cars.map((c,i)=>i===n.i?n.sent:c):info.cars
+  const moved=new Set(cars.map(c=>c.char)).size===4&&applyGrid(cars)
+  if(!n.sentAt)n.sent=loadout(n.i)
+  if(n.active&&!info.active){n.active=n.paused=false;previewKey='';hideAfterRender=true;if(screen!=='lobby')lobby();return}
+  if(n.active){
+   if(info.paused&&!n.paused&&!['results','review','staging'].includes(screen)){n.paused=true;netPause()}
+   else if(told&&info.paused&&screen==='pause')netPause()
+   else if(!info.paused&&n.paused){n.paused=false;if(screen==='pause')resume()}
+   return
+  }
+  const changed=JSON.stringify([old.seats,old.active])!==JSON.stringify([seats,info.active])
+  if(screen==='setup'&&!n.ready){toast(n.joined?'Wait until everyone is ready':'Your friend left');lobby()}
+  else if(screen==='lobby'&&(changed||moved))lobby()
+  else if(screen==='garage'&&moved)garage(n.i)
+  else if(screen==='setup'&&(moved||changed))setup()
+ }
+ // Runs every frame, and from a timer when this page draws slowly.
+ n.run=now=>{
+  n.ran=now
+  const car=loadout(n.i)
+  if(!n.active&&!matches(car,n.sent)){n.sent=car;n.sentAt=now;n.pick(car)}
+  n.turn(now,()=>{
+   if(screen!=='play'||frozen){return {}}
+   const u=input.read(n.i);input.clearTaps();return u
+  })
+  if(n.over&&n.active&&['play','guest','pause','pitDevices'].includes(screen)&&!frozen){n.over=false;n.paused=false;results()}
+  const gone=n.seats.findIndex(s=>s.away)
+  const text=n.lag?.()>(n.active?1500:3500)?'Reconnecting…':!n.active?'':n.waiting==='load'?'Waiting for everyone to reach the grid…':n.waiting==='lost'&&gone>0?'Waiting a moment for '+names[info(gone).char]+'…':''
+  if(note.textContent!==text)note.textContent=text
+ }
+ const info=i=>n.info.cars[i]
+ n.nameOf=i=>names[info(i)?.char]||'A friend'
+}
+// Show the loading card, then hand the finished course to the race.
+async function stage(n,cfg,ready){
+ Object.assign(n,{active:true,loaded:false,over:false,paused:false,round:n.nextRound})
+ const round=n.round
+ loading((cfg.cup?'Race '+(cfg.cup.race+1)+' of '+cupRaces+' · ':'Setting the grid · ')+courseById(cfg.course).name)
+ screen='staging';menu.replaceChildren();hud.innerHTML='';input.clear()
+ await Promise.all([loadScene(cfg.course),new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))])
+ if(net!==n||n.round!==round||!n.active)return
+ try{g=ready();views=[n.i];previewKey='';begin()}
+ catch(e){console.error(e);trouble='The course could not be built. Reload the page to race.';return leaveRoom(true)}
+ // Somebody may have paused while this device was still building.
+ if(n.info.active&&n.info.paused)n.update(n.info)
+}
+function seatHost(n,host){
+ Object.assign(n,{host,code:host.code,i:0})
+ seatIn(n)
+ n.pick=car=>host.select(car)
+ n.turn=(now,read)=>host.run(now,read)
+ n.arrived=()=>host.command('loaded')
+ n.send=(action,cfg)=>{
+  const fresh=host.command(action,cfg)
+  if(action==='start'&&fresh){n.nextRound=host.room.round;stage(n,host.game.cfg,()=>host.game)}
+  else if(action==='start')toast('Someone still has to press Ready')
+ }
+ n.absent=gone=>{if(gone&&n.active&&!host.game?.done){host.command('pause','hidden');n.run(performance.now())}}
+ n.quit=()=>host.close()
+ n.hear={room:n.update,step:game=>film?.record(game),finish:()=>n.over=true,
+  join:i=>toast(names[host.room.cars[i].char]+' is here!'),leave:i=>toast(n.nameOf(i)+' left'),drop:i=>toast(n.nameOf(i)+' lost the connection')}
+ n.update(host.info())
+}
+function seatGuest(n,guest){
+ Object.assign(n,{guest,i:guest.me.seat})
+ if(pass?.token!==guest.me.token)sessionStorage.removeItem('rollAward')
+ keepPass({code:n.code,token:guest.me.token})
+ seatIn(n)
+ n.pick=car=>guest.say({a:'car',car})
+ n.turn=(now,read)=>guest.run(now,read)
+ n.lag=()=>guest.linked?guest.lag:9999
+ n.arrived=()=>guest.loaded()
+ n.send=action=>guest.say({a:action})
+ n.absent=gone=>guest.say({a:gone?'away':'back'})
+ n.quit=()=>guest.leave()
+ const out=(code,keep)=>{if(!keep)keepPass(null);n.quit=()=>{};trouble=reason(code);leaveRoom(true)}
+ n.hear={room:n.update,news:game=>film?.record(game),finish:()=>n.over=true,
+  race(cfg,round){n.nextRound=round;stage(n,cfg,()=>guest.begin(cfg))},
+  // A seat can be given away during a long break. Then this is a new one.
+  welcome(me){
+   keepPass({code:n.code,token:me.token})
+   if(me.seat===n.i)return
+   n.giveBack();n.i=me.seat;n.giveBack=borrowControls(n.i);n.sent=loadout(n.i);n.sentAt=0
+   if(n.info)n.info={...n.info,seats:[]}
+  },
+  gone:code=>out(code,code==='lost'),refused:code=>out(code),
+  trouble(e){console.error(e);guest.leave();out('lost',true)}}
+ if(guest.state)n.update(guest.state)
+}
+function leaveRoom(stay){
+ const n=net;net=null
+ n.giveBack();n.quit()
+ if(!stay){keepPass(null);trouble=''}
+ Object.assign(cfg,JSON.parse(n.before))
+ note.textContent='';previewKey='';cupRun=null;veil.hidden=true;film=null;staging++
+ home();if(stay)online()
+}
+function onlineLobby(){
+ audio.theme(4)
+ const i=net.i,cars=net.info.cars,racing=net.info.active
+ preview(i)
+ const others=net.seats.map((s,j)=>{
+  if(j===i)return ''
+  if(!s.here)return '<div class="rivalSeat free"><b>P'+(j+1)+' · Free seat</b><small>CPU drives</small></div>'
+  return '<div class="rivalSeat" style="--pilot:'+accents[cars[j].char]+'">'+badges[cars[j].char]+'<b>P'+(j+1)+' · '+names[cars[j].char]+'</b><small>'+(!j?'Host':s.away?'Reconnecting…':s.ready?'Ready!':'Choosing…')+'</small></div>'
+ }).join('')
+ const waiting=net.seats.filter((s,j)=>j&&s.here&&!s.away&&!s.ready).length,cupOn=cfg.event==='cup'&&cupRun?.race
+ const go=i?btn(net.ready?'Ready · tap to change':'Ready!','ready',net.ready?'play isReady':'primary play'):
+  btn(cupOn?'Next cup race '+icon('arrow'):'Choose the course '+icon('arrow'),'race','primary play',net.ready?'':'disabled')
+ const status=racing?'A race is on. You are in the next one.':i?(net.ready?'The host picks the course and starts.':'Pick your driver, then press Ready.'):
+  waiting?'Waiting for '+(waiting===1?'one friend':waiting+' friends')+' to press Ready.':net.joined?'Everyone is ready!':'Send the link to your friends. They appear here.'
+ page('lobby',panel(bar(title('Online room'),btn('Leave','leave')),
+  '<div class="roomCard"><div><small>Room code</small><div class="roomCode">'+net.code+'</div></div><div class="stack">'+btn(icon('link')+' Copy link','copyLink','blue')+(navigator.share?btn('Share…','shareLink','small'):'')+'</div></div>',
+  garageRow(i),'<div class="seatList">'+others+'</div>','<p class="lobbyStatus" role="status">'+status+'</p>',go,audioBtns()))
+}
+async function invite(share){
+ const url=inviteLink()
+ try{
+  if(share)return await navigator.share({title:'Sushi Gang Rollout',text:'Race me! Room '+net.code,url})
+  await navigator.clipboard.writeText(url)
+ }catch(e){
+  if(share||e?.name==='AbortError')return
+  // Older browsers and plain http pages.
+  const box=document.createElement('textarea')
+  box.value=url;document.body.append(box);box.select()
+  const fine=document.execCommand('copy');box.remove()
+  if(!fine)return toast('Copy did not work. Share the code '+net.code)
+ }
+ toast('Link copied!')
+}
+setInterval(()=>{const now=performance.now();if(net?.online&&now-net.ran>28)net.run(now)},12)
+window.addEventListener('hashchange',()=>{invited=readInvite();if(invited&&!net&&screen!=='linking'&&screen!=='play')online()})
+
+if(location.search.includes('check'))window.inspectGame=()=>({g,screen,net,scene:world(),metrics:metrics(),audio:audio.meters(),samples:film?.count})
+document.body.classList.toggle('reduced',limitedMotion());home();invited=readInvite();if(guest||invited||hosted&&pass)online();animation=requestAnimationFrame(frame)
 
