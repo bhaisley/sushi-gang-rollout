@@ -2,13 +2,11 @@
 // before the grid appears, and every builder works without them: a missing
 // file leaves a plain sky or an empty plinth, never a broken race.
 import * as T from './vendor/three.module.js'
-const skies={market:['market-pano'],harbor:['harbor-pano'],peak:['peak-pano']}
-const props={
- counter:[],
- market:['dragon-bowl','octopus-stall','neon-tower'],
- harbor:['tuna','fishing-boat','lighthouse'],
- peak:['daruma','onsen-monkey','pagoda']
-}
+// List a course here to load files for it from scenery/, for example
+// props={harbor:['tuna']} for tuna.mesh and tuna.webp. All four courses draw
+// their own skies and props for now, so nothing extra is downloaded.
+const skies={}
+const props={}
 const images=new Map(),models=new Map(),waiting=new Map(),loaded=new Set()
 const base=new URL('./scenery/',import.meta.url)
 async function image(name){
