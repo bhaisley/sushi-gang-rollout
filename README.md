@@ -35,6 +35,10 @@ Pick a course card on the race setup screen and use the arrows beside the tour t
 | **Big Tuna Harbor** | Wharves, a crane loop, a fish-belt shortcut and a glass tunnel under the sea |
 | **Wasabi Peak** | A climb round the mountain, an ice cave, then big jumps down to the hot springs |
 
+| Neon Night Market | Big Tuna Harbor | Wasabi Peak |
+| --- | --- | --- |
+| ![Maki drives down a wet street of lantern-lit food stalls](evidence/market.jpg) | ![Maki drives through a glass tunnel past coral on the sea bed](evidence/harbor.jpg) | ![Maki races between cherry trees with snowy mountains behind](evidence/peak.jpg) |
+
 **Roll Cup** runs all four in that order. Places score 10, 7, 5, 3, 2 and 1 points, and the highest total takes the cup.
 
 Three moves are worth learning on any course. They need no extra buttons.
