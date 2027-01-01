@@ -1,0 +1,25 @@
+// The Roll Cup: all four courses back to back. Everything follows from the
+// points carried into a race and its finishing order, so the two ends of an
+// online room always agree and looking at the table twice changes nothing.
+import {courses} from './courses/index.js'
+import {placeNumber} from './sim.js'
+export const points=[10,7,5,3,2,1]
+export const cupRaces=courses.length
+export const newCup=()=>({race:0,points:[0,0,0,0,0,0]})
+export function cleanCup(cup){
+ if(!cup||!Number.isInteger(cup.race)||cup.race<0||cup.race>=cupRaces||!Array.isArray(cup.points)||cup.points.length!==6)return null
+ const most=points[0]*cup.race
+ return {race:cup.race,points:cup.points.map(n=>Number.isInteger(n)&&n>=0&&n<=most?n:0)}
+}
+export function cupTable(cup,list){
+ const gained=[0,0,0,0,0,0],total=[...cup.points],finish=[]
+ list.forEach((p,k)=>{
+  // Cars that share a place share its points.
+  gained[p.i]=points[placeNumber(list,k)-1]
+  total[p.i]+=gained[p.i];finish[p.i]=k
+ })
+ const order=[...list].sort((a,b)=>total[b.i]-total[a.i]||finish[a.i]-finish[b.i])
+ const last=cup.race===cupRaces-1
+ return {order,gained,total,last,champion:order[0],next:last?null:{race:cup.race+1,points:total}}
+}
+export const cupCourse=cup=>courses[cup.race]

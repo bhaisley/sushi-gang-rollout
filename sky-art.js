@@ -1,14 +1,13 @@
 import * as T from './vendor/three.module.js'
-import {buildVenue,animateVenue,focusVenue} from './sky-venue.js'
+import {sceneFor} from './scenes/index.js'
 import {routeSigns,changeLights} from './sky-signs.js'
-import {makeDish} from './sky-food.js'
-import {markers as M,LENGTH,frame,advance,cycle,clamp,gap,mix,inPipe,widthAt,boostStrips,jumps,hazards,swingAt,TRACK_CHUNKS,lowRoute,highRoute,CIRCLE,TAU,gridLane,smooth} from './sky-track.js'
+import {roadEffects,animateRoad} from './road-effects.js'
+import {markers as M,activeCourse,LENGTH,frame,advance,cycle,clamp,gap,mix,inPipe,widthAt,boostStrips,jumps,hazards,swingAt,TRACK_CHUNKS,lowRoute,highRoute,CIRCLE,gridLane,smooth} from './sky-track.js'
 import {Batch,sign,skyPlace,solidMaterial,surfaceMaterial,disposeTree,ink,navy,red,brass,lemon,cream,teal,pink} from './sky-paint.js'
 export {skyPlace}
 let current
 const plot=(p,x=0,y=0,z=0)=>[p.x+p.lx*x+p.ux*y+p.fx*z,p.y+p.ly*x+p.uy*y+p.fy*z,p.z+p.lz*x+p.uz*y+p.fz*z]
 const anchor=(p,x,y,z)=>{let a=plot(p,x,y,z);return {...p,x:a[0],y:a[1],z:a[2]}}
-const backdrop=0x493654
 
 // Long straight sections only need a few stations. Refine the glass flare at
 // both mouths of the tube, and use tight arc sampling on the loop and banks.
@@ -18,9 +17,9 @@ function stations(c,s1,s2){
  const result=[s1]
  for(let i=1;i<cuts.length;i++){
    const a=cuts[i-1],b=cuts[i]
-   let step=c.s===M.loop?1.31:c===lowRoute?2.96:2.38
-   if(tube)step=a>=M.pipe+16&&b<=M.out-16?35:.94
-   if(c.s===0||c.s===M.exit&&b<=M.fork-36)step=12
+   const straight=c.s===0||c.s===M.exit
+   let step=straight?(b<=M.fork-36?c.step:2.38):c.step||2.38
+   if(tube)step=a>=M.pipe+16&&b<=M.out-16?c.step||35:.94
    const n=Math.ceil((b-a)/step)
    for(let k=1;k<=n;k++)result.push(mix(a,b,k/n))
  }
@@ -58,7 +57,8 @@ function deliveryLanes(stage,marks){
  const ribs=new Batch(stage.root,stage.toy),filament=new Batch(stage.root,stage.glow)
  const span=(b,color,a,z,l,r,h=-.2)=>{
    const point=(s,v)=>plot(frame(s,false,v,h))
-   b.quad(color,point(a,l),point(z,l),point(z,r),point(a,r))
+   const rows=closed.filter(s=>s>=a&&s<=z)
+   for(let i=1;i<rows.length;i++)b.quad(color,point(rows[i-1],l),point(rows[i],l),point(rows[i],r),point(rows[i-1],r))
  }
  // Four uninterrupted steel extrusions and reflex stripes. The offset
  // windows keep the kitchen and its lanterns visible at every roll angle.
@@ -68,7 +68,7 @@ function deliveryLanes(stage,marks){
    span(filament,v<15?teal:brass,first,last,x-.22,x+.22,-.16)
    span(filament,0xa7e9ff,first,last,x+1.26,x+1.36,-.16)
  }
- const sections=16,n=40
+ const sections=Math.round((M.out-M.pipe-32)/19.56),n=40
  for(let i=0;i<=sections;i++){
    const s=mix(M.pipe+16,M.out-16,i/sections)
    if(s<first||s>=last&&i<sections||s>last)continue
@@ -120,7 +120,7 @@ function roadGeometry(stage,c,s1,s2){
     sides.quad(ink,plot(a,0,-1.36),plot(b,0,-1.36),plot(b),plot(a))
     sides.quad(d<0?red:brass,plot(a,d*.01,-1.17),plot(b,d*.01,-1.17),plot(b,d*.01,-.66),plot(a,d*.01,-.66))
     if(!tube){
-      const light=s<M.loop?lemon:s<M.exit?teal:s<M.fork?brass:branch?pink:s<M.join?lemon:s<M.out?teal:brass
+      const light=stage.scenery.edgeLight(s,branch,M)
       sides.quad(light,plot(a,d*.14,.065),plot(b,d*.14,.065),plot(b,0,.065),plot(a,0,.065))
       sides.quad(navy,plot(a,d*.11,-.42),plot(b,d*.11,-.42),plot(b,d*.11,.063),plot(a,d*.11,.063))
     }
@@ -136,7 +136,8 @@ function roadGeometry(stage,c,s1,s2){
  geo.setIndex(index);geo.computeBoundingSphere()
  const mesh=new T.Mesh(geo,tube?stage.pipe:branch?stage.short:stage.road)
  mesh.castShadow=!tube;mesh.receiveShadow=!tube;mesh.matrixAutoUpdate=false
- mesh.name=tube?'Delivery tube':branch?'Kitchen cut':'Counter conveyor'
+ mesh.name=tube?'Delivery tube':branch?'Short cut':'Main conveyor'
+ mesh.userData.course=true
  parent.add(mesh)
  if(!tube){
   const spacing=c===lowRoute?14:11
@@ -197,8 +198,9 @@ function roadMarkings(stage){
  paint.finish('Hand-painted lane graphics',false)
 }
 
-function portal(stage,s,label,color=red,width=12,branch=false){
- const p=frame(s,branch,0,s===0?-1.14:0)
+// look: {tint, split:[left,right], finish} picks the sign artwork.
+export function portal(stage,s,label,color=red,width=12,look={}){
+ const p=frame(s,false,0,s===0?-1.14:0)
  const top=new T.Group()
  const posts=[]
  stage.root.add(top)
@@ -220,42 +222,34 @@ function portal(stage,s,label,color=red,width=12,branch=false){
  b.box(color,0,8.22,0,width*2+3,.55,1.45)
  b.box(ink,0,9.1,0,width*1.52,3.22,1.3)
  b.finish(label+' portal')
- sign(top,anchor(p,0,8.74,-1.34),label,width*1.5,2.83)
+ sign(top,anchor(p,0,8.74,-1.34),label,width*1.5,2.83,look)
  stage.portals.push({s,p,top,posts})
 }
 function architecture(stage){
- portal(stage,0,'COUNTER ESCAPE',red)
- portal(stage,M.loop-14,'CONVEYOR LOOP',0x267fb8)
- portal(stage,M.fork-14,'← KITCHEN   /   DINING →',red,13)
- portal(stage,M.join+22,'RIDE THE WALLS',0x138bab,12)
- portal(stage,M.out+33,'TEA BAR',0x138bab,12)
- portal(stage,M.home+163,'LAST ORDER',red,12)
+ const scenery=stage.scenery
+ for(const gate of scenery.gates(M))portal(stage,...gate)
  for(const [j,[s,branch]] of hazards.entries()){
    const pivot=new T.Group();stage.root.add(pivot)
-   const dish=makeDish(['salmon','maki','shrimp','egg','roe','maki','tuna','shrimp'][j],.34,1)
-   dish.position.y=.93;pivot.add(dish)
-   const b=new Batch(pivot,stage.toy)
-   b.cyl(ink,0,.46,0,2.61,.86)
-   b.cyl(red,0,.53,0,2.66,.52)
-   b.box(lemon,0,.52,-2.61,1.2,.39,.14)
-   b.finish('Sliding sushi order')
+   scenery.hazard(stage,pivot,j,!!branch)
    stage.hazards.push({pivot,s,branch,j})
  }
 }
 export function buildSky(scene,g){
  disposeSky(scene)
- const stage=current={scene,root:new T.Group(),road:surfaceMaterial(),short:surfaceMaterial('cut'),rubber:surfaceMaterial('pipe'),
-  toy:solidMaterial(),glow:solidMaterial(true),hazards:[],portals:[]}
- stage.pipe=new T.MeshStandardMaterial({transparent:true,opacity:.25,roughness:.17,metalness:.13,color:0x91dcff,
+ const scenery=sceneFor(activeCourse.id),look=scenery.look
+ const stage=current={scene,scenery,root:new T.Group(),road:surfaceMaterial('road',look.road),short:surfaceMaterial('cut',look.short),rubber:surfaceMaterial('pipe',look.belt),
+  toy:solidMaterial(),glow:solidMaterial(true),hazards:[],portals:[],arrowBoards:[],updates:[],views:[]}
+ stage.pipe=new T.MeshStandardMaterial({transparent:true,opacity:.25,roughness:.17,metalness:.13,color:look.glass||0x91dcff,
   side:T.DoubleSide,depthWrite:false})
  stage.pipe.forceSinglePass=true;stage.pipe.userData.noShadow=true;stage.pipe.userData.tube=true
  scene.add(stage.root)
- scene.background=new T.Color(backdrop);scene.fog=new T.FogExp2(0xad8679,.00175)
+ scene.userData.look=look
+ scene.background=new T.Color(look.background);scene.fog=new T.FogExp2(...look.fog)
  for(const c of TRACK_CHUNKS){
    const count=Math.ceil(c.count/184)
    for(let j=0;j<count;j++)roadGeometry(stage,c,mix(c.s,c.end,j/count),mix(c.s,c.end,(j+1)/count))
  }
- roadMarkings(stage);architecture(stage);routeSigns(stage);buildVenue(stage)
+ roadMarkings(stage);roadEffects(stage);architecture(stage);routeSigns(stage);scenery.build(stage)
  skyUpdate(g,0)
 }
 export function disposeSky(scene){
@@ -265,7 +259,9 @@ export function disposeSky(scene){
 }
 export function skyUpdate(g,dt){
  if(!current||!g.sky)return
- animateVenue(current,g)
+ current.scenery.animate?.(current,g)
+ for(const update of current.updates)update(g.t,g)
+ animateRoad(current,g.t)
  changeLights(current,g)
  for(const {pivot,s,branch,j} of current.hazards){
    const p=frame(s,branch,swingAt(j,g.t))
@@ -275,9 +271,15 @@ export function skyUpdate(g,dt){
 }
 
 const cameras=new WeakMap()
+// Everything which depends on one camera: food culling, water, murk, skies.
+function view(stage,c,width,rescue=null){
+ c.far=stage.scenery.look.far;c.updateProjectionMatrix()
+ stage.scenery.focus?.(stage,c,width,rescue)
+ for(const see of stage.views)see(c,width)
+}
 export function focusDemo(c,width){
  if(!current)return
- focusVenue(current,c,width)
+ view(current,c,width)
  for(const {top,posts} of current.portals){
   top.position.set(0,0,0);top.visible=true
   for(const {o} of posts)o.visible=true
@@ -335,15 +337,7 @@ function keepClear(position,p,back){
   position.x+=a.lx*d;position.y+=a.ly*d;position.z+=a.lz*d
   position.addScaledVector(U,excess*.69)
  }
- // The downhill face of the conveyor loop stands immediately beside the
- // banked dining bridge. Lift along the bank while clearing its rollers.
- const bridge=smooth(1-Math.abs(m-M.city-167)/56)
- const dz=-11.44-16*(1-bridge)-position.z
- if(bridge&&dz>0){
-  position.z+=dz;position.y+=dz*(.27-U.z/U.y)
-  return true
- }
- return excess>0
+ return !!current?.scenery.camera?.(position,m,U,M)||excess>0
 }
 // The replay crane moves with the winner, then locks above the painted
 // line. In portrait, follow the ribbon up the screen to keep all lanes in.
@@ -406,7 +400,7 @@ export function skyCamera(c,p,g,dt,width,height,j=0){
  c.updateProjectionMatrix()
  if(current){
    current.time=g.t
-   focusVenue(current,c,width,p.dead?p:null)
+   view(current,c,width,p.dead?p:null)
    protectChase(current,p)
  }
 }

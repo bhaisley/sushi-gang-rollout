@@ -72,7 +72,7 @@ function makeStudio(renderer,night,bar) {
 
 // Capture each physical set once. Keep the actual curtains, counters, lights
 // and track. Omit drivers and moving orders from this static cubemap.
-function venueProbe(renderer,scene,large){
+function venueProbe(renderer,scene,large,look){
  const hidden=[],background=scene.background
  const generator=new T.PMREMGenerator(renderer)
  try{
@@ -80,9 +80,9 @@ function venueProbe(renderer,scene,large){
    if(o.visible&&(o.userData.gang||o.userData.effects||o.userData.owned||o.isInstancedMesh&&o.instanceMatrix.usage===T.DynamicDrawUsage)){o.visible=false;hidden.push(o)}
   })
   scene.background=scene.environment
-  const position=large?new T.Vector3(-8,76,-192):new T.Vector3(0,1.45,0)
-  const probe=generator.fromScene(scene,0,large?.4:.12,large?1050:160,{position,size:256})
-  probe.texture.name=large?'Counter Escape • local GGX':'Counter portrait • local GGX'
+  const position=large?new T.Vector3(...look.eye):new T.Vector3(0,1.45,0)
+  const probe=generator.fromScene(scene,0,large?.4:.12,large?look.far:160,{position,size:256})
+  probe.texture.name=large?look.id+' • local GGX':'Counter portrait • local GGX'
   return probe
  }finally{
   scene.background=background
@@ -188,6 +188,7 @@ const toon=`
      float thin=smoothstep(.38,.89,rim)*(.49+.73*cool);
      outgoingLight+=vec3(.088,.222,.382)*thin*(1.-.81*smoothstep(.39,.84,material.roughness));
     #endif
+    #ifdef INDOORS
     #ifdef LACQUER
      // Box-projected practical lights on the varnish. Intersect the mirror
      // ray with the actual ceiling diffuser plane, then broaden its footprint
@@ -205,6 +206,7 @@ const toon=`
       float lobe=coverage.x*coverage.y/(1.+.0041*spread*spread);
       outgoingLight+=vec3(6.79,6.95,7.17)*lobe*coat*(.041+.87*pow(rim,5.));
      }
+    #endif
     #endif
     float under=1.-smoothstep(-.65,.58,worldN.y);
     outgoingLight+=diffuseColor.rgb*under*(1.-metalnessFactor)*vec3(.15,.132,.16);
@@ -226,9 +228,10 @@ const toon=`
 const corrected=`
  uniform float localProjection;
  uniform highp samplerCube practicalMap;
+ uniform vec3 roomEye,roomMin,roomMax;
  vec3 roomReflection(vec3 direction,float roughness){
    #ifdef GRAND_COURSE
-    const vec3 c=vec3(-8.,76.,-192.),a=vec3(-307.,-58.,-551.),b=vec3(271.,165.,249.);
+    vec3 c=roomEye,a=roomMin,b=roomMax;
    #else
     const vec3 c=vec3(0.,1.45,0.),a=vec3(-20.,-.62,-11.),b=vec3(20.,8.8,11.);
    #endif
@@ -246,13 +249,13 @@ const corrected=`
     vec3 strip=textureLod(practicalMap,reflectVec,roughnessToMip(roughness)*.88).rgb;
     return mix(envMapColor.rgb,strip,localProjection*.29)*envMapIntensity;`)
 
-function materialHook(m,style,hasSurface,floatTargets,night,large,projection,race,pendant){
+function materialHook(m,style,hasSurface,floatTargets,night,large,projection,race,pendant,indoors){
  const orig=m.onBeforeCompile,cache=m.customProgramCacheKey
  const tag=cache.call(m)
  const road=style==='road',scenery=style==='scenery',paint=style==='paint',pet=hasSurface&&!paint
  m.onBeforeCompile=function(shader,renderer){
   orig.call(this,shader,renderer)
-  const defines=(hasSurface?'#define FINISHED_PART\n':'')+(large?'#define GRAND_COURSE\n':'')+
+  const defines=(hasSurface?'#define FINISHED_PART\n':'')+(large?'#define GRAND_COURSE\n':'')+(large&&indoors?'#define INDOORS\n':'')+
    (road?'#define COURSE_PAINT\n':'')+(paint?'#define LACQUER\n':'')+(pet?'#define CHARACTER\n':'')+
    (night&&(scenery||road)?'#define NEON_LIGHTS\n':'')
   shader.fragmentShader=defines+shader.fragmentShader
@@ -268,6 +271,7 @@ function materialHook(m,style,hasSurface,floatTargets,night,large,projection,rac
    `))
   if(projection){
    shader.uniforms.localProjection=projection;shader.uniforms.practicalMap=projection.practical
+   Object.assign(shader.uniforms,projection.room)
    shader.fragmentShader=shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>',corrected)
   }
   if(hasSurface){
@@ -304,7 +308,7 @@ function materialHook(m,style,hasSurface,floatTargets,night,large,projection,rac
      ${floatTargets?'gl_FragColor.a=clamp(material.roughness,.055,1.);':''}
     #endif`)
  }
- m.customProgramCacheKey=()=>[tag,'print',style,hasSurface,night,large,!!projection,!!pendant,!!m.userData.tube].join('|')
+ m.customProgramCacheKey=()=>[tag,'print',style,hasSurface,night,large,indoors,!!projection,!!pendant,!!m.userData.tube].join('|')
  m.needsUpdate=true
  return ()=>{m.onBeforeCompile=orig;m.customProgramCacheKey=cache}
 }
@@ -326,9 +330,10 @@ export function createSurfaces(renderer,floatTargets){
  function prepare(scene,night,mode,quality,linkMotion){
   const large=mode==='showcase'||mode==='orbit'||mode==='skyway'
   const studio=mode==='preview'||mode==='garage'
+  const look=large?scene.userData.look:null,indoors=!look||look.indoors!==false
   race=large?trackLighting(scene):null
   const pendant=large?paper.collect(scene,restored):null
-  const projection=floatTargets&&(studio||large)?{value:0}:null
+  const projection=floatTargets&&(studio||large)?{value:0,room:look?{roomEye:{value:new T.Vector3(...look.eye)},roomMin:{value:new T.Vector3(...look.min)},roomMax:{value:new T.Vector3(...look.max)}}:{}}:null
   originalEnv=scene.environment
   environmentIntensity=scene.environmentIntensity
   if(floatTargets){
@@ -341,8 +346,8 @@ export function createSurfaces(renderer,floatTargets){
   if(scene.fog){
    atmosphere=scene.fog.clone()
    if(scene.fog.isFogExp2){
-    scene.fog.density=large?.00175:studio?.023:night?.0098:.0078
-    if(large)scene.fog.color.setHex(0x9f787e)
+    scene.fog.density=large?look.fog[1]:studio?.023:night?.0098:.0078
+    if(large)scene.fog.color.setHex(look.fog[0])
    }
   }else{
    atmosphere=null
@@ -351,11 +356,11 @@ export function createSurfaces(renderer,floatTargets){
   const key=sun=scene.children.find(l=>l.isDirectionalLight&&l.castShadow)
   if(key){
    if(large){
-    key.color.setHex(0xffe7c9)
-    const center=new T.Vector3(-34,32,-155)
-    key.position.copy(key.position.clone().sub(key.target.position).normalize().multiplyScalar(645).add(center))
+    key.color.setHex(look.sun[0])
+    const center=new T.Vector3(...look.center),reach=look.reach
+    key.position.set(...look.sunFrom).normalize().multiplyScalar(645).add(center)
     key.target.position.copy(center);key.target.updateMatrixWorld()
-    Object.assign(key.shadow.camera,{left:-370,right:370,top:370,bottom:-370,near:5,far:1300})
+    Object.assign(key.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:5,far:1300})
     key.shadow.camera.updateProjectionMatrix()
    }
    if(studio){
@@ -381,16 +386,16 @@ export function createSurfaces(renderer,floatTargets){
    key.shadow.bias=large?-.000047:-.00017
    key.shadow.normalBias=large?.13:studio?.012:.044
    levels.push([key,key.intensity])
-   key.intensity=studio?2.58:large?2.73:night?2.64:3.06
+   key.intensity=studio?2.58:large?look.sun[1]:night?2.64:3.06
   }
   for(const light of scene.children){
    if(light.isHemisphereLight){
     levels.push([light,light.intensity])
     if(studio||large){
-     light.color.setHex(studio?0xfff3e5:0x87bdff)
-     light.groundColor.setHex(studio?0xd69473:0xd19293)
+     light.color.setHex(studio?0xfff3e5:look.sky[0])
+     light.groundColor.setHex(studio?0xd69473:look.sky[1])
     }
-    light.intensity=floatTargets?(studio?.76:large?.84:night?.57:.78):(night?1.52:2.05)
+    light.intensity=floatTargets?(studio?.76:large?look.sky[2]:night?.57:.78):(night?1.52:2.05)
    }
   }
   scene.traverse(o=>{
@@ -431,7 +436,7 @@ export function createSurfaces(renderer,floatTargets){
      m.normalScale.setScalar(road?.53:paint?.108:wood?.33:.19)
     }
     m.roughnessMap??=textures.rough
-    const undo=materialHook(m,style,!!o.geometry.attributes.surface,floatTargets,night,large,projection,race,pendant)
+    const undo=materialHook(m,style,!!o.geometry.attributes.surface,floatTargets,night,large,projection,race,pendant,indoors)
     if(base.isMeshStandardMaterial)restored.push(()=>{
      undo()
      m.normalMap=oldNormal;m.roughnessMap=oldRough;m.normalScale.copy(scale)
@@ -450,17 +455,17 @@ export function createSurfaces(renderer,floatTargets){
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.needsUpdate=true
   if(projection){
-   const name=studio?'portrait':'counter'
+   const name=studio?'portrait':look.id+(look.version||'')
    if(!probes.has(name)){
     const stage=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,count:2})
     renderer.setRenderTarget(stage)
     renderer.compile(scene,new T.PerspectiveCamera())
     renderer.setRenderTarget(null)
     stage.dispose()
-    probes.set(name,venueProbe(renderer,scene,large))
+    probes.set(name,venueProbe(renderer,scene,large,look))
    }
    scene.environment=probes.get(name).texture
-   scene.environmentIntensity=studio?.73:.77
+   scene.environmentIntensity=studio?.73:look.shine
    projection.value=1
    renderer.shadowMap.needsUpdate=true
   }

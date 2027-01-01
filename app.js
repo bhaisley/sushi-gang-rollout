@@ -1,11 +1,14 @@
 import {finishFilm,reviewPanel,reviewPlayer} from './finish.js'
 import {menuMove,focusMenu,backId} from './couch.js'
-import {start,step,names,cars,colors,ranking,placeNumber,deadHeat,course,traits,tuning,chassis,raceNumbers,playerColors,defaults,roster} from './sim.js'
+import {start,step,names,cars,colors,ranking,placeNumber,deadHeat,courses,traits,tuning,chassis,raceNumbers,playerColors,defaults,roster} from './sim.js'
 import {render,build,releaseScene,restoreGraphics,metrics,setQuality,setMotion,limitedMotion,resetView,cutReview,orbitGarage,resetOrbit} from './art.js'
 import {burst} from './lettering.js'
 import {LENGTH} from './sky-track.js'
-import {cup,award,cabinet,wins,placeSummary,elapsed} from './prizes.js'
-import {stops} from './tour.js'
+import {courseById} from './courses/index.js'
+import {loadScene,sceneReady} from './scene-assets.js'
+import {newCup,cupTable,cupCourse,cupRaces} from './cup.js'
+import {cup,award,awardCup,cabinet,wins,placeSummary,elapsed} from './prizes.js'
+import {stopsFor} from './tour.js'
 import {playback} from './playback.js'
 import {chips,explanations} from './power.js'
 import {special} from './sim.js'
@@ -21,7 +24,7 @@ const $=s=>document.querySelector(s),menu=$('#menu'),hud=$('#hud')
 const types=['Tiny die-cast','Sports car','Monster truck','Race car','Rock crawler','Classic RC']
 let saved={}
 try{saved=JSON.parse(localStorage.rollingGame||'{}')||{}}catch{}
-const cfg={players:saved.players||1,laps:saved.laps||1,assist:saved.assist??true,expert:saved.expert??false}
+const cfg={players:saved.players||1,laps:saved.laps||1,assist:saved.assist??true,expert:saved.expert??false,course:courseById(saved.course).id,event:saved.event==='cup'?'cup':'race'}
 cfg.chars=roster(saved.chars||defaults,4)
 cfg.models=cfg.chars.map((c,i)=>saved.models?.[i]??chassis[c])
 cfg.paint=cfg.chars.map((c,i)=>saved.paint?.[i]??playerColors[c])
@@ -30,7 +33,7 @@ let g,screen='home',views=[0],last=performance.now(),acc=0,garagePlayer=0,return
 let hideAfterRender=true,frozen=false,editingPlayer=0,missingPause=false
 let garageBack='home',controlsBack='settings',previewKey='',huds=[],seed=0,finalLap=false
 const pouring=new Set()
-let film=null,review=null,lastAwards=[]
+let film=null,review=null,lastAwards=[],cupRun=null,staging=0
 let quality=localStorage.rollingQuality||'auto'
 const qualities=['auto','high','balanced','low']
 const qualityNames=['Auto','High','Balanced','Fast']
@@ -170,12 +173,30 @@ function garage(i){
  bar('<p>'+personality[c]+'</p>',btn('Signature car','signature','small')) )+'<div class="turnplate">'+nameplate(i)+btn('↻  Rotate','orbit','dark small')+'</div>',true)
 }
 let stop=0
-function stageKey(){return ['grid',humans(),...cfg.chars,...cfg.models,...cfg.paint].join(',')}
+// Wait for a course's painted sky and props once, behind the loading veil.
+const attempted=new Set()
+function withScene(id,next){
+ const turn=++staging
+ if(sceneReady(id)||attempted.has(id))return next()
+ attempted.add(id)
+ loading('Driving to '+courseById(id).name+'…')
+ screen='staging';menu.replaceChildren();hud.innerHTML='';input.clear()
+ loadScene(id).then(()=>{if(turn===staging){hideAfterRender=true;next()}})
+}
+// The course on the card, or the next stop of a cup in progress.
+const raceCourse=()=>cfg.event==='cup'?cupCourse(cupRun||newCup()).id:cfg.course
+const raceConfig=()=>({...cfg,course:raceCourse(),cup:cfg.event==='cup'?cupRun||newCup():null})
+const courseCards=()=>'<div class="courses" role="group" aria-label="Course">'+courses.map(c=>btn('<img src="scenery/'+c.id+'-card.webp" alt="" loading="lazy"><b>'+c.name+'</b>','track'+c.id,'courseCard'+(cfg.event!=='cup'&&cfg.course===c.id?' chosen':''),'aria-pressed="'+(cfg.event!=='cup'&&cfg.course===c.id)+'"')).join('')+
+ btn(cup+'<b>Roll Cup</b><small>All '+cupRaces+' courses</small>','trackcup','courseCard cupCard'+(cfg.event==='cup'?' chosen':''),'aria-pressed="'+(cfg.event==='cup')+'"')+'</div>'
+function stageKey(){return ['grid',raceCourse(),humans(),...cfg.chars,...cfg.models,...cfg.paint].join(',')}
 function setup(){
- const key=stageKey()
+ const id=raceCourse()
+ if(!sceneReady(id)&&!attempted.has(id))return withScene(id,setup)
+ const key=stageKey(),stops=stopsFor(id)
+ stop%=stops.length
  if(previewKey!==key){
-   const family=start({...cfg,players:humans(),seed})
-   const sameLineup=g?.tour!==undefined&&g.drivers.every((d,j)=>d.char===family.drivers[j].char&&d.model===family.drivers[j].model&&d.paint===family.drivers[j].paint)
+   const family=start({...raceConfig(),players:humans(),seed})
+   const sameLineup=g?.tour!==undefined&&g.cfg.course===family.cfg.course&&g.drivers.every((d,j)=>d.char===family.drivers[j].char&&d.model===family.drivers[j].model&&d.paint===family.drivers[j].paint)
    g=family
    previewKey=key;views=[0]
    if(!sameLineup)build(g)
@@ -183,12 +204,12 @@ function setup(){
  if(g.tour!==stop){g.tour=stop;resetView()}
  const rivals=g.drivers.filter(p=>p.ai)
  const lineup='<div class="rivalList">'+icon('race')+'<b>'+rivals.length+' CPU</b>'+rivals.map(p=>'<span title="'+names[p.char]+' #'+raceNumbers[p.char]+'">'+badges[p.char]+'</span>').join('')+'<b>6 racers</b></div>'
- const tour='<aside class="courseGuide">'+bar(btn('‹','tourPrev','backStep','aria-label="Previous view"'),stack('<small>TRACK TOUR　0'+(stop+1)+' / 05</small>','<h3>'+stops[stop][0]+'</h3>','<p>'+stops[stop][1]+'</p>'),btn('›','tourNext','backStep','aria-label="Next view"'))+'</aside>'
- page('setup',panel(bar(title(course),row(displaySlot,btn('Back','backSetup'))),people(),
+ const tour='<aside class="courseGuide">'+bar(btn('‹','tourPrev','backStep','aria-label="Previous view"'),stack('<small>TRACK TOUR　0'+(stop+1)+' / 0'+stops.length+'</small>','<h3>'+stops[stop][0]+'</h3>','<p>'+stops[stop][1]+'</p>'),btn('›','tourNext','backStep','aria-label="Next view"'))+'</aside>'
+ page('setup',panel(bar(title(cfg.event==='cup'?'Roll Cup':courseById(id).name),row(displaySlot,btn('Back','backSetup'))),courseCards(),people(),
  net?row(...[0,1].map(i=>pill(badges[cfg.chars[i]]+' P'+(i+1)+' · '+names[cfg.chars[i]],'gridName'))):playerGrid(),
  lineup,sharedWarning(),
  bar(btn(cfg.assist?'Steering help · On':'Steering help · Off','assist',cfg.assist?'mint small':'small'),level(),counter('Laps','laps',cfg.laps,1,5)),
- btn(icon('race')+' Start race '+icon('arrow'),'start','primary play'))+tour,true)
+ btn(icon('race')+(cfg.event==='cup'?' Start cup ':' Start race ')+icon('arrow'),'start','primary play'))+tour,true)
 }
 function runningOrder(){
  if(!g||g.preview||!g.drivers?.length)return ''
@@ -204,8 +225,14 @@ function pause(){
  if(net){if(!net.i)send('pause');else action('guestMenu');return}
  page('pause',panel(bar(title('Pit stop'),btn('Resume','resume','primary')),missingText(),runningOrder(),row(btn('Restart','restart','grow'),btn('Controls','pitDevices','blue grow')),audioBtns(),row(btn('Volume','volume','grow'),displaySlot),btn('How to play','help'),btn('Main menu','home')))
 }
+const moves=[
+ ['Drift','Tap Brake while you steer at speed, then keep steering. Straighten up when the sparks turn blue or pink for a free boost.'],
+ ['Air spin','Press Roll Check in the air after a ramp. Land before the spin runs out and the road gives you a boost.'],
+ ['Rocket start','Press Gas just before GO!, not earlier, for a flying start.']
+]
 function help(){
  page('help',panel(title('How to play'),...Array.from({length:humans()},(_,i)=>'<div class="sub stack"><b>P'+(i+1)+' · '+input.deviceName(i)+'</b><p>'+(input.device(i)===1?'Open Touch layout in Settings to swap buttons. Hold Brake to reverse.':input.actions.map((a,j)=>input.labels[j]+' <strong>'+escapeHTML(input.button(i,a))+'</strong>').join('　'))+'</p></div>'),
+ '<div class="moves">'+moves.map(([name,text])=>'<div class="sub"><b>'+name+'</b><p>'+text+'</p></div>').join('')+'</div>',
  '<p>Roll Check beside a rival to shove them. Brace when they attack to bounce them back. Boost to dodge. Tap or hold Shoot. Three hits pop a car. Every pop you earn readies one special attack. Grab gifts on the move for extra pieces. Choose Combo to use all your pieces at once.</p>',
  row(btn('Meet the specials','arsenal','blue grow'),btn('Got it','helpBack','primary grow'))))
 }
@@ -215,23 +242,31 @@ function arsenal(){
   '<p>Each pop charges one attack. Grab extra pieces while moving, then switch on Combo to launch them together.</p>'))
 }
 let winnerView=null
+function cupBoard(table){
+ return '<div class="cupBoard"><div class="bar"><b>'+cup+' Roll Cup</b><small>'+(table.last?'Final standings':'After race '+table.next.race+' of '+cupRaces)+'</small></div><ol>'+
+  table.order.map(p=>'<li class="'+(views.includes(p.i)?'mine':'')+'" style="--pilot:'+accents[p.char]+'">'+badges[p.char]+'<b>'+table.total[p.i]+'</b><small>+'+table.gained[p.i]+'</small></li>').join('')+'</ol></div>'
+}
 function results(returning=false){
  input.stopHeld()
  const list=ranking(g),best=list[0]
+ const table=g.cfg.cup?cupTable(g.cfg.cup,list):null
+ if(table&&!net?.i)cupRun=table.next||newCup()
  if(!returning){
    lastAwards=net&&sessionStorage.rollAward===String(net.round)?[]:award(g,list,views)
+   if(table?.last&&(!net||sessionStorage.rollAward!==String(net.round)))awardCup(table.champion,views)
    if(net)sessionStorage.rollAward=String(net.round)
  }
  const stamp=p=>p.ai?'CPU':'P'+(p.i+1)
  const winners=list.filter(d=>deadHeat(d,best)),shared=winners.length>1
  const previewCar=p=>start({preview:true,paint:[p.paint],models:[p.model],chars:[p.char]})
- winnerView=previewCar(best)
- for(const p of winners.slice(1)){
+ const star=table?.last?table.champion:best
+ winnerView=previewCar(star)
+ for(const p of table?.last?[]:winners.slice(1)){
    const d=previewCar(p).drivers[0]
    d.i=winnerView.drivers.length
    winnerView.drivers.push(d)
  }
- winnerView.win=true;winnerView.winners=winners;winnerView.showing=0;winnerView.since=performance.now()
+ winnerView.win=true;winnerView.winners=table?.last?[star]:winners;winnerView.showing=0;winnerView.since=performance.now()
  previewKey='';build(winnerView);audio.theme(1);if(!returning)audio.cue('finish')
  const prize=shared?winners.map(d=>badges[d.char]).join(''):views.includes(best.i)?wins(best.char):stamp(best)
  const rows=list.map((p,i)=>{
@@ -242,12 +277,16 @@ function results(returning=false){
  })
  const improved=lastAwards.filter(x=>x.improved).map(x=>names[g.drivers[x.i].char]+' '+x.mark.toFixed(2)+' s')
  const summary=g.changes+(g.changes===1?' lead change · ':' lead changes · ')+g.cfg.laps+(g.cfg.laps===1?' lap':' laps')
- page('results',panel(bar(title(shared?'Tie for first!':names[best.char]+' wins!'),'<div class="wreath">'+cup+prize+'</div>'),
+ const heading=table?.last?names[star.char]+' wins the cup!':shared?'Tie for first!':names[best.char]+' wins!'
+ const again=table?table.last?btn('New cup','restart','primary'):btn('Next · '+cupCourse(table.next).name+' '+icon('arrow'),'restart','primary'):btn('Race again','restart','primary')
+ page('results',panel(bar(title(heading),'<div class="wreath">'+cup+prize+'</div>'),
+ table?cupBoard(table):'',
  '<table class="standings"><thead><tr><th>Place</th><th>Driver</th><th>Time</th><th>Shots</th><th>Hits</th><th>Pops</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>',
  (improved.length?'<div class="newTime">New best · '+improved.join(' • ')+'</div>':'')+
  (film?.ready?'<div class="recap"><small>'+summary+'</small>'+btn('▷ Finish replay','replay','mint')+'</div>':pill(summary)),
- net?.i?row('Waiting for host',btn('Leave','leave')):row(btn('Race again','restart','primary'),btn(net?'Room':'Main menu','home')))+
- '<div class="champion">'+burst('やった！','YATTA!','win')+cup+'<span id="champName">'+stamp(best)+' · '+names[best.char]+'</span></div>',true)
+ net?.i?row('Waiting for host',btn('Leave','leave')):row(again,btn(net?'Room':'Main menu','home')))+
+ '<div class="champion">'+burst('やった！','YATTA!','win')+cup+'<span id="champName">'+stamp(star)+' · '+names[star.char]+'</span></div>',true)
+ if(table?.next)loadScene(cupCourse(table.next).id)
 }
 function watchFinish(){
  if(screen!=='results'||!film?.ready)return
@@ -300,13 +339,16 @@ function loading(text){
  veil.hidden=false;veil.querySelector('span').textContent=text
 }
 function run(){
- if(net){send('start',{...cfg});return}
+ if(net){send('start',raceConfig());return}
  persist();cfg.seed=seed++%6
- loading('Setting the grid · '+course)
+ if(cfg.event==='cup')cupRun??=newCup()
+ const race=raceConfig()
+ if(!sceneReady(race.course)&&!attempted.has(race.course))return withScene(race.course,run)
+ loading((race.cup?'Race '+(race.cup.race+1)+' of '+cupRaces+' · ':'Setting the grid · ')+courseById(race.course).name)
  screen='staging';menu.replaceChildren();input.clear()
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
    const reuse=previewKey===stageKey()
-   g=start(cfg)
+   g=start(race)
    views=Array.from({length:g.cfg.players},(_,i)=>i)
    previewKey='';begin(reuse)
  }))
@@ -316,7 +358,7 @@ function begin(reuse=false){
  latest=0;acc=0;finalLap=false;winnerView=null;pouring.clear()
  frozen=true;hideAfterRender=true
  if(!reuse)build(g)
- audio.theme(3);resume(true)
+ audio.race(g.cfg.course);resume(true)
 }
 // Share one switch at the upper right, even when two players change
 // between side-by-side and stacked views during a fullscreen transition.
@@ -491,13 +533,19 @@ function action(id){
   if(id==='home'||id==='lobby')return net.active?send('lobby'):lobby()
   if(id==='backSetup')return net.active?send('resume'):lobby()
   if(id==='garageBack'||id==='settings')return lobby()
-  if(id==='restart')return net.ready&&net.joined&&!net.away?send('start',g.cfg):send('lobby')
+  if(id==='restart')return net.ready&&net.joined&&!net.away?send('start',{...g.cfg,course:raceCourse(),cup:g.cfg.cup?cupRun||g.cfg.cup:null}):send('lobby')
  }
  if(id==='split'&&hosted){cfg.players=Math.max(2,cfg.players);stop=0;return setup()}
- if(id==='race'){stop=0;return setup()}
+ if(id==='race'){stop=0;cupRun=null;return setup()}
+ if(id.startsWith('track')){
+  const pick=id.slice(5)
+  cfg.event=pick==='cup'?'cup':'race';cupRun=null;stop=0
+  if(pick!=='cup')cfg.course=courseById(pick).id
+  persist();return setup()
+ }
  if(id==='trophies')return trophies()
- if(id==='tourNext'||id==='tourPrev'){stop=(stop+(id==='tourNext'?1:4))%5;return setup()}
- if(id==='home'){previewKey='';return home()}
+ if(id==='tourNext'||id==='tourPrev'){const n=stopsFor(raceCourse()).length;stop=(stop+(id==='tourNext'?1:n-1))%n;return setup()}
+ if(id==='home'){previewKey='';cupRun=null;return home()}
  if(id==='pause')return pause()
  if(id==='resume')return resume()
  if(id==='help'){returnTo=screen;return help()}
@@ -838,7 +886,7 @@ async function exchange(n){
       if(fresh){
         loading('Both drivers on the grid · PYH');input.clear()
         screen='staging'
-        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+        await Promise.all([loadScene(r.cfg.course),new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))])
         if(net!==n)return
       }
       applyGrid(r.cars)
