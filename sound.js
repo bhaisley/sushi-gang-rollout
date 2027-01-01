@@ -1,7 +1,7 @@
 // Playback is unlocked synchronously in the first click or key gesture.
 let bank,moves,stem,popClip,ctx,musicBus,fx,master,loop,room=4,playing=-1,serial=0,lastCount=0
 // Garage, podium, final dash, race and title, all original local ACE cues.
-const themes=['crown','victory','express','welcome','sprint'],gain=[.65,.67,.72,.68,.68],cache={}
+const themes=['crown','victory','express','welcome','sprint','market-theme','harbor-theme','peak-theme'],gain=[.65,.67,.72,.68,.68,.56,.6,.61],cache={}
 export let music=localStorage.rollingMusic!=='off',sound=localStorage.rollingFx!=='off'
 export const levels={music:.68,effects:.83}
 try{
@@ -22,7 +22,7 @@ function bus(parent,vol=1){
 // Match the downbeats of each original master, then blend a short pickup
 // directly into the end of the decoded buffer. One source loops sample-accurately
 // even if a device throttles animation callbacks.
-const loops=[[1.278,30.941],[13.565,32.765],[2.396,36.666],[5.984,47.219],[0.878,63.489]]
+const loops=[[1.278,30.941],[13.565,32.765],[2.396,36.666],[5.984,47.219],[0.878,63.489],[10.832,81.774],[3.988,54.69],[15.482,72.695]]
 const prepared=new WeakSet()
 function join(buf,n){
  if(prepared.has(buf))return
@@ -80,11 +80,16 @@ export async function theme(n){
  join(buf,n)
  loop=play(buf,stem,1,true,n===3?3.15:0,n);playing=n
  // Keep just the current cue and the most likely next cue in memory.
- for(const name of themes)if(name!==themes[n]&&name!==themes[n>2?2:4])delete cache[name]
+ for(const name of themes)if(name!==themes[n]&&name!==themes[n>2?2:4]&&name!==upcoming)delete cache[name]
 }
-// Two tunes alternate through the cup, so neighbouring courses never sound alike.
-const raceThemes={market:4,peak:4}
+const raceThemes={market:5,harbor:6,peak:7}
 export const race=course=>theme(raceThemes[course]??3)
+// Fetch the next race's tune while somebody is still reading the menu.
+let upcoming=''
+export function prepare(course){
+ if(!ctx||!music)return
+ upcoming=themes[raceThemes[course]??3];load(upcoming).catch(()=>{delete cache[upcoming]})
+}
 export function toggle(k){
  unlock()
  if(k==='music'){music=!music;localStorage.rollingMusic=music?'on':'off';musicBus.gain.setTargetAtTime(music?levels.music:0,ctx.currentTime,.02)}
