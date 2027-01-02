@@ -527,7 +527,7 @@ main.mode-review:not(:empty){justify-content:space-between;background:transparen
 @media(max-width:620px){.moves{grid-template-columns:1fr}.courses{grid-template-columns:none;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:27%;overflow-x:auto;scrollbar-width:none;padding:.25em;margin:-.25em;flex:none}.mode-garage .face{flex-direction:column;padding:0 0 .1em}.mode-garage .face .portrait{width:2.3em}}
 /* Start and the next race stay in reach however long the panel grows. */
 .mode-setup .panel{gap:.62em}.mode-setup .panel>.play{position:sticky;bottom:-.35em;z-index:2;flex:none}
-.mode-results .panel:has(.cupBoard){gap:.5em}
+.mode-results .panel:has(.cupBoard){gap:.5em}.mode-results .panel>.row:last-child{position:sticky;bottom:-.3em;flex:none}
 .mode-results .panel:has(.cupBoard) .standings td{padding:.03em .1em}
 .mode-results .panel:has(.cupBoard) .standings .portrait{width:1.9em;height:1.9em}
 /* Online rooms: the code, the seats and what everyone is waiting for. */
