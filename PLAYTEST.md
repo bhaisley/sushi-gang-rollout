@@ -5,6 +5,7 @@
 - Balance was tuned by simulation. In 256 one-lap races per speed class with shuffled grids, 32 on each course, the ten drivers' average places ran from about 4.5 to 6.4. Before tuning, one driver averaged above 7.
 - A scripted player that steers well and uses every move finished first or second on average in Family and fourth to sixth in Expert, over 12 races on each of the courses tried.
 - Drawing calls for ten cars stay near those for six before, because only the nearest cars cast detailed shadows. The newest courses draw up to about 1.2 million triangles in the busiest views.
+- Each of the four newest courses loads its own song in the browser with the intended loop points. An audio model listened to the takes and the loop seams. Nobody has checked the mix against engine sounds by ear.
 - The older notes further down were measured with six racers and are kept for comparison.
 
 ## Courses, cups and online play
