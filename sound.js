@@ -149,7 +149,7 @@ export function drive(drivers=[],count=-2,active=false){
    if(gear!==m.gear){m.shifts++;m.change=t;cue('shift',.55);m.gear=gear}
   }
   const cut=Math.max(0,1-(t-m.change)/.146)
-  const floating=p.h>.32,mult=[1.16,1,.76,1.26,.83,1.31][p.model]
+  const floating=p.h>.32,mult=[1.16,1,.76,1.26,.83,1.31,1.1,.94,.72,1.05][p.model]
   const rpm=(.34+speed/limits[gear]*1.02+load*.23+(floating?.14:0)-cut*.182+.019*Math.sin(t*18+j))*mult
   control(m.volume.gain,drivers.length>2?.41:drivers.length>1?.63:.89,.055)
   control(m.pan.pan,drivers.length>1?(j%2?.38:-.38):0)
