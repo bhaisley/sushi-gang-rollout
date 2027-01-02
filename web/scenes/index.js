@@ -4,5 +4,6 @@ import * as counter from './counter.js'
 import * as market from './market.js'
 import * as harbor from './harbor.js'
 import * as peak from './peak.js'
-const scenes={counter,market,harbor,peak}
+import * as canyon from './canyon.js'
+const scenes={counter,market,harbor,peak,canyon}
 export const sceneFor=id=>scenes[id]||counter
