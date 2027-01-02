@@ -69,8 +69,8 @@ function prefabs(r,p,seat,scale){
 }
 export function makeCar(parent,p){
  const r=rig(p),id=r.id
- const seat=r.deck+[.63,.648,.695,.661,.662,.636][r.m]-(id===5?.139:0)
- const scale=[.952,.999,1.079,.965,1.024,.947][r.m]
+ const seat=r.deck+[.63,.648,.695,.661,.662,.636,.66,.655,.645,.652][r.m]-(id===5?.139:0)
+ const scale=[.952,.999,1.079,.965,1.024,.947,1.01,.987,.967,.985][r.m]
  const m=group(parent),high=group(m),coarse=group(m),rolling=group(m),b=group(rolling)
  const proto=prefabs(r,p,seat,scale),lamp=proto.lamp.clone(),shell=proto.body.clone(),far=proto.far.clone()
  m.add(far)
@@ -164,7 +164,7 @@ export function animateCar(m,p,t,dt,{show=false,ground=0,height=p.y||0,time=t,le
  b.rotation.x=(p.braking?.021:0)-(p.boost?.022:0)-recoil*.012
  // Tilt around the sprung mass. Budget the combined roll, pitch and
  // bump-travel at the lowest corner so a hard landing cannot bury a wheel.
- const limit=[.058,.058,.078,.056,.069,.066][u.rig.m]
+ const limit=[.058,.058,.078,.056,.069,.066,.06,.066,.055,.063][u.rig.m]
  const travel=max(0,-b.position.y)+abs(b.rotation.z)*u.rig.X+abs(b.rotation.x)*u.rig.F+squeeze*r*2
  const gain=travel>limit?limit/travel:1
  b.position.y*=gain;b.rotation.z*=gain;b.rotation.x*=gain

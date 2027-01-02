@@ -262,8 +262,9 @@ function displayCamera(c,p,g,w,h,t,show){
  // portrait canvases and turn the toy in place, clear of the lanterns.
  const angle=garage?.54:win?.43+(reduced?0:.34*Math.sin(t*.93)):.69+(reduced?0:.105*Math.sin(t*.7))
  const truck=p.model===2||p.model===4
- const distance=truck?8.7:7.94,y=truck?1.77:1.4
- const bodyRoom=p.model===3?1.147:p.model===2?1.124:p.model>=2?1.085:1
+ const tall=p.model===6||p.model===9
+ const distance=truck?8.7:7.94,y=truck?1.77:tall?1.53:1.4
+ const bodyRoom=[1,1,1.124,1.147,1.085,1.085,1.085,1.106,1.113,1.099][p.model]??1
  const magnify=vertical?Math.max(garage||win?1.92:1.48,.97/ratio)*bodyRoom:Math.max(1,(garage?1.72:win?1.76:1.56)*bodyRoom/ratio)
  const offsetY=vertical?(garage||win?.302:.117):garage?.073:.134
  c.position.set(distance*Math.sin(angle),y+distance*(garage?.357:.279),distance*Math.cos(angle))
