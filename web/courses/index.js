@@ -3,5 +3,6 @@ import counter from './counter.js'
 import market from './market.js'
 import harbor from './harbor.js'
 import peak from './peak.js'
-export const courses=[counter,market,harbor,peak]
+import moon from './moon.js'
+export const courses=[counter,market,harbor,peak,moon]
 export const courseById=id=>courses.find(c=>c.id===id)||courses[0]
