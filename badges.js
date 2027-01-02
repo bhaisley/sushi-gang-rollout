@@ -54,7 +54,47 @@ const same=path('M29 45Q24 20 6 15Q30 3 52 17C89 7 107 52 85 68L70 75L39 76Q15 7
  path('M43 50Q63 61 85 50Q71 77 43 50',B,B,2)+notch('M49 53L56 55L54 59ZM76 54L82 52L78 58Z',F)+line('M60 60Q67 57 71 60','#ff6365',3)+
  path('M37 65L60 75L76 65L90 73L80 90H31L18 76Z',F)+line('M46 69L64 88M76 68L53 90',B,2)+path('M31 85L82 85L82 92L64 91L66 98L56 98L53 90L32 92Z',T,B,2)+
  circle(22,72,15,'#3378c7',3)+line('M12 72Q13 62 22 63M85 29L78 35','#9bd9ff',3)
-export const badges=[nori,ebi,kani,wasabi,maki,same,nori,ebi,kani,wasabi].map(svg=>pic('0 0 100 100',group(svg),'portrait'))
+const limb=(d,c,w=8)=>line(d,B,w+6)+line(d,c,w)
+const tako=limb('M30 70Q12 68 10 56Q8 47 17 48M70 70Q90 69 91 57Q92 48 84 49','#c457e6',7)+
+ path('M19 47Q9 22 33 9Q60 -3 79 13Q93 27 82 50Q78 62 77 72Q84 86 93 82Q94 95 80 94Q69 93 65 84Q66 97 51 97Q37 97 38 84Q32 94 20 93Q7 91 9 81Q20 84 25 72Q24 59 19 47Z','#d667ec')+
+ notch('M71 11Q92 26 79 50Q75 62 74 73Q68 62 72 46Q79 28 71 11Z','#a647d8')+
+ circle(69,18,3.6,'#8c35c4')+circle(61,12,2.4,'#8c35c4')+line('M27 20Q32 13 40 11','#f9b8f4',4)+
+ path('M74 29Q83 9 96 15Q97 25 82 33Q98 32 97 43Q86 49 75 36Z',F,B,2.6)+line('M88 17l5 7M88 35l3 7',R,3)+
+ limb('M19 35Q45 24 79 33',F,7)+line('M27 35l5-6M39 32l5-6M52 31l5-5M65 33l5-5',R,4)+
+ eyes(48,52,8.2,'#ffa31c',17)+circle(48,66,6.2,'#ff9fdc',2.6)+circle(48,66,2.5,B)+
+ [[17,86],[25,89],[46,91],[54,92],[76,89],[85,88]].map(v=>circle(...v,2.3,'#ffd0ef')).join('')
+const spikes=Array.from({length:15},(_,i)=>{
+ const a=(i-7)*.335,at=(q,r)=>(50+r*Math.sin(q)).toFixed(1)+' '+(54-r*.94*Math.cos(q)).toFixed(1)
+ return 'M'+at(a-.15,34)+'L'+at(a,48)+'L'+at(a+.15,34)
+}).join('')
+const fugu=path('M41 15Q36 4 43 5Q46 -1 51 4Q57 -1 59 5Q66 4 60 16Z','#ffc22f')+path(spikes+'Z','#a5f3e0')+
+ path('M17 56Q4 47 3 57Q-1 61 4 65Q4 73 17 67ZM83 56Q96 47 97 57Q101 61 96 65Q96 73 83 67Z','#ffc22f')+line('M7 60h6M87 60h6','#ff8a35',2.6)+
+ oval(50,54,36,34,'#2cc4b6',3)+notch('M16 59Q30 64 39 58Q50 50 61 58Q71 64 84 59Q80 86.400 50 86.5Q20 86 16 59Z','#fff1d2')+
+ notch('M71 29Q88 43 82 59Q77 60 73 60Q81 44 71 29Z','#14939c')+line('M26 38Q31 28 41 26','#9df5e6',4.2)+
+ path('M28 84Q20 96 34 95Q43 94 42 87ZM72 84Q80 96 66 95Q57 94 58 87Z','#ffc22f',B,2.6)+
+ eyes(50,50,8.8,'#7b4cf5',19)+path('M41 63Q50 67 59 63Q58 75 50 75Q42 75 41 63Z','#571d33','#ff8763',3)+path('M46 65.500h8v4h-8z',F,F,1)+line('M50 65v5','#c9a9a0',1)
+const swirl='M80 47Q76 41 82 39Q89 41 87 50Q83 59 76 54Q71 44 77 33Q86 26 92 36Q94 47 90 57'
+const lidded=(x,y)=>[-1,1].map(s=>{
+ const i=x+s*13.5
+ return circle(i,y,8.6,B)+circle(i,y+.3,6.9,'#c96f10')+circle(i,y+.6,4,B)+circle(i-2.6,y+2.3,1.7,'white')+
+  path('M'+(i-9)+' '+y+'Q'+(i-8.5)+' '+(y-10)+' '+i+' '+(y-10)+'Q'+(i+8.5)+' '+(y-10)+' '+(i+9)+' '+y+'Z','#ffe362',B,2.5)+oval(i+s*6.5,y+10,5,2.8,'#ff8b71')
+}).join('')
+const tamago=path('M14 64L16 86Q18 95 29 95H73Q88 94 89 84L90 60Z',W)+line('M21 77l4 4M29 88l5-2M69 84l5-4M79 72l4 4M77 90l5-2','#cbbfae',3)+
+ path('M9 31Q9 15 26 12L42 7Q60 5 78 10Q95 14 96 28L97 54Q96 64 84 67Q66 72 44 69Q24 71 13 68Q6 64 7 55Z','#ffd52e')+
+ path('M70 21Q72 14 80 12Q95 15 96 28L97 54Q96 64 84 67Q72 70 70 60Z','#f3b41f',B,2.4)+line(swirl,'#b2650c',3.3)+
+ line('M17 25Q20 20 28 18','#fff3ab',4.3)+
+ path('M30 12L44 7L61 7L50 14L51 27L43 31L39 27L32 29Z','#24332c')+line('M36 17l5-3','#587063',2.6)+
+ path('M31 70L51 71L51 95H32Z','#24332c')+lidded(39,46)+line('M32 60Q40 65 46 58',B,2.8)+
+ circle(11,73,7.5,F,2.8)+circle(91,75,7.5,F,2.8)
+const musubi=path('M50 22Q60 21 66 32L92 74Q99 92 80 94H20Q1 92 8 74L34 32Q40 21 50 22Z','#fffafa')+
+ notch('M58 24Q64 27 67 33L91 75Q97 91 80 92.400H71Q83 85 76 71Z','#dcd0e6')+
+ line('M44 36l5-3M56 40l4 3M22 66l-3 5M17 80l5 3M83 77l-4 4M33 46l-4 4M77 63l3 4','#c5b6d2',3)+
+ path('M35 76H66L67 94H34Z','#22322b')+line('M40 81L52 81','#55705f',2.6)+
+ path('M27 26Q31 17 50 17Q69 17 74 26Q68 29 63 27Q58 33 51 29Q43 33 38 27Q31 30 27 26Z','#5fbd3b',B,2.6)+
+ path('M50 3Q66 1 66 13Q65 24 50 23Q35 24 35 13Q35 2 50 3Z','#dc2447')+line('M47 9Q51 12 55 8M42 15Q45 17 46 14M58 17l2-3','#8e0f33',2.4)+line('M41 9l3-2','#ff8f9f',3)+
+ eyes(50,57,8.2,'#e02c63',15.5)+line('M26 42L40 47M74 42L60 47',B,4)+smile(50,69)+
+ circle(11,64,7.5,'#fffafa',2.8)+circle(89,64,7.5,'#fffafa',2.8)+line('M9 73Q14 75 18 70M91 73Q86 75 82 70','#22322b',4.6)
+export const badges=[nori,ebi,kani,wasabi,maki,same,tako,fugu,tamago,musubi].map(svg=>pic('0 0 100 100',group(svg),'portrait'))
 export const accents=['#85f171','#ffbf42','#ff603f','#c5ed46','#ff917b','#62beff','#d58bff','#3fdccb','#ffe14f','#f3f0ff']
 export const personality=['A little wave, a big lead','Crispy on the outside','Claws out, eyes ahead','Small root, big kick','Ready to roll','Purple belt, full throttle','Eight arms, one wheel','Small fish, big bubble','Sweet, calm and quick','Three corners, no brakes']
 export const signs=['Leaf burst','Crispy comet','Claw shot','Hot streak','Code breaker','Fin strike','Ink spin','Puff pop','Golden fold','Rice roll']
