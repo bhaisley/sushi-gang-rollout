@@ -81,7 +81,7 @@ function returnToRoad(g,p,revive){
   if(metric<score){chosen=lane;score=metric}
  }
  Object.assign(p,{lane:chosen,h:0,v:revive||p.uy<-.3?23:0,lv:0,vy:0,turn:0,yaw:0,wall:0,stun:0,launch:null,
-  dead:0,inv:revive?2.2:.45,dash:revive?0:p.dash,stuck:0,soy:0,spin:0,hover:0,
+  dead:0,inv:revive?2.8:.45,dash:revive?0:p.dash,stuck:0,soy:0,spin:0,hover:0,
   boost:0,dodge:0,kick:0,check:0,brace:0,bodyHit:0,shovedUntil:0,hook:-1,hurt:0,braking:0,warning:0,wrong:false,slide:0,slideTime:0,trick:0,tricked:false,throttle:0,crash:0,telegraph:0})
  if(revive)p.hp=3
  p.cutID++
@@ -202,7 +202,8 @@ function playWeapons(g,p,u,dt){
  }
  if(p.cd<=0&&(p.ai?g.t>(pro?1.15:2.15)+(.19*p.i)%1&&Math.sin(g.t*1.8+p.char*3.3)>(pro?-.65:-.44)&&aim(g,p):u.shoot)){
   fire(g,p,-1)
-  p.cd=pro?1.05+.046*(p.char%3)+.19*Math.sin(p.shots*.83+p.char):p.ai?1.18+.14*(p.char%3)+.33*Math.sin(p.shots*.83+p.char):.22
+  // Ten cars share the road, so a computer leaves a real pause between shots.
+  p.cd=p.ai?(pro?1.9+.06*(p.char%3):2.05+.12*(p.char%3))+.33*Math.sin(p.shots*.83+p.char):.22
  }
 }
 
@@ -582,18 +583,22 @@ function stepCar(g,p,u,dt,cars){
  stunt(g,p,u,dt)
  const speed=Math.abs(p.v),grip=tune.grip,boost=p.boost>0
  const familyAI=p.ai&&!g.cfg.expert
- const limit=(50+(tune.speed-22)*1.13)*(familyAI?.898+.011*(p.char%4):1)
+ const limit=(50+(tune.speed-22)*1.13)*(familyAI?.93+.009*(p.char%4):1)
  const power=26+(tune.accel-16)*1.14
  // Engine torque against rolling drag, quadratic aero drag and the component
  // of world gravity parallel to this exact road tangent.
- let thrust=gas*power*(familyAI?.91:1)
+ let thrust=gas*power*(familyAI?.95:1)
  if(p.braking||p.v<0&&gas>0)thrust*=2.03
  let drag=p.v*(.041+speed*power/(limit*limit)+(gas===0?.42:0))
  if(p.v<0)drag+=p.v*1.93
  if(p.stuck||p.soy){drag+=Math.max(0,p.v)*1.76;steer*=.37}
  if(p.stun){drag+=Math.max(0,p.v)*.57;steer*=.32}
+ // Everyone behind gets a tail wind which grows with the gap to the leader.
+ // It is the same for people and computers and never moves a car by itself.
+ const lead=g.drivers[g.leader],behind=lead&&!p.finish?clamp((lead.s-p.s-40)/220,0,1):0
+ const wind=gas>0?behind*(g.cfg.expert?3.2:8.5):0
  const grade=p.fy*Math.cos(p.yaw)+p.ly*Math.sin(p.yaw)
- p.v+=dt*(thrust-drag-grade*gravity+(boost?49:0)+(p.draft?(g.cfg.expert?25.8:g.openAir?23.4:11.25):0))
+ p.v+=dt*(thrust+wind-drag-grade*gravity+(boost?49:0)+(p.draft?(g.cfg.expert?25.8:g.openAir?23.4:11.25):0))
  if(!gas&&Math.abs(p.v)<.08&&Math.abs(grade)<.14)p.v=0
  p.turn+=(steer-p.turn)*(1-Math.exp(-dt*(tube?10:14)))
  const assisted=auto||g.cfg.assist!==false

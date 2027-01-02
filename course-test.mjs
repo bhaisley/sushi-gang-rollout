@@ -60,7 +60,7 @@ for(const c of courses){
  assert(times.every(t=>t>25&&t<140),c.id+' finish times '+times)
  assert(g.drivers.every(p=>[p.x,p.y,p.z,p.v,p.lane].every(Number.isFinite)))
 }
-info('Six computer drivers finish every course')
+info('Ten computer drivers finish every course')
 
 {
  const a=start({players:1,laps:1,course:'peak',seed:9}),b=start({players:1,laps:1,course:'peak',seed:9})
@@ -136,8 +136,8 @@ info('A well timed start is rewarded')
   cup=table.next
  }
  assert.equal(cup,null)
- for(const bad of [null,{},{race:-1,points:[0,0,0,0,0,0]},{race:9,points:[0,0,0,0,0,0]},{race:1,points:[1,2]},{race:.5,points:[0,0,0,0,0,0]}])assert.equal(cleanCup(bad),null)
- assert.deepEqual(cleanCup({race:1,points:[10,99,-4,'7',5,NaN]}).points,[10,0,0,0,5,0])
+ for(const bad of [null,{},{race:-1,points:Array(10).fill(0)},{race:9,points:Array(10).fill(0)},{race:1,points:[1,2]},{race:.5,points:Array(10).fill(0)}])assert.equal(cleanCup(bad),null)
+ assert.deepEqual(cleanCup({race:1,points:[15,99,-4,'7',5,NaN,0,1,2,3]}).points,[15,0,0,0,5,0,0,1,2,3])
 }
 info('The Roll Cup adds up over four races')
 track.setCourse('counter')

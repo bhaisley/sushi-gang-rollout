@@ -10,7 +10,7 @@ const source=dirname(fileURLToPath(import.meta.url))
 const web=join(source,'web')
 const text=f=>readFileSync(join(web,f),'utf8')
 import {deployment} from './web/platform.js'
-const playerCount=6
+const playerCount=10
 for(const address of ['https://bhaisley.github.io/sushi-gang-rollout/','https://example.org/','http://127.0.0.1:9000/sushi-gang-rollout/']){
  assert.deepEqual(deployment(new URL(address)),{hosted:true,local:false,guest:false})
 }
@@ -47,35 +47,35 @@ for(const f of audio.match(/themes=\[(.*?)\]/)[1].matchAll(/'([\w-]+)'/g))files.
 for(const f of files)assert(statSync(join(web,f+'.mp3')).size>8000,'Missing audio '+f)
 assert(files.size>=8)
 console.log('✓ Local modules, title and '+files.size+' original audio files')
-for(const x of [names,raceNumbers,chassis,playerColors])assert.equal(new Set(x).size,6)
-assert.deepEqual(chassis.map(i=>cars[i][0]),['Seaweed RC','Tempura GP','Claw Crusher','Leaf Climber','Salmon GT','Shark Dash'])
+for(const x of [names,raceNumbers,chassis,playerColors])assert.equal(new Set(x).size,10)
+assert.deepEqual(chassis.map(i=>cars[i][0]),['Seaweed RC','Tempura GP','Claw Crusher','Leaf Climber','Salmon GT','Shark Dash','Takoyaki Van','Bubble Buggy','Omelet Rod','Bento Rally'])
 for(let n=1;n<=4;n++){
- for(let i=0;i<6;i++){
-  const pick=Array.from({length:n},(_,j)=>(i+j)%6)
+ for(let i=0;i<10;i++){
+  const pick=Array.from({length:n},(_,j)=>(i+j)%10)
   const cfg={players:n,chars:pick,models:pick.map(k=>chassis[k]),paint:pick.map(k=>playerColors[k])}
   const g=start(cfg)
   assert.equal(g.drivers.length,playerCount)
-  assert.equal(new Set(g.drivers.map(p=>p.char)).size,6)
-  assert.equal(new Set(g.drivers.map(p=>p.paint)).size,6)
+  assert.equal(new Set(g.drivers.map(p=>p.char)).size,10)
+  assert.equal(new Set(g.drivers.map(p=>p.paint)).size,10)
   assert.deepEqual(g.drivers.slice(0,n).map(p=>p.char),pick)
   assert(g.drivers.every(p=>p.model===chassis[p.char]&&p.paint===playerColors[p.char]))
-  assert.deepEqual(g.drivers.map(p=>p.ai),[0,1,2,3,4,5].map(k=>k>=n))
+  assert.deepEqual(g.drivers.map(p=>p.ai),Array.from({length:10},(_,k)=>k>=n))
  }
 }
 {
  const g=start({players:4,chars:[2,3,4,5],models:[1,1,1,1],paint:[4,4,4,4]})
  assert.deepEqual(g.drivers.slice(0,4).map(p=>[p.model,p.paint]),Array.from({length:4},()=>[1,4]))
- assert.equal(new Set(g.drivers.map(p=>p.paint)).size,3)
+ assert.equal(new Set(g.drivers.map(p=>p.paint)).size,7)
 }
 const base=chassis.map((m,c)=>tuning(c,m))
 for(const k of Object.keys(base[0]))assert(new Set(base.map(v=>v[k])).size>=4)
-for(let c=0;c<6;c++)for(let m=0;m<6;m++)assert(Object.values(tuning(c,m)).every(k=>k>0&&Number.isFinite(k)))
-console.log('✓ 24 player/CPU lineups, all 36 driver and chassis pairings, six tuning curves')
+for(let c=0;c<10;c++)for(let m=0;m<10;m++)assert(Object.values(tuning(c,m)).every(k=>k>0&&Number.isFinite(k)))
+console.log('✓ 40 player/CPU lineups, all 100 driver and chassis pairings, ten tuning curves')
 await import('./sky-test.mjs')
 await import('./course-test.mjs')
 await import('./online-test.mjs')
 const results=[]
-for(let i=0;i<6;i++){
+for(let i=0;i<10;i++){
  const first=start({players:1,assist:true,chars:[i],seed:0})
  const driver=first.drivers[0]
  let loop=false,ceiling=false
@@ -88,7 +88,7 @@ for(let i=0;i<6;i++){
    }
  }
  assert(loop&&ceiling&&first.done,names[i]+' did not complete the inversions')
- assert.equal(ranking(first).length,6)
+ assert.equal(ranking(first).length,10)
  results.push(names[i]+' '+driver.finish.toFixed(2)+' s')
 }
 console.log('✓ One-lap runs in traffic, steering onto the tube ceiling, '+results.join(', '))

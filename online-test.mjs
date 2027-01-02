@@ -257,7 +257,7 @@ function weave(k){let n=0;return p=>{n++;return {gas:1,turn:Math.sin(n*.021+k)*.
 // A whole cup race, its points on both ends, and the next one.
 {
  open();const a=join({char:1});pass(.4);ready()
- const cup={race:0,points:[0,0,0,0,0,0]}
+ const cup={race:0,set:0,points:Array(10).fill(0)}
  go({laps:1,cup,course:'peak'})
  assert.equal(host.game.cfg.course,'counter')
  host.read=()=>({gas:1,boost:true});a.read=()=>({gas:1,boost:true})

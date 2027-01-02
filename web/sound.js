@@ -214,7 +214,7 @@ export function cue(k,vol=1,side=0,pet=4,kind=-1){
  }
  if(bank){
    const source=ctx.createBufferSource(),pan=ctx.createStereoPanner()
-   const timbre=([1.09,1.22,.76,.95,1,.86][pet]||1)
+   const timbre=([1.09,1.22,.76,.95,1,.86,.9,1.3,.82,1.14][pet]||1)
    // Tiny variations on rapid repeats. Important start and finish signals
    // stay at concert pitch and each special uses its own physical sound.
    const shift=k==='fire'?timbre*(.965+.07*Math.random()):
