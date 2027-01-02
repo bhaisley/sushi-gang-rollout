@@ -22,15 +22,15 @@ export const raceNumbers=['07','22','33','46','01','88','08','29','05','62']
 export const chassis=[5,3,2,4,1,0,6,7,8,9]
 // Pilot traits are strongest on the matching chassis. A chassis swap shifts the same curves.
 export const traits=[
- ['Quick turns',26.2,20.2,2.64,.78,.94,.99],
- ['Rocket launch',26.4,23.4,2.22,.67,.92,1.02],
+ ['Quick turns',26.5,20.2,2.64,.78,.94,.99],
+ ['Rocket launch',27.5,23.0,2.28,.7,1.02,1.02],
  ['Heavy hitter',26.8,19.1,2.13,.87,1.29,.98],
  ['Fast recovery',26.1,20.4,2.32,.81,1.01,1.23],
  ['All-rounder',27.2,20.4,2.35,.72,1.05,1.03],
- ['Top speed',29.4,18.9,2.13,.62,.98,.95],
+ ['Top speed',28.9,18.9,2.13,.62,.98,.95],
  ['Eight-arm grip',26.6,20.1,2.44,.9,1,1.02],
- ['Puff guard',26.3,20.9,2.3,.76,1.18,1.06],
- ['Smooth cruiser',28.5,19.3,2.2,.66,1.01,1],
+ ['Puff guard',26.5,20.9,2.3,.76,1.18,1.06],
+ ['Smooth cruiser',27.7,19.3,2.2,.66,1.01,1],
  ['Steady hands',26.9,19.9,2.38,.79,1.1,1.1]
 ]
 export function tuning(char,model){
