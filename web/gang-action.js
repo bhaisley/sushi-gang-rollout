@@ -3,13 +3,14 @@
 import {PI,Sculpt,vinyl,enamel,lens,white,neon,ink,tint} from './gang-mesh.js'
 import {setExpression} from './gang-faces.js'
 
-const {sin,min,max}=Math
+const {sin,cos,min,max,abs}=Math
 const sides=[-1,1]
 const winnerFaces=[
  ['wink','cheer','relief',''], ['wink','','relief','cheer'], ['cheer','','wink','relief'],
- ['wink','relief','','cheer'], ['cheer','wink','relief',''], ['','wink','cheer','']
+ ['wink','relief','','cheer'], ['cheer','wink','relief',''], ['','wink','cheer',''],
+ ['cheer','','wink','relief'], ['cheer','relief','','wink'], ['','relief','wink',''], ['cheer','focus','relief','wink']
 ]
-const leadFaces=['wink','wink','cheer','relief','cheer','wink']
+const leadFaces=['wink','wink','cheer','relief','cheer','wink','wink','cheer','relief','cheer']
 function star(b,x,y,z,r,c){
  b.push(x,y,z,0,0,.143)
  for(let j=0;j<4;j++){
@@ -63,6 +64,41 @@ export function signature(id){
    streak(b,[[x-s*.092,y+.126,.225],[x+s*.048,y,.225],[x-s*.092,y-.126,.225]],.037,sun)
    b.push(x-s*.112,y+.215,.236,0,0,.137).box(0,0,0,.097,.093,.048,s>0?0xb6ee44:0xff7131,.014).pop()
    star(b,x+s*.146,y+.048,.222,.064,white)
+  }else if(id===6){
+   // An ink splat with flying drops.
+   const x=s*.985,y=s>0?.694:.53
+   b.oval(x,y,.19,.1,.094,.044,0x7a2fe0,lens,12,7)
+   for(let j=0;j<7;j++){
+    const a=j*PI*2/7+.4*s,r=j%2?.13:.172,q=x+r*sin(a),v=y+r*cos(a)
+    b.rod([x,y,.19],[q,v,.19],.034,0x7a2fe0,lens,6,.017)
+    b.oval(q,v,.19,j%2?.027:.036,j%2?.029:.038,.026,0x7a2fe0,lens,7,5)
+   }
+   b.oval(x-.04,y+.043,.228,.023,.027,.012,white,lens,6,4)
+   b.oval(x+s*.19,y+.2,.19,.031,.035,.025,0xff74cf,lens,8,5)
+   star(b,x-s*.1,y+.27,.19,.083,sun)
+  }else if(id===7){
+   // Three pearly bubbles, each with a bright rim and a window.
+   for(const [q,y,r] of [[.9,.48,.094],[1.055,.673,.062],[.867,.741,.041]]){
+    b.oval(s*q,y,.19,r,r,r*.56,0x74efe2,lens,12,7)
+    b.arc(s*q,y,.19,r*.99,r*.12,0xe9fff9,lens)
+    b.oval(s*q-r*.34,y+r*.37,.19+r*.47,r*.23,r*.27,r*.1,0xffffff,lens,7,4)
+   }
+   star(b,s*1.13,.49,.18,.07,sun)
+  }else if(id===8){
+   // A rolled golden ribbon.
+   const x=s*.985,y=s>0?.69:.54
+   b.tube(Array.from({length:19},(_,i)=>{const a=i*.56+.6,r=.034+i*.0072;return [x+s*r*cos(a),y+r*sin(a),.19]}),.027,tint(0xffc31f,1.34),lens,6)
+   star(b,x+s*.04,y+.259,.18,.09,white)
+   star(b,x-s*.19,y-.118,.18,.056,sun)
+  }else if(id===9){
+   // Plum blossom over a toss of rice.
+   const x=s*.93,y=s>0?.67:.53
+   for(let j=0;j<5;j++){
+    const a=j*PI*.4+.31*s
+    b.oval(x+.074*sin(a),y+.074*cos(a),.19,.057,.057,.027,j%2?0xff6d92:0xff8cab,vinyl,9,5)
+   }
+   b.oval(x,y,.213,.036,.036,.022,sun,lens,8,5)
+   for(const [q,v,r] of [[.19,.06,.5],[.11,.21,-.7],[-.14,.17,.9]])b.push(x+s*q,y+v,.19,0,0,r).oval(0,0,0,.024,.053,.022,white,vinyl,7,5).pop()
   }else{
    const x=.771*s
    streak(b,[[x-s*.072,.389,.268],[x+s*.121,.573,.216],[x-s*.011,.561,.223],[x+s*.219,.785,.171]],.028,tint(neon,1.623))
@@ -98,8 +134,8 @@ export function perform(u,pose,age,effort,t,turn,speed,reduced,tuck){
  rightHand.reach=0
  if(tuck>0){
   head.position.y+=tuck*.124
-  const x=[.658,.554,.734,.604,.873,.423][id]
-  const z=id===4?.316:.247
+  const x=[.658,.554,.734,.604,.873,.423,.66,.79,.79,.7][id]
+  const z=id===4||id===7?.316:.247
   if(leftHand)reach(leftHand,-x,.122,z,tuck)
   reach(rightHand,x,.129,z,tuck)
  }
@@ -174,7 +210,7 @@ export function perform(u,pose,age,effort,t,turn,speed,reduced,tuck){
   head.rotation.y+=k*flight*(attack?-.226:.316*wave)
   head.rotation.z+=k*flight*.133*beat
   scaleFromSeat(head,scale,k*(.018+.068*wave),k*.032)
- }else{
+ }else if(id===5){
   // Same leads with a straight punch, planting the other fist in guard.
   const fist=attack?1:(.5+.5*wave)**2
   reach(leftHand,attack?-.504:-.439,.166-.071*fist,.224+.264*fist,k)
@@ -184,6 +220,43 @@ export function perform(u,pose,age,effort,t,turn,speed,reduced,tuck){
   head.rotation.x+=k*(.139*fist-.074)
   head.rotation.z-=k*flight*.123*beat
   scaleFromSeat(head,scale,k*(.068-.112*fist),k*.067)
+ }else if(id===6){
+  // Conductor's arms roll in opposite waves, and the whole bulb follows.
+  const roll=sin(clock*7.4),back=sin(clock*7.4+1.9)
+  reach(leftHand,attack?-.74:-.73+.06*back,attack?.17:.13+.13*roll,.27,k)
+  if(victory)reach(rightHand,.75-.06*roll,.13+.13*back,.27,k)
+  head.rotation.z+=k*flight*(attack?.14:.174*wave)
+  head.rotation.y+=k*flight*(attack?-.3:.21*back)
+  crest.rotation.z+=k*.38*roll
+  scaleFromSeat(head,scale,k*(attack?.05:.082*beat),k*.05)
+ }else if(id===7){
+  // Puff, hold, pop. Fins shoot outwards at the top of every breath.
+  const pop=(.5+.5*beat)**2
+  reach(leftHand,attack?-.86:-.84-.05*pop,.02+.17*pop,.27,k)
+  if(victory)reach(rightHand,.84+.05*pop,.02+.17*pop,.27,k)
+  head.rotation.z+=k*flight*.126*wave
+  head.rotation.y+=k*flight*(attack?-.27:.14*wave)
+  crest.rotation.x-=k*.3*pop
+  scaleFromSeat(head,scale,k*(.05*pop-.02),k*(.05+.07*pop))
+ }else if(id===8){
+  // One slow salute and a lean. Barely trying.
+  const slow=sin(clock*3.1)
+  reach(leftHand,attack?-.83:-.84,attack?.14:.06+.05*slow,.24,k)
+  if(victory)reach(rightHand,.8+.05*slow,.33+.035*slow,.22,k)
+  head.rotation.z+=k*flight*(attack?.13:.1+.1*slow)
+  head.rotation.y+=k*flight*(attack?-.3:.24*slow)
+  crest.rotation.x-=k*.33*abs(slow)
+  scaleFromSeat(head,scale,k*.034*wave,k*.035)
+ }else{
+  // Both fists pump together on a stout little hop.
+  const hop=abs(sin(clock*5.6))
+  reach(leftHand,attack?-.68:-.69,.07+.22*hop,.26,k)
+  if(victory)reach(rightHand,.69,.07+.22*hop,.26,k)
+  head.rotation.z+=k*flight*.12*wave
+  head.rotation.y+=k*flight*(attack?-.28:.1*wave)
+  head.rotation.x-=k*.06*hop
+  crest.rotation.z+=k*.1*wave
+  scaleFromSeat(head,scale,k*(.075*hop-.035),k*(.03+.1*hop))
  }
  if(cup){
   cup.position.set(.02,.012,.313).applyQuaternion(left.quaternion).add(left.position)
