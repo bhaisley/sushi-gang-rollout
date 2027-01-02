@@ -83,6 +83,22 @@ export function trackLighting(scene){
   if(o.userData.pet)feet.push(o)
   if(o.userData.effects&&o.geometry?.type==='SphereGeometry'&&o.material?.isMeshStandardMaterial)shots=o
  })
+ // Ten cars are too many to light one by one. The six nearest the camera get
+ // the lamp and contact light, everyone else the sun and the painted road.
+ const nearest=(a,b)=>a.userData.eyeDistance-b.userData.eyeDistance
+ // A car further off casts the one-piece silhouette as well, instead of a
+ // dozen separate parts nobody can tell apart in a shadow.
+ const parts=new Map(cars.map(car=>{
+  const u=car.userData,list=[u.low,...u.wheels]
+  u.coarse.traverse(o=>{if(o.isMesh)list.push(o)})
+  return [car,{list,on:true}]
+ }))
+ function simplify(car,on){
+  const p=parts.get(car)
+  if(p.on===on)return
+  p.on=on
+  for(const o of p.list)o.castShadow=on
+ }
  // Three can restrict a light's shadow camera to its own layers. The first
  // split may have hidden a car that is right under another player's camera.
  // Reuse that car's far silhouette in the key pass only, once per frame.
@@ -103,7 +119,7 @@ export function trackLighting(scene){
   }
   restore.push(()=>{
    layers.mask=was
-   for(const p of proxies)p.proxy.removeFromParent()
+   for(const p of proxies){simplify(p.car,true);p.proxy.removeFromParent()}
   })
  }
  const uniforms={
@@ -118,14 +134,19 @@ export function trackLighting(scene){
    .replace('#include <opaque_fragment>','outgoingLight=raceLight(outgoingLight);\n#include <opaque_fragment>')
  }
  function update(camera){
-  for(const {car,proxy} of proxies)proxy.visible=!car.visible&&!car.userData.rescuing
+  for(const {car,proxy} of proxies){
+   const far=!car.userData.high.visible
+   proxy.visible=(!car.visible||far&&!car.userData.far.visible)&&!car.userData.rescuing
+   simplify(car,!far)
+  }
   eye.setFromMatrixPosition(camera.matrixWorld)
+  for(const m of cars){m.updateWorldMatrix(true,false);m.userData.eyeDistance=point.setFromMatrixPosition(m.matrixWorld).distanceToSquared(eye)}
+  cars.sort(nearest)
   let i=0
   for(const m of cars){
    if(!m.visible||i===6)continue
-   m.updateWorldMatrix(true,false)
+   if(m.userData.eyeDistance>63*63)break
    point.setFromMatrixPosition(m.matrixWorld)
-   if(point.distanceToSquared(eye)>63*63)continue
    unit.setFromMatrixColumn(m.matrixWorld,2).normalize()
    const u=m.userData,r=u.rig
    uniforms.originLength.value[i].set(point.x,point.y,point.z,r.L*.5)
