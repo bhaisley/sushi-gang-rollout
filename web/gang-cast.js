@@ -1,8 +1,8 @@
-// Six original three-dimensional sculpts. Geometry is shared by all members of
+// Ten original three-dimensional sculpts. Geometry is shared by all members of
 // a cheering family, and the animated hero keeps separate eyes and hands.
 import * as T from './vendor/three.module.js'
 import {PI,TAU,Sculpt,group,material,tint,blend,white,blush,gold,neon,plush,vinyl,lens,chrome,enamel} from './gang-mesh.js'
-import {crewFaces,rescueFace,setExpression} from './gang-faces.js'
+import {crewFaces,rescueFace,setExpression,depth as skinZ,mouth,eyelid,faceSpot,eyeGap,takoRing,fuguSize,eggSkin,riceEdge,riceSkin} from './gang-faces.js'
 
 const coral=0xff4b20, ruby=0xc72929, choco=0x31171e
 const green=0x29982b, spring=0x59c136
@@ -20,11 +20,11 @@ function ease(a,b,t){
 
 // Round irises use two highlights and a colored lower edge even on the small
 // trackside figures. The eye group blinks independently of the face.
-function happyFace(ctx,x,y,z,r,iris,depth){
+function happyFace(ctx,x,y,z,r,iris,depth,{gap=1.76,yaw=.175,brow=0,lid,cheek=1,say}={}){
  const b=ctx.body
  ctx.part('eyes',x,y,z,e=>{
   for(let s of sides){
-   e.push(s*r*1.76,0,0,0,s*.175)
+   e.push(s*r*gap,0,0,0,s*yaw)
    if(!ctx.tiny){
     e.oval(0,.007,-.008,r*1.12,r*1.31,r*.535,darkInk,vinyl,14,8)
     e.oval(0,-.003,.008,r*1.014,r*1.17,r*.534,white,vinyl,12,7)
@@ -34,20 +34,22 @@ function happyFace(ctx,x,y,z,r,iris,depth){
    e.oval(-r*.29,r*.53,.049+r*.34,r*.257,r*.276,r*.156,0xffffff,lens,8,5)
    if(!ctx.tiny)e.oval(r*.4,-r*.341,.053+r*.3,r*.115,r*.147,r*.12,0xfffdf5,lens,6,4)
    if(!ctx.tiny)e.arc(0,-.001,.033+r*.327,r*.77,.011,iris,lens,PI*1.27,PI*1.73,7)
+   if(lid)eyelid(e,r,lid)
    e.pop()
-   if(!ctx.tiny)e.tube(seq(7,t=>[s*r*(1.26+t*.98),r*(1.84+.21*sin(t*PI)),.008]),[.01,.019,.022,.023,.023,.016,.007],darkInk)
+   if(!ctx.tiny)e.tube(seq(7,t=>[s*r*(gap-.5+t*.98),r*(1.84+.21*sin(t*PI)+brow*(t-.5)),.008]).map(p=>say?[p[0],p[1],depth(x+p[0],y+p[1])-z+.009]:p),[.01,.019,.022,.023,.023,.016,.007],darkInk)
   }
  })
  for(let s of sides){
-  const d=depth(x+s*r*2.54)
-  b.push(x+s*r*2.54,y-r*1.066,d,0,s*.309)
-  b.oval(0,0,0,r*.82,r*.45,.034,blush,plush)
+  const q=x+s*r*(gap+.78),d=depth(q,y-r*1.066)
+  b.push(q,y-r*1.066,d,0,s*(yaw+.134))
+  b.oval(0,0,0,r*.82*cheek,r*.45*cheek,.034,blush,plush)
   b.oval(s*.013,.011,.03,.017,.016,.011,white,vinyl,6,4)
   b.pop()
  }
  if(ctx.crew)return
  // Open smile with raised corners.
  const voice=ctx.voice||b
+ if(say)return say(voice)
  const smile=(t,q)=>{
   const top=.553+.103*sin(PI*t),bottom=.589+1.026*pow(max(0,sin(PI*t)),.52)
   const a=x+r*1.478*(t-.5)
@@ -529,18 +531,330 @@ function same(ctx){
  })
 }
 
+// The second table: an octopus, a pufferfish, an omelette and a rice ball.
+// Their belts, bands and grains are laid on the skins shared with the faces.
+const takoSkin=0xd46cec, fuguFin=0xffc940, riceWhite=0xf7f0f3, noriInk=0x1d2a25
+const sucker=0xffc9e9
+function tentacle(b,points,thick,tip,out,cups=8,c=takoSkin){
+ const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+ const n=b.simple?points.length+1:15,rad=t=>thick+(tip-thick)*pow(t,1.18)
+ b.tube(seq(n,t=>curve.getPoint(t).toArray()),seq(n,rad),c,plush,8)
+ b.oval(...points.at(-1),tip*1.03,tip*1.03,tip*1.03,c,plush,7,5)
+ b.oval(...points[0],thick*1.02,thick*1.02,thick*1.02,c,plush,8,5)
+ if(b.simple)return
+ // Suckers follow the inside of each curl.
+ const side=new T.Vector3(...out),bend=new T.Vector3(),way=new T.Vector3()
+ for(let j=0;j<cups;j++){
+  const t=.24+.71*j/(cups-1),r=rad(t),p=curve.getPoint(t)
+  curve.getTangent(t,way)
+  bend.copy(curve.getTangent(min(1,t+.07))).sub(curve.getTangent(max(0,t-.07))).addScaledVector(side,.26)
+  bend.addScaledVector(way,-bend.dot(way)).normalize()
+  p.addScaledVector(bend,r*.84)
+  b.oval(p.x,p.y,p.z,r*.53,r*.53,r*.53,sucker,vinyl,6,4)
+ }
+}
+function tako(ctx){
+ const b=ctx.body
+ const at=(a,y,w=0)=>{
+  const [x,z,r]=takoRing(y)
+  return [x+(r+w)*sin(a),y,z+.95*(r+w)*cos(a)]
+ }
+ const shade=y=>blend(0xf583d2,0xa24be6,saturate((y+.34)/.86))
+ b.grid(ctx.tiny?14:34,ctx.tiny?9:22,(u,v)=>{
+  const k=v<.5?1.2*v:.6+.4*sin((v-.5)*PI)
+  return at(u*TAU,-.42+1.2*min(k,.99999))
+ },(u,v,p)=>tint(shade(p[1]),1+.05*sin(u*38+v*9)),vinyl,{wrapX:true})
+ b.oval(-.017,-.415,-.01,.357,.13,.34,0xf583d2,plush,18,6)
+ // Freckles cluster over the crown, where the chase camera sees them.
+ const freckles=[[2.75,.5,.082],[3.5,.44,.058],[2.35,.35,.05],[3.16,.16,.071],[3.82,.19,.05],[2.5,.08,.045],[4.5,.47,.06],[1.45,.5,.052],[3.05,.335,.037]]
+ for(const [a,y,r] of ctx.tiny?freckles.slice(0,4):freckles){
+  const p=at(a,y,-.006),q=at(a,y+.02,-.006)
+  const pitch=-Math.atan2(.02,Math.hypot(p[0],p[2])-Math.hypot(q[0],q[2]))+PI/2
+  b.push(...p,-pitch,a).oval(0,0,0,r,r*.88,.016,0x8434cf,vinyl,15,4).pop()
+ }
+ // Two strands twist around a slanted brow line. The seam hides in the knot.
+ const lift=a=>.322+.083*cos(a),angle=2.62
+ const strand=(t,phase)=>{
+  const a=angle+t*TAU,k=a*9+phase
+  return at(a,lift(a)+.034*sin(k),.027+.031*cos(k))
+ }
+ if(ctx.tiny)for(let j=0;j<12;j++)b.tube(seq(2,t=>{const a=angle+(j+t)*TAU/12;return at(a,lift(a),.022)}),.062,j%2?0xff5038:white,plush,6)
+ else for(let j=0;j<2;j++)b.tube(seq(61,t=>strand(t,j*PI)),.043,j?0xff5038:white,plush,5)
+ const knot=at(angle,lift(angle),.07)
+ ctx.part('crest',...knot,e=>{
+  e.push(0,0,0,0,angle)
+  e.oval(0,0,.018,.104,.097,.084,white,plush,12,8)
+  if(!e.simple)e.tube([[-.03,.078,.05],[.012,.02,.094],[.034,-.067,.066]],[.012,.03,.014],0xff5038,plush,6)
+  for(const s of sides){
+   e.push(0,0,0,0,0,-s*.66,1,1,.44)
+   e.tube([[0,.03,.02],[s*.03,.14,.06],[s*.015,.26,.02],[s*.03,.37,.06],[s*.06,.43,.12],[s*.064,.447,.13]],[.046,.085,.108,.101,.056,.004],white,plush,9)
+   e.tube([[s*.018,.245,.022],[s*.014,.275,.021]],[.112,.1135],0xff5038,plush,9)
+   e.tube([[s*.021,.308,.036],[s*.025,.33,.045]],[.112,.11],0xff5038,plush,9)
+   e.pop()
+  }
+  e.pop()
+ })
+ const [x,y,z,r]=faceSpot[6]
+ happyFace(ctx,x,y,z,r,0xf29a12,(a,b)=>skinZ(6,a,b),{gap:eyeGap(6),cheek:1.08,say:v=>mouth(v,6,'')})
+ // The spare arms ride behind the shoulders and curl over the seat.
+ ctx.part('tail',0,-.27,-.17,e=>{
+  for(const s of sides){
+   const k=s>0?1:.86
+   tentacle(e,[[s*.1,-.1,.06],[s*.4,-.04,-.03],[s*.66,.1*k,-.1],[s*.8,.31*k,-.1],[s*.76,.5*k,-.06],[s*.62,.53*k,-.02],[s*.58,.42*k,.01],[s*.665,.37*k,.02]],.118,.034,[-s,.2,.5],9)
+   tentacle(e,[[s*.07,-.13,.04],[s*.21,.03,-.2],[s*.35,.24,-.36],[s*.47,.34,-.42],[s*.6,.28,-.45],[s*.6,.17,-.45],[s*.52,.18,-.44]],.104,.03,[0,-.7,-.5],7)
+  }
+ })
+ for(const s of sides){
+  if(!ctx.driving){
+   tentacle(b,[[s*.14,-.39,.1],[s*.2,-.56,.25],[s*.29,-.67,.39],[s*.43,-.68,.48],[s*.5,-.6,.5],[s*.44,-.54,.49]],.125,.034,[0,1,.2],7)
+   tentacle(b,[[s*.23,-.4,-.02],[s*.43,-.58,.04],[s*.63,-.69,.07],[s*.79,-.66,.11],[s*.8,-.55,.13],[s*.72,-.54,.14]],.122,.034,[0,1,.2],7)
+  }
+  ctx.part(s<0?'left':'right',s*.335,-.225,.115,e=>
+   tentacle(e,[[0,0,0],[s*.16,-.08,.1],[s*.32,-.01,.18],[s*.42,.15,.2],[s*.39,.29,.19],[s*.27,.3,.18],[s*.25,.21,.18]],.108,.032,[-s,0,.5],9))
+ }
+}
+function spike(b,x,y,z,nx,ny,nz,size){
+ const l=Math.hypot(nx,ny,nz),p=k=>[x+nx/l*k*size,y+ny/l*k*size,z+nz/l*k*size]
+ if(b.simple)return b.rod(p(-.2),p(1.05),size*.63,y<-.1?0xffeecb:0x8ff0dd,plush,7,size*.1)
+ b.tube([p(-.24),p(.3),p(.66),p(.92),p(1.05)],[.73*size,.61*size,.44*size,.26*size,.003],y<-.1?0xffeecb:0x8ff0dd,plush,6)
+}
+function fin(b,long,spread,c,rim,tip=5){
+ // A webbed sail. Raised rays meet the points of its scalloped edge.
+ const nx=b.simple?6:tip*4,ny=b.simple?2:4
+ const at=(u,v,k)=>{
+  const a=(u-.5)*spread,web=cos(u*TAU*(tip-1)),r=long*v*(1+(b.simple?0:.045*web)-.16*(2*u-1)**2)
+  return [r*sin(a),r*cos(a),long*(k*(.055-.045*v*v)*(1-.55*(2*u-1)**2)*(1+.34*web)+.1*v*v*sin(a*2+.5))]
+ }
+ for(const k of sides){
+  b.grid(nx,ny,(u,v)=>at(u,.05+.95*v,k),(u,v)=>tint(blend(c,rim,ease(.5,1,v)),1+.1*cos(u*TAU*(tip-1))),vinyl,{reverse:k>0})
+ }
+ b.tube([...seq(4,t=>at(0,.08+.9*t,0)),...seq(nx+1,t=>at(t,1,0)),...seq(4,t=>at(1,.98-.9*t,0))],long*.04,rim,vinyl,5)
+}
+function fugu(ctx){
+ const b=ctx.body,[w,h0,d]=fuguSize
+ const point=(u,v,k=1)=>{
+  const a=u*TAU,f=(v-.5)*PI*.9999
+  return [k*w*sin(a)*cos(f),k*h0*sin(f),k*d*cos(a)*cos(f)]
+ }
+ const coat=(a,y)=>ease(-.085,.035,y-.03*sin(a*5+1.2)+.085*max(0,cos(a))**3)
+ b.grid(ctx.tiny?16:40,ctx.tiny?10:28,(u,v)=>point(u,v),(u,v,p)=>{
+  const top=blend(0x35c9bb,0x128f9d,saturate(p[1]*1.9))
+  return blend(0xfff0cf,top,coat(u*TAU,p[1]))
+ },vinyl,{wrapX:true})
+ // Saddle spots, then soft spikes in a sunflower spiral around them.
+ const spots=[[3.14,.19,.13],[2.35,.13,.1],[3.93,.13,.1],[2.72,.38,.085],[3.6,.39,.075],[1.72,.19,.082],[4.56,.19,.082]]
+ for(const [a,y,r] of ctx.tiny?spots.slice(0,3):spots){
+  const f=Math.asin(y/h0),p=[w*sin(a)*cos(f)*.992,y,d*cos(a)*cos(f)*.992]
+  b.push(...p,-f,a).oval(0,0,0,r,r*.86,.019,0x0c6c84,vinyl,18,4).pop()
+ }
+ const total=ctx.tiny?30:84
+ for(let j=0;j<total;j++){
+  const y=1-2*(j+.5)/total,q=sqrt(1-y*y),a=j*2.39996
+  const X=w*q*sin(a),Y=h0*y,Z=d*q*cos(a)
+  if(Y<-.44||Y>.49||Z>.2&&abs(X)<.47&&Y<.4||Z<-.45&&abs(X)<.11&&abs(Y-.06)<.16)continue
+  if(abs(Y+.07)<.12&&abs(X)>.44&&Z>-.1)continue
+  spike(b,X,Y,Z,X/w/w,Y/h0/h0,Z/d/d,.098+.018*h(j))
+ }
+ const [x,y,z,r]=faceSpot[7]
+ happyFace(ctx,x,y,z,r,0x7446f2,(a,b)=>skinZ(7,a,b),{gap:eyeGap(7),yaw:.36,cheek:1.34,say:v=>mouth(v,7,'')})
+ ctx.part('crest',0,.515,-.04,e=>{e.push(0,-.05,0,-.12);fin(e,.285,1.5,fuguFin,0xff8f3c,5);e.pop()})
+ ctx.part('tail',0,.06,-.5,e=>{
+  // One notched tail, cocked to the side so it never mirrors the face.
+  e.push(0,0,0,0,0,-.5)
+  e.rod([0,-.02,.04],[0,.1,-.17],.15,0x1d9fa5,vinyl,10,.062)
+  for(const s of sides){e.push(s*.012,.05,-.165+s*.012,-.2,0,-s*.5);fin(e,.56,.98,fuguFin,0xff8f3c,4);e.pop()}
+  e.pop()
+ })
+ for(const s of sides)ctx.part(s<0?'left':'right',s*.545,-.075,.1,e=>{
+  e.push(s*.01,-.01,.02,0,-s*.3,-s*1.24);fin(e,.31,1.25,fuguFin,0xff8f3c,4);e.pop()
+  e.oval(s*.02,0,.02,.085,.095,.085,0x2dbdb2,vinyl,10,6)
+ })
+ if(!ctx.driving)beanFeet(b,fuguFin,.24,-.61,.15)
+}
+// Walk out from a point inside a closed skin until it is crossed.
+function castRay(skin,o,dir,level=1){
+ let lo=0,hi=1.5
+ for(let i=0;i<22;i++){
+  const k=(lo+hi)/2
+  skin(o[0]+dir[0]*k,o[1]+dir[1]*k,o[2]+dir[2]*k)<level?lo=k:hi=k
+ }
+ return o.map((v,i)=>v+dir[i]*lo)
+}
+// A strip of nori around the middle of a skin. Its edges tuck underneath.
+function noriStrip(b,skin,y,half,from,to,lengths,flare=()=>1,raise=.018){
+ const n=b.simple?lengths>>1:lengths,m=b.simple?4:8
+ b.grid(m,n,(u,v)=>{
+  const a=from+(to-from)*v,x=(u*2-1)*half*flare(v)
+  const edge=(u===0||u===1||v===0||v===1)?b.simple?raise:-raise*.8:raise*(b.simple?1.6:1)+.004*sin(v*47+u*9)
+  const ray=[0,sin(a),cos(a)],p=castRay(skin,[x,y,0],ray)
+  return p.map((q,i)=>q+ray[i]*edge)
+ },(u,v)=>tint(noriInk,1+.28*sin(v*61+u*7)*cos(u*19)+.2*h(Math.floor(v*53+u*11))),plush,{reverse:to<from})
+}
+// Individually turned grains. Each one is half sunk into the packed rice.
+function grain(b,p,yaw,pitch,roll,k){
+ b.push(...p,pitch,yaw,roll)
+ b.oval(0,0,0,.032*k,.066*k,.024*k,blend(0xfffaf5,0xe4d6e2,h(p[0]*91+p[1]*37)*.8),plush,7,4)
+ b.pop()
+}
+function tamago(ctx){
+ const b=ctx.body,[a0,b0,c0]=[.6,.395,.42]
+ const block=(u,v,e=.44)=>{
+  const a=u*TAU,f=(v-.5)*PI*.9998,q=signPow(cos(f),e)
+  const x=signPow(sin(a),e)*q
+  return [a0*x,.175+b0*signPow(sin(f),e)-.11*x*x,c0*signPow(cos(a),e)*q]
+ }
+ // Glossy egg, toasted where the pan touched its shoulders.
+ b.grid(ctx.tiny?16:44,ctx.tiny?10:24,(u,v)=>block(u,v),(u,v,p)=>{
+  const top=ease(.3,.56,p[1]+.1*(p[0]/a0)**2)
+  const toast=saturate(top*.5+.34*top*sin(p[0]*13+sin(p[2]*11)*1.7)+.2*ease(.4,.6,abs(p[0]))*top)
+  const layer=.045*sin(p[1]*44+p[0]*2)
+  return tint(blend(0xffd92f,0xe38d13,toast),1+layer)
+ },[.2,.05],{wrapX:true})
+ // The roll's end grain.
+ if(!ctx.tiny)for(const s of sides){
+  const coil=seq(50,t=>{
+   const a=t*TAU*2.7+.9,r=.05+.95*t
+   const p=castRay(eggSkin,[0,.1+.27*r*sin(a),.3*r*cos(a)],[s,0,0]);p[0]+=s*.002;return p
+  })
+  b.tube(coil,seq(50,t=>.011+.011*sin(PI*min(1,t*1.02))),0xe08b12,plush,5)
+ }
+ // The last fold overlaps across the back and slips below the belt.
+ if(!ctx.tiny)for(const [y,r,c] of [[.03,.027,0xffe052],[.005,.013,0xd98712],[.27,.012,0xe9a021]])for(const s of sides)b.tube(seq(12,t=>{
+  const a=PI-s*(.39+t*.82),f=castRay(eggSkin,[0,y,0],[sin(a),0,cos(a)])
+  return castRay(eggSkin,[0,y+.012*sin(t*8)-.1*(f[0]/a0)**2,0],[sin(a),0,cos(a)])
+ }),seq(12,t=>r*min(1,(1-t)*5+.1)),c,vinyl,6)
+ // Hand-pressed rice under the omelette.
+ const rice=(x,y,z)=>pow(abs(x/.535),4)+pow(abs((y+.4)/.29),4)+pow(abs(z/.385),4)
+ b.grid(ctx.tiny?12:26,ctx.tiny?5:10,(u,v)=>{
+  const a=u*TAU,f=(v-.5)*PI*.9998,q=signPow(cos(f),.5)
+  return [.535*signPow(sin(a),.5)*q,-.4+.29*signPow(sin(f),.5),.385*signPow(cos(a),.5)*q]
+ },riceWhite,plush,{wrapX:true})
+ for(let j=0;j<(ctx.tiny?12:98);j++){
+  const a=h(j+5)*TAU,y=-.63+.48*h(j+71),p=castRay(rice,[0,y,0],[sin(a),0,cos(a)])
+  if(abs(p[0])<.21)continue
+  const face=Math.atan2((p[0]/.535)**3/.535,(p[2]/.385)**3/.385)
+  grain(b,p,face,0,h(j+33)*PI,1)
+ }
+ // One belt runs over the crown and under the rice. It opens for the face.
+ const body=(x,y,z)=>min(eggSkin(x,y,z),rice(x,y,z))
+ noriStrip(b,body,.0,.185,.86,4.28,34)
+ noriStrip(b,body,-.3,.185,-1.3,.17,9)
+ const [x,y,z,r]=faceSpot[8]
+ happyFace(ctx,x,y,z,r,0xc26a0c,(a,b)=>skinZ(8,a,b),{gap:eyeGap(8),lid:0xffcf2c,brow:-.5,say:v=>v.tube(seq(11,t=>{
+  const a=-.07+.16*t,q=-.062+.055*t*t-.032*sin(PI*t);return [a,q,skinZ(8,a,q)+.006]
+ }),[.006,.01,.012,.012,.012,.012,.012,.012,.012,.01,.006],0x6b3410)})
+ // A loose corner of nori falls over the brow like a cool fringe.
+ ctx.part('crest',0,.475,.4,e=>{
+  e.grid(e.simple?3:6,e.simple?3:7,(u,v)=>{
+   const X=(u-.5)*2,drop=v*(.155+.055*cos(X*2.1+.8)+.016*sin(u*19))
+   return [X*(.183-.03*v)+.035*v*v,.03-drop,.021-.03*(1-v)**2+.045*sin(v*2.7)+.02*v]
+  },noriInk,plush,{reverse:true})
+  e.grid(e.simple?3:6,e.simple?3:7,(u,v)=>{
+   const X=(u-.5)*2,drop=v*(.155+.055*cos(X*2.1+.8)+.016*sin(u*19))
+   return [X*(.183-.03*v)+.035*v*v,.03-drop,-.002-.03*(1-v)**2+.045*sin(v*2.7)+.02*v+.022*(v===1||u===0||u===1)]
+  },0x27362f,plush)
+ })
+ for(const s of sides)ctx.part(s<0?'left':'right',s*.55,-.17,.1,e=>{
+  e.tube([[0,0,0],[s*.1,-.03,.05],[s*.18,.0,.12]],[.1,.1,.085],0xffcf35,vinyl,10)
+  e.oval(s*.205,.02,.15,.1,.103,.1,riceWhite,plush,12,8)
+ })
+ if(!ctx.driving)beanFeet(b,0xffcf35,.28,-.7,.12)
+}
+function musubi(ctx){
+ const b=ctx.body,T0=.335
+ const side=a=>1/riceEdge(1.06*sin(a),cos(a)-.2)
+ const point=(u,v)=>{
+  const s=2*v-1,q=pow(cos(s*PI/2)+1e-6,.588),a=u*TAU,r=side(a)*q
+  return [1.06*r*sin(a),r*cos(a)-.2,-T0*signPow(sin(s*PI/2),.588)]
+ }
+ b.grid(ctx.tiny?18:42,ctx.tiny?8:20,point,(u,v,p)=>tint(blend(0xfff9f4,0xe9dced,saturate(.2-p[1]*.75)),1+.025*sin(u*71+v*53)),plush,{wrapX:true})
+ // Grain relief fades out around the features and below the seaweed.
+ const normal=p=>{
+  const e=.004,f=(x,y,z)=>riceSkin(x,y,z)
+  return [0,1,2].map(i=>{const q=[...p],r=[...p];q[i]+=e;r[i]-=e;return f(...q)-f(...r)})
+ }
+ for(let j=0;j<(ctx.tiny?20:236);j++){
+  const a=h(j+3)*TAU,tilt=(h(j+90)-.5)*PI*.97
+  const p=castRay(riceSkin,[0,-.17,0],[sin(a)*cos(tilt),cos(a)*cos(tilt),sin(tilt)*.7])
+  if(p[2]>.1&&p[1]<.17&&p[1]>-.27&&abs(p[0])<.35||abs(p[0])<.33&&p[1]<(p[2]>0?-.25:.03))continue
+  if(p[1]<-.52||p[1]>.42)continue
+  const [x,y,z]=normal(p),yaw=Math.atan2(x,z),pitch=-Math.atan2(y,Math.hypot(x,z))
+  grain(b,p,yaw,pitch,h(j+41)*PI,.94+.22*h(j+6))
+ }
+ // Low at the front and high at the back, a proper hand hold.
+ noriStrip(b,riceSkin,-.3,.3,.05,-3.99,26,v=>1-.1*sin(v*PI))
+ const [x,y,z,r]=faceSpot[9]
+ happyFace(ctx,x,y,z,r,0xd3265c,(a,b)=>skinZ(9,a,b),{gap:eyeGap(9),brow:.82,cheek:1.12,say:v=>mouth(v,9,'')})
+ // A salted plum with puckered skin and two shiso leaves.
+ ctx.part('crest',0,.49,0,e=>{
+  e.grid(e.simple?10:26,e.simple?6:12,(u,v)=>{
+   const a=u*TAU,f=(v-.5)*PI*.999,dip=max(0,sin(f))**9
+   const r=1+(.05*sin(6*a+2.6*sin(f*3))+.03*cos(11*a-f*5)+.018*sin(f*17+a*3))*cos(f)
+   return [.187*r*cos(f)*sin(a),.175+.137*sin(f)-.055*dip,.183*r*cos(f)*cos(a)]
+  },(u,v)=>tint(blend(0x8f0c30,0xd92746,v),1+.14*sin(u*TAU*7+v*5)),[.42,.03],{wrapX:true})
+  // The ruffled leaf lies flat below it, like a small beret.
+  for(const k of sides)e.grid(e.simple?10:28,e.simple?2:4,(u,v)=>{
+   const a=u*TAU,r=(.002+.998*v)*(.265+.07*max(0,cos(a-2.3))**3+(e.simple?0:.017*sin(a*14)))
+   return [r*sin(a),.086-.82*r*r+v*v*.021*sin(a*5+.6)+k*.007,r*cos(a)*.93]
+  },(u,v)=>tint(blend(0x8fce45,0x318d35,v),1+.1*sin(u*88)),plush,{wrapX:true,reverse:k<0})
+ })
+ for(const s of sides)ctx.part(s<0?'left':'right',s*.475,-.25,.08,e=>{
+  e.tube([[0,0,0],[s*.1,.0,.06],[s*.185,.07,.13]],[.1,.093,.084],riceWhite,plush,10)
+  e.rod([s*.105,.006,.065],[s*.165,.052,.113],.1,noriInk,plush,11,.095)
+  e.oval(s*.21,.1,.155,.103,.107,.1,riceWhite,plush,12,8)
+ })
+ if(!ctx.driving)beanFeet(b,noriInk,.27,-.665,.1)
+}
+function farCaptain(b,id){
+ if(id===6){
+  b.grid(10,7,(u,v)=>{
+   const [x,z,r]=takoRing(-.42+1.2*min(.9999,v<.5?1.2*v:.6+.4*sin((v-.5)*PI))),a=u*TAU
+   return [x+r*sin(a),-.42+1.2*(v<.5?1.2*v:.6+.4*sin((v-.5)*PI)),z+r*cos(a)]
+  },(u,v)=>blend(0xf583d2,0xa24be6,v),plush,{wrapX:true})
+  const [x,z,r]=takoRing(.32)
+  b.push(x,.322,z,.17).rod([0,-.055,0],[0,.055,0],r+.075,white,plush,11).pop()
+  for(const s of sides)b.push(.34,.3,-.62,0,0,-s*.68).box(0,.17,0,.16,.31,.06,white).pop()
+  for(const s of sides)b.tube([[s*.2,-.3,-.15],[s*.62,-.2,-.25],[s*.8,.08,-.25],[s*.66,.25,-.2]],[.12,.1,.08,.03],takoSkin,plush,6)
+ }else if(id===7){
+  b.oval(0,0,0,...fuguSize,(u,v)=>v>.5?0x26b3ab:0xfff0cf,plush,11,7)
+  for(let j=0;j<12;j++){
+   const a=j*TAU/6+(j>5?.52:0),y=j>5?.36:.12,q=sqrt(1-(y/.545)**2)
+   if(cos(a)<.5)spike(b,.6*q*sin(a),y,.55*q*cos(a),sin(a),y,cos(a),.13)
+  }
+  for(const s of sides)b.push(0,.1,-.66,-.2,0,-s*.5-.5).oval(0,.3,0,.19,.29,.05,s<0?0xffb43a:fuguFin).pop()
+  b.oval(0,.62,-.05,.12,.13,.05,fuguFin)
+ }else if(id===8){
+  b.box(0,-.4,0,1.04,.56,.75,riceWhite,.1)
+  b.box(0,.15,0,1.18,.74,.83,0xffd026,.13)
+  b.box(0,.05,-.02,.36,1.07,.85,noriInk)
+  b.box(0,.12,.37,.9,.36,.12,0xffdc3e)
+ }else{
+  const ring=z=>seq(13,t=>{const a=t*TAU,r=.96/riceEdge(1.06*sin(a),cos(a)-.2);return [1.06*r*sin(a),r*cos(a)-.2,z]})
+  const f=ring(.2),g=ring(-.2)
+  for(let i=0;i<12;i++){
+   b.face([f[i],g[i],g[i+1],f[i+1]],riceWhite,plush)
+   b.face([f[i],f[i+1],[0,-.15,.33]],riceWhite,plush,true)
+   b.face([g[i],g[i+1],[0,-.15,-.33]],riceWhite,plush)
+  }
+  b.box(0,-.34,0,.58,.68,.71,noriInk)
+  b.rod([0,.49,0],[0,.535,0],.26,0x57ab3c,plush,10,.19)
+  b.oval(0,.645,0,.19,.155,.185,0xdc2940,vinyl,9,6)
+ }
+}
+
 // Rest pose of the steering shaft in each driver's own coordinate system.
 // Hands are fitted to the turning rim at runtime; expressive non-driving
 // hands, e.g. Ebi's cup and Wasabi's raised finger, remain free to gesture.
 export const wheelMount=[
  [.266,-.319,.348], [.269,-.309,.455], [.274,-.216,.474],
- [.277,-.318,.452], [.318,-.344,.581], [.248,-.107,.398]
+ [.277,-.318,.452], [.318,-.344,.581], [.248,-.107,.398],
+ [.262,-.338,.53], [.272,-.334,.585], [.286,-.322,.515], [.272,-.345,.455]
 ]
-const drivingArm=(id,key)=>key==='right'||key==='left'&&(id===0||id===4||id===5)
+const drivingArm=(id,key)=>key==='right'||key==='left'&&(id===0||id>3)
 function pilotArm(a,id,key,x,y,z){
  const side=key==='left'?-1:1
  const [r,v,w]=wheelMount[id],tx=side*r-x,ty=v-y,tz=w-z
- const c=[green,0xfba920,coral,0xb3c534,0x211c2c,0x3475d9][id]
+ const c=[green,0xfba920,coral,0xb3c534,0x211c2c,0x3475d9,takoSkin,0x2dbdb2,0xffcf35,riceWhite][id]
  const mid=[side*(id===4?.071:.123),ty*.61-.04,tz*.527]
  if(id===5){
   a.rod([0,0,0],mid,.123,white,plush,9,.139)
@@ -549,17 +863,29 @@ function pilotArm(a,id,key,x,y,z){
   a.oval(tx,ty,tz,.097,.1,.099,c)
   for(let j=-1;j<=1;j++)a.oval(tx+.049*j,ty+.05,tz+.064,.039,.049,.044,c,vinyl,7,5)
   a.oval(tx-.068*side,ty,tz+.079,.041,.046,.052,0x6faffd)
+ }else if(id===6){
+  // The tip winds once around the rim.
+  tentacle(a,[[0,0,0],[mid[0]*.9,mid[1]*.55,mid[2]*.56],[mid[0]*1.15,mid[1],mid[2]],[tx*.5+mid[0]*.6,ty*.72,tz*.86],
+   ...seq(a.simple?3:7,t=>[tx+side*.064*cos(t*5.6),ty-.045+.1*t,tz+.064*sin(t*5.6)])],.104,.037,[0,-.4,1],8)
+  a.oval(tx,ty,tz,.073,.071,.079,c,plush)
  }else{
-  const radius=id===4?.114:.089
+  const radius=id===4?.114:id===8?.099:.089
   a.tube([[0,0,0],[mid[0]*.816,mid[1]*.516,mid[2]*.56],mid,
           [tx*.386+mid[0]*.614,ty*.386+mid[1]*.614,tz*.774],[tx,ty,tz]],
           [radius,radius+.014,radius+.013,radius-.014,radius-.018],c,plush,8)
+  if(id>6)a.oval(0,0,0,radius*1.03,radius*1.03,radius*1.03,c,plush)
   if(id===2){
    a.oval(tx,ty+.028,tz,.115,.09,.115,coral)
    a.tube([[tx,ty+.027,tz],[tx+.023,ty,tz+.124],[tx+.043,ty-.12,tz+.152]], [.079,.068,.008],coral)
    a.tube([[tx,ty,tz],[tx-.067,ty-.026,tz+.066],[tx-.041,ty-.12,tz+.081]], [.069,.046,.01],coral)
   }else{
-   a.oval(tx,ty,tz,.089,.103,.113,id===4?white:id===0?spring:c,plush)
+   a.oval(tx,ty,tz,.089,.103,.113,id===4?white:id===0?spring:id===7?fuguFin:id===8?riceWhite:c,plush)
+   if(id===7&&!a.simple)for(let j=-1;j<2;j++)a.oval(tx+side*.022,ty+.058*j+.018,tz+.082,.05,.034,.066,j?0xffdc62:0xffe88c,plush,8,5)
+   if(id===9){
+    // A strip of nori keeps the white mitts readable against the rice.
+    const at=k=>[tx*k+mid[0]*(1-k),ty*k+mid[1]*(1-k),tz*k+mid[2]*(1-k)]
+    a.rod(at(.46),at(.78),.099,noriInk,plush,9,.094)
+   }
    if(id===0)a.oval(tx-.041*side,ty+.061,tz+.058,.039,.041,.052,0x9ae447)
   }
  }
@@ -601,7 +927,7 @@ export function steerPet(pet,rim,grip){
  }
 }
 
-const sculptors=[nori,ctx=>rootShape(ctx,true),kani,ctx=>rootShape(ctx,false),maki,same]
+const sculptors=[nori,ctx=>rootShape(ctx,true),kani,ctx=>rootShape(ctx,false),maki,same,tako,fugu,tamago,musubi]
 const petLibrary=new Map()
 // At the far end of the counter, the whole driver is only a few pixels
 // high. Bake a silhouette with the actual captain's signature top and color
@@ -637,6 +963,8 @@ export function distantPilot(b,id){
   b.box(-.062,.625,0,.485,.076,.461,coral)
   b.box(.218,.625,-.025,.146,.088,.479,0x8ec13c)
   b.oval(0,0,.469,.555,.329,.209,white,plush)
+ }else if(id>5){
+  farCaptain(b,id)
  }else{
   b.rod([0,-.359,0],[0,.24,0],.318,white)
   b.oval(0,.343,0,.463,.327,.437,0x408ded,vinyl,14,8)
@@ -672,6 +1000,10 @@ export function makePet(parent,id,small=false,driving=false){
  parent?.add(g)
  g.userData={id,small}
  for(let m of g.children)g.userData[m.name]=m
+ if(id===7&&!small){
+  g.userData.skins=[...g.children]
+  for(const m of g.children)m.userData.rest=m.position.clone()
+ }
  if(id===2&&!small)g.userData.jaw=g.userData.left.getObjectByName('jaw')
  if(!small&&driving){
   const [r,y,z]=wheelMount[id]
@@ -699,8 +1031,20 @@ export function setPetDetail(g,distance){
  }
  return near
 }
+// Every layer of Fugu grows from the same center, while the arms stay slim
+// and the solver keeps both fins on the wheel.
+function inflate(u,t,goal){
+ const dt=min(.05,max(0,t-(u.puffAt??t)))
+ u.puffAt=t
+ u.puff=u.puff===undefined?goal:u.puff+(goal-u.puff)*(1-Math.exp(-dt*17))
+ const k=1+u.puff
+ for(const m of u.skins){
+  m.position.copy(m.userData.rest).multiplyScalar(k)
+  if(m!==u.left&&m!==u.right)m.scale.set(k,k*(m===u.eyes?m.scale.y:1),k)
+ }
+}
 export function animatePet(g,t,pose='idle',role=1,phase=0){
- const {id,small,eyes,left,right,crest,cup}=g.userData
+ const {id,small,eyes,left,right,crest,cup,tail}=g.userData
  const rescuing=pose==='rescue',expression=rescuing?rescueFace(role,phase):'cheer'
  const happy=pose==='win'||pose==='cheer'||rescuing&&phase>=1.774
  const racing=pose==='race',strike=pose==='attack',hurt=pose==='hurt',brace=pose==='brace'
@@ -749,10 +1093,31 @@ export function animatePet(g,t,pose='idle',role=1,phase=0){
    left.rotation.x=-.425-.32*sin(time*8)
    right.rotation.x=-.68+.25*sin(time*8)
   }
+ }else if(id===6){
+  // Two long arms conduct while the others ripple over the seat.
+  left.rotation.z-=happy?.31*sin(time*8):0
+  right.rotation.z-=happy?.31*sin(time*8+1.6):0
+ }else if(id===7){
+  // Little fins paddle fast. The body swells after a knock or a win.
+  left.rotation.y+=(racing?.06:.21)*sin(time*13)
+  right.rotation.y-=(racing?.06:.21)*sin(time*13)
+  inflate(g.userData,t,hurt||brace?.17:happy?.085+.085*sin(time*7.4):rescuing&&expression==='worry'?.12:.014+.014*sin(time*2.6))
+ }else if(id===8){
+  // Unhurried. Even the blink takes its time.
+  if(eyes&&!hurt&&!brace)eyes.scale.y=min(1,.06+abs(blink-.3)*4.6)
+  left.rotation.z*=.62;right.rotation.z*=.62
+ }else if(id===9){
+  // Both fists up, straight from the shoulder.
+  if(happy){left.rotation.x=right.rotation.x=-.3-.2*abs(sin(time*5.5))}
+ }
+ if(tail){
+  tail.rotation.z=(racing?.055:.09)*sin(time*(racing?7.1:3.4))
+  tail.rotation.x=(racing?.11:.06)*sin(time*(racing?9.3:4.1)+.7)-(hurt?.24:0)
+  if(id===7)tail.rotation.y=(racing?.31:.44)*sin(time*(racing?10.5:5.2))
  }
  if(crest){
-  crest.rotation.z=energy*.47*sway+(strike?.272:0)
-  crest.rotation.x=.09*cos(time*3.49)+(brace?.248:0)
+  crest.rotation.z=(energy*.47*sway+(strike?.272:0))*(id===9?.42:1)
+  crest.rotation.x=.09*cos(time*3.49)+(brace&&id!==9?.248:0)
  }
  if(rescuing){
   const anxious=expression==='worry'
@@ -781,7 +1146,8 @@ export function animatePet(g,t,pose='idle',role=1,phase=0){
    left.rotation.x=anxious?-.138:expression==='focus'?.021:-.34
    right.rotation.x=anxious?-.243:expression==='focus'?.033:-.453
   }
-  if(crest&&anxious)crest.rotation.z=.129+.082*sin(time*19)
+  if(id===6){left.rotation.y*=.25;right.rotation.y*=.25}
+  if(crest&&anxious&&id!==9)crest.rotation.z=.129+.082*sin(time*19)
  }
  if(cup){
   cup.position.set(.02,.012,.313).applyQuaternion(left.quaternion).add(left.position)

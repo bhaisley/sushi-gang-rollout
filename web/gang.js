@@ -203,13 +203,13 @@ export function animateCar(m,p,t,dt,{show=false,ground=0,height=p.y||0,time=t,le
  head.position.x=-turn*.069+.147*swipe-kick
  head.rotation.y=show?(show==='garage'?.131:.287)+(reduced?0:.123*sin(t*1.49)):turn*.384*lean+PI*lookBack+.97*swipe
  head.rotation.z=lean*(-turn*.163-.209*swipe+kick+(reduced?0:sin(t*5.38)*.033+(hurt?.081*sin(t*33):0)))
- head.rotation.x=lean*(b.rotation.x*.614-recoil*.147+brace*(u.rig.id===4?.084:.154))
+ head.rotation.x=lean*(b.rotation.x*.614-recoil*.147+brace*([4,7,8].includes(u.rig.id)?.084:.154))
  animatePet(head,t,pose==='attack'?'race':pose)
  perform(u,pose,ageOnStage,effort,t,turn,speed,reduced,tuck)
  const mount=wheelMount[u.rig.id]
  // A braced driver tucks the yoke closer. Short travel on the two broad
  // faces prevents a mitten crossing an eye on full lock.
- const throwAngle=u.rig.id===0?.429:u.rig.id===4?.494:.628
+ const throwAngle=[.429,.628,.628,.628,.494,.628,.52,.494,.494,.55][u.rig.id]
  u.steering.rotation.z=-turn*throwAngle*(1-.602*brace)
  u.steering.position.y=seat+mount[1]*u.steering.scale.y-squeeze*u.rig.deck-compression+bob-brace*.062
  const grip=pose==='win'?0:clamp(1-lookBack*3-abs(swipe)*.61,0,1)
