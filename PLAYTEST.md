@@ -4,7 +4,7 @@
 
 These checks ran in headless Chromium on Linux with software rendering, so they say nothing about frame rate on real graphics hardware.
 
-- `node course-test.mjs` drives six computer cars to the finish on all four courses and checks the road surface for gaps, the drift, air spin and rocket start rules, and the cup arithmetic.
+- `node course-test.mjs` drives ten cars to the finish on all eight courses and checks the road surface for gaps, the drift, air spin and rocket start rules, and the cup arithmetic.
 - A script checked every triangle of scenery on the three new courses against the road and the chase camera's path. None was in the way.
 - A full Roll Cup was played in the browser with each car moved close to the line, through all four results tables and the final standings.
 - Online rooms ran with two, three and four separate browsers over WebRTC and a local connection server: joining by link and code, readiness, driving, pausing, reloading and rejoining, a guest dropping out, the computer taking over, the host leaving, graphics loss and a cup.

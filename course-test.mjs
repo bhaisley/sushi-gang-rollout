@@ -1,11 +1,11 @@
-// The four courses, the newer driving moves and the Roll Cup. Run with
+// The eight courses, the newer driving moves and the two cups. Run with
 // node course-test.mjs. It uses the same simulation as the browser.
 import assert from 'node:assert/strict'
 import {start,step,ranking} from './web/sim.js'
 import {courses} from './web/courses/index.js'
 import * as track from './web/sky-track.js'
 import {slideTiers} from './web/sky.js'
-import {newCup,cleanCup,cupTable,cupCourse,cupRaces,points} from './web/cup.js'
+import {newCup,cleanCup,cupTable,cupCourse,cupRaces,cups,points} from './web/cup.js'
 
 const dt=1/60
 const info=message=>console.log('✓',message)
@@ -33,7 +33,8 @@ function drive(g,input,frames,each){
  return seen
 }
 
-assert.deepEqual(courses.map(c=>c.id),['counter','market','harbor','peak'])
+assert.deepEqual(courses.map(c=>c.id),['counter','market','harbor','peak','sakura','canyon','onsen','moon'])
+assert.equal(courses.length,cups.length*cupRaces)
 for(const c of courses){
  track.setCourse(c.id)
  assert.equal(track.activeCourse.id,c.id)
@@ -49,7 +50,7 @@ for(const c of courses){
  }
  assert(track.markers.fork<track.markers.join&&track.markers.join<track.LENGTH)
 }
-info('Four closed courses with continuous roads')
+info('Eight closed courses with continuous roads')
 
 for(const c of courses){
  const g=start({players:1,laps:1,assist:true,course:c.id,seed:5})
@@ -61,6 +62,16 @@ for(const c of courses){
  assert(g.drivers.every(p=>[p.x,p.y,p.z,p.v,p.lane].every(Number.isFinite)))
 }
 info('Ten computer drivers finish every course')
+
+for(const c of courses)for(let seed=0;seed<10;seed++){
+ const g=start({players:4,laps:1,course:c.id,seed})
+ for(const p of g.drivers){
+  assert(Math.abs(p.lane)<track.widthAt(track.cycle(p.s))-1.2&&p.s<-3)
+  assert(Math.abs(track.frame(p.s).uy-1)<.02,c.id+' grid is level')
+  for(const q of g.drivers)assert(p===q||Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>4)
+ }
+}
+info('Ten separate level grid slots on every course')
 
 {
  const a=start({players:1,laps:1,course:'peak',seed:9}),b=start({players:1,laps:1,course:'peak',seed:9})
@@ -122,22 +133,26 @@ info('A finished air spin gives a boost on landing')
 }
 info('A well timed start is rewarded')
 
-{
- let cup=newCup()
+for(let set=0;set<cups.length;set++){
+ let cup=newCup(set)
  for(let n=0;n<cupRaces;n++){
-  assert.equal(cupCourse(cup).id,courses[n].id)
+  assert.equal(cupCourse(cup).id,courses[set*4+n].id)
+  assert.deepEqual(cleanCup(cup),cup)
   const g=start({players:1,laps:1,course:cupCourse(cup).id,seed:n})
   g.drivers.forEach((p,i)=>{p.finish=40+i})
   const list=ranking(g),table=cupTable(cup,list)
   assert.deepEqual(table.gained,points)
   assert.deepEqual(table.total,points.map(x=>x*(n+1)))
+  assert.equal(table.next?.set??set,set)
   assert.deepEqual(cupTable(cup,list).total,table.total,'Looking twice changes nothing')
   assert.equal(table.last,n===cupRaces-1)
   cup=table.next
  }
  assert.equal(cup,null)
- for(const bad of [null,{},{race:-1,points:Array(10).fill(0)},{race:9,points:Array(10).fill(0)},{race:1,points:[1,2]},{race:.5,points:Array(10).fill(0)}])assert.equal(cleanCup(bad),null)
+}
+{
+ for(const bad of [null,{},{race:-1,points:Array(10).fill(0)},{race:9,points:Array(10).fill(0)},{race:1,points:[1,2]},{race:.5,points:Array(10).fill(0)},{set:2,race:0,points:Array(10).fill(0)},{race:0,points:[0,0,0,0,0,0]}])assert.equal(cleanCup(bad),null)
  assert.deepEqual(cleanCup({race:1,points:[15,99,-4,'7',5,NaN,0,1,2,3]}).points,[15,0,0,0,5,0,0,1,2,3])
 }
-info('The Roll Cup adds up over four races')
+info('Both cups add up over four races')
 track.setCourse('counter')

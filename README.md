@@ -8,11 +8,11 @@ Choose **Fullscreen** at the top right of the title screen, or use the four-corn
 
 The browser game needs WebGL 2. You can play without an account or an installation. Settings and trophies stay in this browser on this site. Play online with up to three friends from the published page, or use the Mac launcher for a private two-device PYH room on the same Wi-Fi.
 
-Choose a member of the Sushi Gang, race five rivals over four courses, or run all four back to back for the **Roll Cup**. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.
+Choose a member of the Sushi Gang, race nine rivals over eight courses, or run four back to back for the **Roll Cup** or the **Dragon Cup**. Every race has ten cars. One to four players share a screen. A private **PYH** room gives two players a screen each. Computer rivals fill the other seats. First across the line wins.
 
 ![Maki waves from the No. 01 Salmon GT on the title screen](evidence/maki-title.jpg)
 
-[Mac launcher](#play-on-a-mac) · [Select a driver](#meet-the-six) · [Controls](#controls) · [Play online](#play-online) · [Play on two devices](#private-two-device-race) · [Graphics](RENDERING.md) · [Test results](PLAYTEST.md)
+[Mac launcher](#play-on-a-mac) · [Select a driver](#meet-the-ten) · [Controls](#controls) · [Play online](#play-online) · [Play on two devices](#private-two-device-race) · [Graphics](RENDERING.md) · [Test results](PLAYTEST.md)
 
 ## Play on a Mac
 
@@ -34,12 +34,16 @@ Pick a course card on the race setup screen and use the arrows beside the tour t
 | **Neon Night Market** | Wet streets, a choice of rooftops or back alley, and the Noodle Twist, which rolls the whole road over |
 | **Big Tuna Harbor** | Wharves, a crane loop, a fish-belt shortcut and a glass tunnel under the sea |
 | **Wasabi Peak** | A climb round the mountain, an ice cave, then big jumps down to the hot springs |
+| **Sakura Shrine** | SAKURA |
+| **Ramen Canyon** | CANYON |
+| **Dragon Onsen** | ONSEN |
+| **Moonlight Station** | MOON |
 
 | Neon Night Market | Big Tuna Harbor | Wasabi Peak |
 | --- | --- | --- |
 | ![Maki drives down a wet street of lantern-lit food stalls](evidence/market.jpg) | ![Maki drives through a glass tunnel past coral on the sea bed](evidence/harbor.jpg) | ![Maki races between cherry trees with snowy mountains behind](evidence/peak.jpg) |
 
-**Roll Cup** runs all four in that order. Places score 10, 7, 5, 3, 2 and 1 points, and the highest total takes the cup.
+The **Roll Cup** runs the first four in that order and the **Dragon Cup** the last four. Places score 15, 12, 10, 8, 6, 5, 4, 3, 2 and 1 points, and the highest total takes the cup.
 
 Three moves are worth learning on any course. They need no extra buttons.
 
@@ -51,7 +55,7 @@ Puddles and ice make the car slide, which also charges a drift faster. Moving be
 
 On Counter Escape, hold the gas through the loop. Take the left fork for a risky kitchen shortcut, or the wide dining-room route to avoid the moving plates. In the delivery tube hold left or right to climb the wall, then release steering once upside down. Ceiling boosts are worth the climb. Aim for the bright stripes at the exit. Use the reset button if you get turned around. A fall or a knockout brings the driver’s family running with a potion.
 
-**Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. On the final approach, the lap counter counts down the last 220 metres. Finish times lock at the line. The clock interpolates each car’s centre crossing within a simulation step. Close finishes show extra digits. If two drivers tie down to the microsecond, they share a place. Both drivers get trophies in a tie for first. If you finish before another player, your view shows live standings while they keep driving. Once all humans have finished, any remaining computer cars are ranked by their distance.
+Everyone behind the leader gets a light tail wind that grows with the gap, people and computers alike, so a knockout early on does not decide the race. **Family** is the easier speed class. In **Expert**, opponents draft, take tighter corners and time their attacks. For a challenge turn off steering help. Every human competes independently. On the final approach, the lap counter counts down the last 220 metres. Finish times lock at the line. The clock interpolates each car’s centre crossing within a simulation step. Close finishes show extra digits. If two drivers tie down to the microsecond, they share a place. Both drivers get trophies in a tie for first. If you finish before another player, your view shows live standings while they keep driving. Once all humans have finished, any remaining computer cars are ranked by their distance.
 
 | Counter a Roll Check at the top of the loop | Race along the ceiling of the delivery tube |
 | --- | --- |
@@ -59,9 +63,9 @@ On Counter Escape, hold the gas through the loop. Take the left fork for a risky
 
 **Finish replay** on the results screen shows the last ten seconds before the winner crossed. Choose any driver’s portrait, pause and scrub the time bar, or cycle playback between full, half and quarter speed. **Line cam** follows the last 1.21 seconds from above at quarter speed and freezes as the winning car crosses. **Results** takes you back to the scores. The replay stays in memory for this race. In PYH each driver can watch independently and the host can still start a rematch.
 
-## Meet the six
+## Meet the ten
 
-Open **Trophies** on the title screen to see your local winners. Try to win with each of the six drivers. Each human driver’s best time is saved separately for each combination of course, laps, rival difficulty and steering help.
+Open **Trophies** on the title screen to see your local winners. Try to win with each of the ten drivers. Each human driver’s best time is saved separately for each combination of course, laps, rival difficulty and steering help.
 
 | Driver | Number | Signature car | Speciality |
 | --- | --- | --- | --- |
@@ -71,8 +75,12 @@ Open **Trophies** on the title screen to see your local winners. Try to win with
 | Kani | 33 | Claw Crusher | Stronger shoves and impact resistance |
 | Wasabi | 46 | Leaf Climber | Faster recovery |
 | Same | 88 | Shark Dash | Straight-line speed |
+| Tako | 08 | Takoyaki Van | Eight-arm grip through corners |
+| Fugu | 29 | Bubble Buggy | Puffs up against shoves and shrugs off hits |
+| Tamago | 05 | Omelet Rod | A smooth, fast cruiser |
+| Musubi | 62 | Bento Rally | Steady in every corner, quick to recover |
 
-Choosing a driver restores their signature car. Use **Garage** to mix chassis and paints, drag the model to rotate it, or choose **Signature car** to restore the original. Matching paints and chassis are welcome. Drivers keep their own trim, numbers and traits. If two players on the same screen pick the same character they trade places. The race uses six different drivers.
+Choosing a driver restores their signature car. Use **Garage** to mix chassis and paints, drag the model to rotate it, or choose **Signature car** to restore the original. Matching paints and chassis are welcome. Drivers keep their own trim, numbers and traits. If two players on the same screen pick the same character they trade places. All ten drivers start every race.
 
 ## Controls
 
@@ -114,7 +122,7 @@ The host's browser runs the race, so the host should keep the game open and in f
 
 Connect both devices to the same trusted Wi-Fi. On the Mac, open the local game, choose **Two devices · PYH → Host PYH** and leave it open. On the second device, visit the address shown by the host, enter **PYH** and the separate six-digit code, and choose **Join as Player 2**. Choose your driver and controls on each device. Player 2 taps **Ready!**. The host chooses **Set up race → Start race**. Both see a full-screen view of their own car. The host controls race pauses and restarts.
 
-Before a guest joins, the host can choose any driver. The guest sees which driver is taken and can choose any of the other five. Changing the guest’s choice or controls after tapping Ready lets the host know to wait.
+Before a guest joins, the host can choose any driver. The guest sees which driver is taken and can choose any of the other nine. Changing the guest’s choice or controls after tapping Ready lets the host know to wait.
 
 **If a page refreshes**, use **Rejoin PYH** on that same tab. On the Mac, open **Two devices · PYH** first. This uses a pass saved only in the tab. The host can resume the paused race when both devices are back. A dropped connection stops controlling the car after 0.45 seconds and pauses the race after four seconds. An absent host’s room closes after two minutes.
 
