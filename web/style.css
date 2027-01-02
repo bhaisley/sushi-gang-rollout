@@ -568,3 +568,6 @@ main.mode-review:not(:empty){justify-content:space-between;background:transparen
  .mode-results .panel:has(.cupBoard) .standings .portrait{width:1.5em;height:1.5em}
  .mode-results .panel:has(.cupBoard) .recap small{display:none}
 }
+@media(min-aspect-ratio:13/10) and (min-height:561px){.mode-setup .panel{gap:.7em}.mode-setup .courseCard img{aspect-ratio:1.95}.mode-setup .courseCard .cup{margin-top:.2em}
+ .playersGrid:is(.seats3,.seats4)~.rivalList{display:none}.playersGrid:is(.seats3,.seats4) .gridCard{padding-block:.4em}.playersGrid:is(.seats3,.seats4) .gridCard .row button{min-height:0;padding-block:.35em}
+ .mode-setup .panel:has(.seats3,.seats4){gap:.5em}.panel:has(.seats3,.seats4) .courseCard{min-height:0}.panel:has(.seats3,.seats4) .courseCard img{aspect-ratio:3}.panel:has(.seats3,.seats4) .courseCard .cup{width:2em;height:2em}}

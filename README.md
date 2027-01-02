@@ -34,14 +34,20 @@ Pick a course card on the race setup screen and use the arrows beside the tour t
 | **Neon Night Market** | Wet streets, a choice of rooftops or back alley, and the Noodle Twist, which rolls the whole road over |
 | **Big Tuna Harbor** | Wharves, a crane loop, a fish-belt shortcut and a glass tunnel under the sea |
 | **Wasabi Peak** | A climb round the mountain, an ice cave, then big jumps down to the hot springs |
-| **Sakura Shrine** | SAKURA |
-| **Ramen Canyon** | CANYON |
-| **Dragon Onsen** | ONSEN |
-| **Moonlight Station** | MOON |
+| **Sakura Shrine** | A thousand red gates, a bamboo shortcut with swinging bells, two spirals round a pagoda and a giant cherry tree, then jumps over leaping koi |
+| **Ramen Canyon** | A wild-west noodle town, a narrow slot canyon, jumps on a noodle-rope bridge, mine-cart hills and a banked bend round the biggest bowl of ramen |
+| **Dragon Onsen** | Lantern-lit hot springs, a lava shortcut, a ride through a sleeping dragon and geysers that throw you over a volcano |
+| **Moonlight Station** | A space station road through a turning wheel, a twist that runs upside down, then long jumps over moon craters past a mochi-pounding rabbit |
 
 | Neon Night Market | Big Tuna Harbor | Wasabi Peak |
 | --- | --- | --- |
 | ![Maki drives down a wet street of lantern-lit food stalls](evidence/market.jpg) | ![Maki drives through a glass tunnel past coral on the sea bed](evidence/harbor.jpg) | ![Maki races between cherry trees with snowy mountains behind](evidence/peak.jpg) |
+
+| Sakura Shrine | Ramen Canyon |
+| --- | --- |
+| ![Cars race under pink cherry trees](evidence/sakura.jpg) | ![Cars race between striped red cliffs](evidence/canyon.jpg) |
+| **Dragon Onsen** | **Moonlight Station** |
+| ![Cars race towards a sleeping dragon](evidence/onsen.jpg) | ![Cars race over the moon with the Earth ahead](evidence/moon.jpg) |
 
 The **Roll Cup** runs the first four in that order and the **Dragon Cup** the last four. Places score 15, 12, 10, 8, 6, 5, 4, 3, 2 and 1 points, and the highest total takes the cup.
 
