@@ -1,7 +1,7 @@
 // Shared 60 Hz simulation for the browser and the private two-device host.
 import {
  clamp,smooth,mix,cycle,wrap,gap,frame,advance,inPipe,laneDelta,widthAt,shareRoad,roadGap,roadSide,
- markers as M,path,LENGTH,section,CIRCLE,RADIUS,boostStrips,hazards,swingAt,jumps,flows,slicks,openEdges,loops,activeCourse,gridLane,branchRatio,kitchenCenter,diningCenter
+ markers as M,path,LENGTH,section,CIRCLE,RADIUS,boostStrips,hazards,swingAt,jumps,flows,slicks,openEdges,loops,activeCourse,gridLane,ROWS,branchRatio,kitchenCenter,diningCenter
 } from './sky-track.js'
 
 const gravity=9.81
@@ -36,7 +36,7 @@ export function skyInit(g){
 
 export function skySpawn(g,p){
  // Two cars per row. For a new contest the front row rotates by seed.
- const row=(Math.floor(p.i/2)+2+(g.cfg.seed||0))%3
+ const row=(Math.floor(p.i/2)+2+(g.cfg.seed||0))%ROWS
  Object.assign(p,{s:-5-6.5*row,lane:gridLane(row,p.i%2?-1:1),h:0,vy:0,v:0,branch:false,
   lv:0,yaw:0,turn:0,drift:0,area:'Starting grid',wrong:false,sign:'',inverted:false,upside:false,
   check:0,checkSide:0,checkCD:0,brace:0,braceCD:0,checkNear:0,braceNow:0,kick:0,bodyHit:0,shovedUntil:0,
@@ -325,7 +325,7 @@ function computer(g,p,m){
    // Equal engines, different decisions. Look through the next bend, tuck
    // into another driver's wake, then pick the clear side for a pass.
    const bend=path[(Math.floor(m)+21)%LENGTH].kl
-   lane=clamp(bend*232+(style-2.5)*.64,-5.8,5.8)
+   lane=clamp(bend*232+(style-4.5)*.36,-5.8,5.8)
    for(const q of g.drivers){
      if(!rival(p,q)||!onSameRoad(p,q)||q.v<16)continue
      const d=routeDelta(p,q)
@@ -341,7 +341,7 @@ function computer(g,p,m){
  if(p.branch)lane=1.25*Math.sin(m*.047+style)
  if(m>M.join-30&&m<M.join)lane=0
  if(m>M.pipe-45&&m<M.pipe+3)lane=0
- if(m>M.pipe+(pro?-6:3)&&m<M.out-60)lane=roll?CIRCLE*.5+(style-2)*(pro?1.31:.65):Math.sin(m*.05+p.i)*6.7
+ if(m>M.pipe+(pro?-6:3)&&m<M.out-60)lane=roll?CIRCLE*.5+(style-4.5)*(pro?.7:.4):Math.sin(m*.05+p.i)*6.7
  const inTube=inPipe(m)
  if(!inTube){
   for(const [s,x,w,alt] of boostStrips){
@@ -673,7 +673,7 @@ function stepCar(g,p,u,dt,cars){
  }else p.wall=0
  place(p)
  p.progress=p.s
- p.wrong=ds<-.065&&p.s>0||p.s< -27
+ p.wrong=ds<-.065&&p.s>0||p.s< -12-6.5*ROWS
  p.lap=clamp(Math.floor(p.s/LENGTH)+1,1,g.cfg.laps)
  p.area=p.s<0?'Starting grid':p.branch?'Kitchen cut':section(p.s)
  p.inverted=p.upside=p.uy<-.6

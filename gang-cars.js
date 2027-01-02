@@ -24,7 +24,7 @@ const hardpoints=[
  [.984,.765,-.053,1.023,.853,.284,.962,.612]
 ]
 export function rig(p){
- const m=p.model,id=p.char??((p.id??0)%6)
+ const m=p.model%6,id=(p.char??p.id??0)%6
  const [,,,,,L,W,R,F,B,T]=game.cars[m]
  const [X,deck,seat,peak,tag,sill,door,doorY]=hardpoints[m]
  const [trim,shadow,light]=trims[id]??trims[0],color=game.colors[p.paint]||'#ff493e'

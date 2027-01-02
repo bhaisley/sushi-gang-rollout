@@ -54,10 +54,10 @@ const same=path('M29 45Q24 20 6 15Q30 3 52 17C89 7 107 52 85 68L70 75L39 76Q15 7
  path('M43 50Q63 61 85 50Q71 77 43 50',B,B,2)+notch('M49 53L56 55L54 59ZM76 54L82 52L78 58Z',F)+line('M60 60Q67 57 71 60','#ff6365',3)+
  path('M37 65L60 75L76 65L90 73L80 90H31L18 76Z',F)+line('M46 69L64 88M76 68L53 90',B,2)+path('M31 85L82 85L82 92L64 91L66 98L56 98L53 90L32 92Z',T,B,2)+
  circle(22,72,15,'#3378c7',3)+line('M12 72Q13 62 22 63M85 29L78 35','#9bd9ff',3)
-export const badges=[nori,ebi,kani,wasabi,maki,same].map(svg=>pic('0 0 100 100',group(svg),'portrait'))
-export const accents=['#85f171','#ffbf42','#ff603f','#c5ed46','#ff917b','#62beff']
-export const personality=['A little wave, a big lead','Crispy on the outside','Claws out, eyes ahead','Small root, big kick','Ready to roll','Purple belt, full throttle']
-export const signs=['Leaf burst','Crispy comet','Claw shot','Hot streak','Code breaker','Fin strike']
+export const badges=[nori,ebi,kani,wasabi,maki,same,nori,ebi,kani,wasabi].map(svg=>pic('0 0 100 100',group(svg),'portrait'))
+export const accents=['#85f171','#ffbf42','#ff603f','#c5ed46','#ff917b','#62beff','#d58bff','#3fdccb','#ffe14f','#f3f0ff']
+export const personality=['A little wave, a big lead','Crispy on the outside','Claws out, eyes ahead','Small root, big kick','Ready to roll','Purple belt, full throttle','Eight arms, one wheel','Small fish, big bubble','Sweet, calm and quick','Three corners, no brakes']
+export const signs=['Leaf burst','Crispy comet','Claw shot','Hot streak','Code breaker','Fin strike','Ink spin','Puff pop','Golden fold','Rice roll']
 const icons={
  split:'M2 4h20v14H2zM12 4v14M7 21h10M12 18v3M5 10h4M7 8v4M16 12h.1M18 9h.1',
  race:'M4 22V3m1 0 5 -1 6 2 5 -1v11l-5 1-6-2-5 1M11 4v9m5-7v8M5 8l5-1 6 2 5-1',

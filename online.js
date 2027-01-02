@@ -2,14 +2,14 @@
 // the rules in room.js and everyone else connects straight to it. Guests send
 // numbered inputs, the host answers with what really happened, and each guest
 // predicts its own car in between so steering never waits for the network.
-import {start,step,clamp} from './sim.js'
+import {start,step,clamp,RACERS} from './sim.js'
 import {frame} from './sky-track.js'
 import {shadow} from './playback.js'
 import {createRoom,mostSeats,cleanRace,cleanCar,selectCar,seat,vacate,present,canStart,runCommand,mind,advance} from './room.js'
 
 // Raise this whenever messages or the simulation change. Two versions in one
 // room would drift apart, so they are told to reload instead.
-export const protocol=1
+export const protocol=2
 const letters='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const codeLength=6
 const random=n=>crypto.getRandomValues(new Uint8Array(n))
@@ -61,10 +61,10 @@ export function freeze(g,tick,inputs){
    ...g.drivers.map(carInts),...g.cones.map(coneInts),g.pickups.map(b=>whole(b.ready*960))],
   balls:new Map(g.balls.map(b=>[b.id,ballInts(b,g)])),events:g.events.filter(e=>kinds.includes(e.type))}
 }
-const index=n=>clamp(n,0,5)
+const index=n=>clamp(n,0,RACERS-1)
 export function thaw(g,snap,inputs){
  const [head,...rows]=snap.rows
- g.t=head[0]/1e6;g.count=head[1]/1e4;g.seq=head[2];g.leader=clamp(head[3],-1,5);g.changes=head[4];g.openAir=!!(head[5]&1);g.done=!!(head[5]&2)
+ g.t=head[0]/1e6;g.count=head[1]/1e4;g.seq=head[2];g.leader=clamp(head[3],-1,RACERS-1);g.changes=head[4];g.openAir=!!(head[5]&1);g.done=!!(head[5]&2)
  for(let i=0;i<g.cfg.players;i++){
   const [turn,gas,bits]=head.slice(6+i*3)
   inputs[i]={turn:clamp(turn/127,-1,1),gas:clamp(gas/127,-1,1)}
@@ -74,7 +74,7 @@ export function thaw(g,snap,inputs){
  const mark=(o,names,bits)=>names.forEach((k,n)=>o[k]=!!(bits&1<<n))
  g.drivers.forEach((p,i)=>{
   const v=rows[i];let n=give(p,carNumbers,v)
-  p.hook=clamp(p.hook,-1,5);p.shoveBy=index(p.shoveBy);p.hp=clamp(p.hp,0,3)
+  p.hook=clamp(p.hook,-1,RACERS-1);p.shoveBy=index(p.shoveBy);p.hp=clamp(p.hp,0,3)
   mark(p,carFlags,v[n++])
   p.bag=[];for(let b=v[n++];b>0&&p.bag.length<5;b=Math.floor(b/6))p.bag.push(clamp(b%6-1,0,4))
   p.launch=v[n]?{t:v[n+1]/960,from:v[n+2]/1024,height:v[n+3]/1024,by:index(v[n+4]),dir:v[n+5]}:null
@@ -82,17 +82,17 @@ export function thaw(g,snap,inputs){
   frame(p.s,p.branch,p.lane,p.h,p)
  })
  g.cones.forEach((c,i)=>{
-  const v=rows[6+i],n=give(c,coneNumbers,v)
+  const v=rows[RACERS+i],n=give(c,coneNumbers,v)
   c.branch=!!v[n]
   frame(c.s,c.branch,c.lane,c.h,c)
  })
- rows[6+g.cones.length].forEach((v,i)=>g.pickups[i].ready=v/960)
+ rows[RACERS+g.cones.length].forEach((v,i)=>g.pickups[i].ready=v/960)
  g.balls=[...snap.balls].map(([id,v])=>{
   const b={id,vx:0,vy:0,vz:0};let n=give(b,ballNumbers,v)
-  b.i=index(b.i);b.k=clamp(b.k,-1,4);b.target=clamp(b.target,-1,5)
+  b.i=index(b.i);b.k=clamp(b.k,-1,4);b.target=clamp(b.target,-1,RACERS-1)
   mark(b,ballFlags,v[n++])
   const hit=v[n++],back=v[n++],cone=v[n++]
-  b.hit=[0,1,2,3,4,5].filter(i=>hit&1<<i)
+  b.hit=g.drivers.map((_,i)=>i).filter(i=>hit&1<<i)
   if(back)b.returnAt=(back-1)/960
   if(cone)b.obstacle=g.cones[cone-1]?.s0
   return frame(b.s,b.branch,b.lane,b.h,b)
@@ -103,7 +103,7 @@ function readEvent(v,id,t){
  const e={type:kinds[v[0]],i:index(v[1]),x:v[2]/16,y:v[3]/16,z:v[4]/16,branch:!!v[8],t:t-v[9]/1000,id}
  if(v[5]){e.s=v[6]/64;e.lane=v[7]/64}
  if(v[10])e.wall=true
- extras.forEach(([k,f],n)=>{if(v[11+n*2])e[k]=k==='before'||k==='after'||k==='hazard'?v[12+n*2]/f:clamp(v[12+n*2],-1,5)})
+ extras.forEach(([k,f],n)=>{if(v[11+n*2])e[k]=k==='before'||k==='after'||k==='hazard'?v[12+n*2]/f:clamp(v[12+n*2],-1,RACERS-1)})
  return e
 }
 // Only what changed since a snapshot the guest already has goes over the wire,

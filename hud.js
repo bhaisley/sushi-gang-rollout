@@ -1,4 +1,4 @@
-import {names,raceNumbers,colors,ranking,special,prompt,placeNumber,deadHeat} from './sim.js'
+import {RACERS,names,raceNumbers,colors,ranking,special,prompt,placeNumber,deadHeat} from './sim.js'
 import {badges,icon,accents} from './badges.js'
 import {elapsed} from './prizes.js'
 import {windshield} from './splash.js'
@@ -20,7 +20,7 @@ function radar(){
  const nx=path[0].fz*22,ny=-path[0].fx*22
  const svg='<svg class="map" viewBox="'+[left-45,top-46,width+90,height+92].join(' ')+'"><polygon points="'+lines[0]+'" fill="none" stroke="#14162d" stroke-width="25" stroke-linejoin="round"/><polygon points="'+lines[0]+'" fill="none" stroke="#fffdf3" stroke-width="13"/><polyline points="'+lines[1]+'" stroke="#ffca39" stroke-width="11" fill="none"/>'+
   '<path d="M'+(-path[0].x-nx)+' '+(-path[0].z-ny)+' l'+2*nx+' '+2*ny+'" stroke="#ff5a43" stroke-width="16"/>'+
-  Array.from({length:6},(_,i)=>'<circle class="mapDot" data-num="'+i+'" r="13" stroke="#101933" stroke-width="5"/>').join('')+
+  Array.from({length:RACERS},(_,i)=>'<circle class="mapDot" data-num="'+i+'" r="13" stroke="#101933" stroke-width="5"/>').join('')+
   '<path class="selfDot" d="M0 -23L17 18 0 10 -17 18Z" stroke="#fff" stroke-width="6"/></svg>'
  radars.set(activeCourse,svg)
  return svg
@@ -132,7 +132,7 @@ export function createHUD(v,g,i,touchHTML,pauseButton){
    for(const e of g.events)if(e.id>seq){event(e);seq=e.id}
    if(t>until&&el.callout.firstChild)el.callout.replaceChildren()
    if(place!==lastPlace){
-    makeMarkup(el.rank,place+'<small>/6</small>')
+    makeMarkup(el.rank,place+'<small>/'+RACERS+'</small>')
     el.rank.classList.toggle('first',place===1)
     lastPlace=place
    }
