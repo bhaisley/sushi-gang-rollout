@@ -5,5 +5,6 @@ import * as market from './market.js'
 import * as harbor from './harbor.js'
 import * as peak from './peak.js'
 import * as moon from './moon.js'
-const scenes={counter,market,harbor,peak,moon}
+import * as sakura from './sakura.js'
+const scenes={counter,market,harbor,peak,sakura,moon}
 export const sceneFor=id=>scenes[id]||counter
