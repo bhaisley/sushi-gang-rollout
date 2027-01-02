@@ -7,7 +7,9 @@ const key='rolloutTrophiesV1'
 const defaults=()=>names.map(()=>({wins:0,bests:{}}))
 let records
 try{records=JSON.parse(localStorage.getItem(key))}catch{}
-if(!Array.isArray(records)||records.length!==6||records.some(a=>!a?.bests||!Number.isInteger(a.wins)))records=defaults()
+// Drivers who joined the table later start with an empty shelf. Everybody else keeps theirs.
+const shelf=(saved,good,empty)=>empty.map((e,i)=>Array.isArray(saved)&&good(saved[i])?saved[i]:e)
+records=shelf(records,a=>a?.bests&&typeof a.bests==='object'&&Number.isInteger(a.wins)&&a.wins>=0,defaults())
 
 const category=cfg=>[...(cfg.course&&cfg.course!=='counter'?[cfg.course]:[]),cfg.expert?'expert':'family',cfg.laps,cfg.assist===false?'manual':'assist'].join('-')
 export function placeSummary(cfg){
@@ -32,7 +34,7 @@ export const wins=i=>records[i].wins
 const cupKey='rolloutCupsV1'
 let cups
 try{cups=JSON.parse(localStorage.getItem(cupKey))}catch{}
-if(!Array.isArray(cups)||cups.length!==6||cups.some(n=>!Number.isInteger(n)||n<0))cups=names.map(()=>0)
+cups=shelf(cups,n=>Number.isInteger(n)&&n>=0,names.map(()=>0))
 export function awardCup(champion,views){
  if(champion.ai||!views.includes(champion.i))return
  cups[champion.char]++

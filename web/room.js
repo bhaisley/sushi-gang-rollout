@@ -1,7 +1,7 @@
 // The rules of a room: who sits where, who is ready, and the race itself.
 // The Mac launcher runs it for PYH on one Wi-Fi. Online, the same file runs in
 // the host's browser. It knows nothing about sockets, so tests can drive it.
-import {start,step,clamp,defaults,playerColors,chassis} from './sim.js'
+import {start,step,clamp,defaults,playerColors,chassis,names,cars} from './sim.js'
 import {courseById} from './courses/index.js'
 import {cleanCup,cupCourse} from './cup.js'
 
@@ -12,20 +12,20 @@ const list=v=>Array.isArray(v)?v.slice(0,mostSeats):[]
 export function cleanRace(cfg){
  const cup=cleanCup(cfg?.cup)
  return {players:clamp(safe(cfg?.players,mostSeats,1),1,mostSeats),laps:clamp(safe(cfg?.laps,5,1),1,5),
-  chars:list(cfg?.chars).map((c,i)=>safe(c,5,defaults[i])),
-  models:list(cfg?.models).map(m=>safe(m,5)),paint:list(cfg?.paint).map(c=>safe(c,15)),
+  chars:list(cfg?.chars).map((c,i)=>safe(c,names.length-1,defaults[i])),
+  models:list(cfg?.models).map(m=>safe(m,cars.length-1)),paint:list(cfg?.paint).map(c=>safe(c,15)),
   assist:cfg?.assist!==false,expert:!!cfg?.expert,
-  course:cup?cupCourse(cup).id:courseById(cfg?.course).id,cup,seed:safe(cfg?.seed,5)}
+  course:cup?cupCourse(cup).id:courseById(cfg?.course).id,cup,seed:safe(cfg?.seed,9)}
 }
 export function cleanCar(car,old){
- const char=safe(car?.char,5,old.char)
- return {char,model:safe(car?.model,5,chassis[char]),paint:safe(car?.paint,15,playerColors[char])}
+ const char=safe(car?.char,names.length-1,old.char)
+ return {char,model:safe(car?.model,cars.length-1,chassis[char]),paint:safe(car?.paint,15,playerColors[char])}
 }
 const signature=char=>({char,model:chassis[char],paint:playerColors[char]})
 const blank=r=>r.tokens.map(()=>({}))
 function game(r,cfg){
  const players=r.tokens.reduce((n,t,i)=>t?i+1:n,1),grid=r.cars.slice(0,players)
- r.g=start(cleanRace({...cfg,players,chars:grid.map(c=>c.char),models:grid.map(c=>c.model),paint:grid.map(c=>c.paint),seed:r.round%3}))
+ r.g=start(cleanRace({...cfg,players,chars:grid.map(c=>c.char),models:grid.map(c=>c.model),paint:grid.map(c=>c.paint),seed:r.round%10}))
  // A free seat between two people belongs to the computer.
  for(let i=0;i<players;i++)r.g.drivers[i].ai=!r.tokens[i]
  r.round++;r.ticks=0;r.racers=[...r.tokens];r.loaded=r.tokens.map(()=>false)

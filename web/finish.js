@@ -2,7 +2,7 @@
 // live here. The static path, inputs and network credentials stay outside.
 import {slide} from './playback.js'
 import {clamp,LENGTH,frame} from './sky-track.js'
-import {names,raceNumbers,ranking,placeNumber,deadHeat,clockUnit} from './sim.js'
+import {RACERS,names,raceNumbers,ranking,placeNumber,deadHeat,clockUnit} from './sim.js'
 import {accents,badges,icon} from './badges.js'
 
 const seconds=10
@@ -126,18 +126,18 @@ export function reviewPlayer(root,film){
    if(!change&&!paused)at=Math.min(to,at+dt*rate)
    if(at>=to-1e-7){at=to;paused=true}
    const g=film.read(at)
-   const p=g.drivers[who],order=ranking(g),place=placeNumber(order,order.indexOf(p)),idx=line?6:who
+   const p=g.drivers[who],order=ranking(g),place=placeNumber(order,order.indexOf(p)),idx=line?RACERS:who
    g.lineView=line
    if(selected!==idx){
      riders.forEach((item,j)=>{
        item.classList.toggle('active',idx===j)
        item.setAttribute('aria-pressed',String(idx===j))
-       item.style.setProperty('--pet',j===6?'#ffcd35':accents[g.drivers[j].char])
+       item.style.setProperty('--pet',j===RACERS?'#ffcd35':accents[g.drivers[j].char])
      })
      selected=idx
    }
    const heading=line?(at>=first?(deadHeat(order[0],order[1])?'Tie for first!':names[p.char]+' wins · '+first.toFixed(3)+'s'):'Finish line'):
-     (p.ai?'CPU':'P'+(who+1))+' · '+names[p.char]+' #'+raceNumbers[p.char]+' · '+place+'/6'
+     (p.ai?'CPU':'P'+(who+1))+' · '+names[p.char]+' #'+raceNumbers[p.char]+' · '+place+'/'+RACERS
    if(rider.textContent!==heading)rider.textContent=heading
    label=at>=to-1e-7?'Again':paused?'Play':'Pause'
    if(label!==lastLabel){play.textContent=label;lastLabel=label}

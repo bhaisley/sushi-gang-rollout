@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.js'
 import {sceneFor} from './scenes/index.js'
 import {routeSigns,changeLights} from './sky-signs.js'
 import {roadEffects,animateRoad} from './road-effects.js'
-import {markers as M,activeCourse,LENGTH,frame,advance,cycle,clamp,gap,mix,inPipe,widthAt,boostStrips,jumps,hazards,swingAt,TRACK_CHUNKS,lowRoute,highRoute,CIRCLE,gridLane,smooth} from './sky-track.js'
+import {markers as M,activeCourse,LENGTH,frame,advance,cycle,clamp,gap,mix,inPipe,widthAt,boostStrips,jumps,hazards,swingAt,TRACK_CHUNKS,lowRoute,highRoute,CIRCLE,gridLane,ROWS,smooth} from './sky-track.js'
 import {Batch,sign,skyPlace,solidMaterial,surfaceMaterial,disposeTree,ink,navy,red,brass,lemon,cream,teal,pink} from './sky-paint.js'
 export {skyPlace}
 let current
@@ -190,7 +190,7 @@ function roadMarkings(stage){
    const p=frame(0,false,j-8.5,.033)
    paint.at(p);stripe((j+k)%2?ink:cream,0,k-1,1,1)
  }
- for(let row=0;row<3;row++)for(let side of [-1,1]){
+ for(let row=0;row<ROWS;row++)for(let side of [-1,1]){
    const p=frame(-5-row*6.5,false,gridLane(row,side),.048)
    paint.at(p);stripe(cream,0,1.8,3.6,.17)
    for(let s of [-1,1])stripe(cream,1.72*s,1,.16,1.7)

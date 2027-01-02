@@ -5,7 +5,9 @@
 import {TAU,CIRCLE,RADIUS,WIDTH,clamp,mix,smooth,sample,cutCenter,mainCenter} from './course-kit.js'
 import {courses,courseById} from './courses/index.js'
 export {TAU,CIRCLE,RADIUS,WIDTH,clamp,mix,smooth}
-export const gridLane=(row,side)=>(row===0?2.1:row===1?5.25:3.2)*side
+// Every race has ten cars, two to a row of the starting grid.
+export const RACERS=10,ROWS=RACERS/2
+export const gridLane=(row,side)=>[2.1,5.25,3.2,5.6,2.4][row]*side
 export const kitchenCenter=cutCenter,diningCenter=mainCenter
 
 export let activeCourse,LENGTH=0,branchRatio=1

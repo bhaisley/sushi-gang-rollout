@@ -6,7 +6,7 @@ import {celebrate} from './prizes.js'
 import {tourCamera} from './tour.js'
 import {seatRoom} from './counter.js'
 import {Batch} from './sky-paint.js'
-import {gap,clamp,laneDelta,frame,widthAt,cycle,inPipe} from './sky-track.js'
+import {gap,clamp,laneDelta,frame,widthAt,cycle,inPipe,RACERS} from './sky-track.js'
 import {colors} from './sim.js'
 import {makeEffects} from './impact.js'
 const pi=Math.PI,ink=0x182139,milk=0xfffbe9,gold=0xffbc23
@@ -106,7 +106,7 @@ const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
 // burst at the point of impact, then bring the tray and its camera in over
 // this same section of conveyor. Only the pose moves. Neither checkpoint,
 // race time nor the networked driver changes. A full tube has no open edge.
-const rescueViews=Array.from({length:6},()=>({}))
+const rescueViews=Array.from({length:RACERS},()=>({}))
 function rescuePose(p,phase){
  if(inPipe(p.s))return p
  const margin=Math.max(0,widthAt(cycle(p.s),p.branch)-5.23)

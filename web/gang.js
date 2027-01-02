@@ -62,7 +62,7 @@ function prefabs(r,p,seat,scale){
   flair.castShadow=false;flair.userData.noShadow=true;flair.visible=false
   obj={body,low,far,wheel,lamp,steering,aerial,panelEnd,flair,rimSplit:tire.rimSplit,
     traffic:{body:low,panelEnd:medium.panelEnd}}
-  if(cache.size>=14)cache.delete(cache.keys().next().value)
+  if(cache.size>=26)cache.delete(cache.keys().next().value)
   cache.set(id,obj)
  }
  return obj

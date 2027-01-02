@@ -22,7 +22,7 @@ import {deployment,broker} from './platform.js'
 import {hostOnline,joinOnline,cleanCode,codeLength} from './online.js'
 const {local,guest,hosted}=deployment(location)
 const $=s=>document.querySelector(s),menu=$('#menu'),hud=$('#hud')
-const types=['Tiny die-cast','Sports car','Monster truck','Race car','Rock crawler','Classic RC']
+const types=['Tiny die-cast','Sports car','Monster truck','Race car','Rock crawler','Classic RC','Kei van','Dune buggy','Hot rod','Rally car']
 let saved={}
 try{saved=JSON.parse(localStorage.rollingGame||'{}')||{}}catch{}
 const cfg={players:saved.players||1,laps:saved.laps||1,assist:saved.assist??true,expert:saved.expert??false,course:courseById(saved.course).id,event:saved.event==='cup'?'cup':'race'}
@@ -116,7 +116,7 @@ function home(){
 function trophies(){
  page('trophies',panel(
   bar(title('Trophies'),btn('Done','home','primary')),
-  '<p>Win with all six! Wins count across all race settings.</p>',
+  '<p>Win with all ten! Wins count across all race settings.</p>',
   pill(placeSummary(cfg),'dark small'),cabinet(cfg),'<p>Your best times are saved for each race setting.</p>',
   btn(icon('race')+' Race','race','primary play')))
 }
@@ -209,7 +209,7 @@ function setup(){
  }
  if(g.tour!==stop){g.tour=stop;resetView()}
  const rivals=g.drivers.filter(p=>p.ai)
- const lineup='<div class="rivalList">'+icon('race')+'<b>'+rivals.length+' CPU</b>'+rivals.map(p=>'<span title="'+names[p.char]+' #'+raceNumbers[p.char]+'">'+badges[p.char]+'</span>').join('')+'<b>6 racers</b></div>'
+ const lineup='<div class="rivalList">'+icon('race')+'<b>'+rivals.length+' CPU</b>'+rivals.map(p=>'<span title="'+names[p.char]+' #'+raceNumbers[p.char]+'">'+badges[p.char]+'</span>').join('')+'<b>'+g.drivers.length+' racers</b></div>'
  const tour='<aside class="courseGuide">'+bar(btn('‹','tourPrev','backStep','aria-label="Previous view"'),stack('<small>TRACK TOUR　0'+(stop+1)+' / 0'+stops.length+'</small>','<h3>'+stops[stop][0]+'</h3>','<p>'+stops[stop][1]+'</p>'),btn('›','tourNext','backStep','aria-label="Next view"'))+'</aside>'
  page('setup',panel(bar(title(cfg.event==='cup'?'Roll Cup':courseById(id).name),row(displaySlot,btn('Back','backSetup'))),courseCards(),people(),
  net?row(...(net.online?net.seats.map((_,i)=>i).filter(i=>net.seats[i].here):[0,1]).map(i=>pill(badges[cfg.chars[i]]+' P'+(i+1)+' · '+names[cfg.chars[i]],'gridName'))):playerGrid(),
@@ -350,7 +350,7 @@ function loading(text){
 }
 function run(){
  if(net){send('start',raceConfig());return}
- persist();cfg.seed=seed++%6
+ persist();cfg.seed=seed++%10
  if(cfg.event==='cup')cupRun??=newCup()
  const race=raceConfig()
  if(!sceneReady(race.course)&&!attempted.has(race.course))return withScene(race.course,run)
@@ -626,7 +626,7 @@ function action(id){
  }
  if(id.startsWith('model'))cfg.models[garagePlayer]=i
  if(id.startsWith('paint'))cfg.paint[garagePlayer]=Number(id.slice(5))
- if(id==='prev'||id==='next')cfg.models[garagePlayer]=(cfg.models[garagePlayer]+(id==='next'?1:5))%6
+ if(id==='prev'||id==='next')cfg.models[garagePlayer]=(cfg.models[garagePlayer]+(id==='next'?1:cars.length-1))%cars.length
  if(id.startsWith('changeDevice'))return devices(i)
  if(id.startsWith('device')){controlsBack=screen;return devices(i)}
  if(id.startsWith('choose')){input.choose(Number(id[6]),i);return action('controlsBack')}

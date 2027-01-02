@@ -50,7 +50,7 @@ export function camera(position,m,up,M){
 }
 // at(s,lane,height,branch) is a point on the road, d swings slowly from -1 to 1.
 export const stops=[
- ['The starting grid','Six drivers. One winner. Draft behind a rival and boost past.',(at,M,d)=>({eye:at(-39+d*1.1,-2.6+2.8*d,12.8+d*.7),target:at(-11,0,.09),angle:48})],
+ ['The starting grid','Ten drivers. One winner. Draft behind a rival and boost past.',(at,M,d)=>({eye:at(-39+d*1.1,-2.6+2.8*d,12.8+d*.7),target:at(-11,0,.09),angle:48})],
  ['Conveyor loop','Keep the gas down for the full loop. The green stripes give a lift.',(at,M,d)=>{const target=at(M.loop+96,0,0);target[1]-=21;return {eye:[-160+d*7.5,47,19+d*17],target,angle:61}}],
  ['Kitchen cut','Take the left fork and slip between the moving plates.',(at,M,d)=>({eye:at(M.fork+19,-.1+d*4.6,6+d,true),target:at(M.fork+74,-.75,1.71,true),angle:48})],
  ['Delivery tube','Steer up a wall. Release the steering on the ceiling to stay there.',(at,M,d)=>({eye:at(M.pipe+57+d*14,1,12),target:at(M.pipe+143,-1.4,15),angle:71})],
