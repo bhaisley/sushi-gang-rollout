@@ -1,14 +1,21 @@
 # Sushi Gang Rollout · Playtest notes
 
-## Four courses, the Roll Cup and online play
+## Ten racers, eight courses and two cups
+
+- Balance was tuned by simulation. In 256 one-lap races per speed class with shuffled grids, 32 on each course, the ten drivers' average places ran from about 4.5 to 6.4. Before tuning, one driver averaged above 7.
+- A scripted player that steers well and uses every move finished first or second on average in Family and fourth to sixth in Expert, over 12 races on each of the courses tried.
+- Drawing calls for ten cars stay near those for six before, because only the nearest cars cast detailed shadows. The newest courses draw up to about 1.2 million triangles in the busiest views.
+- The older notes further down were measured with six racers and are kept for comparison.
+
+## Courses, cups and online play
 
 These checks ran in headless Chromium on Linux with software rendering, so they say nothing about frame rate on real graphics hardware.
 
 - `node course-test.mjs` drives ten cars to the finish on all eight courses and checks the road surface for gaps, the drift, air spin and rocket start rules, and the cup arithmetic.
-- A script checked every triangle of scenery on the three new courses against the road and the chase camera's path. None was in the way.
+- A script checked every triangle of scenery on the courses after Counter Escape against the road and the chase camera's path. None was in the way.
 - A full Roll Cup was played in the browser with each car moved close to the line, through all four results tables and the final standings.
 - Online rooms ran with two, three and four separate browsers over WebRTC and a local connection server: joining by link and code, readiness, driving, pausing, reloading and rejoining, a guest dropping out, the computer taking over, the host leaving, graphics loss and a cup.
-- With three guests on a simulated connection with delay and loss, the host sent about 520 kbit/s and each guest about 50 kbit/s.
+- With three guests on a simulated connection with delay and loss, the host sent about 610 kbit/s and each guest about 50 kbit/s.
 - `node online-test.mjs` repeats the room rules without a browser, including oversized, malformed and hostile messages.
 
 Not tested: online play on phones, in Safari or in Firefox, and a physical controller in the online menus. There is no relay server, so some pairs of networks cannot connect.

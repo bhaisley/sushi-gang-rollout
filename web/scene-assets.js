@@ -3,7 +3,7 @@
 // file leaves a plain sky or an empty plinth, never a broken race.
 import * as T from './vendor/three.module.js'
 // List a course here to load files for it from scenery/, for example
-// props={harbor:['tuna']} for tuna.mesh and tuna.webp. All four courses draw
+// props={harbor:['tuna']} for tuna.mesh and tuna.webp. All courses draw
 // their own skies and props for now, so nothing extra is downloaded.
 const skies={}
 const props={}
