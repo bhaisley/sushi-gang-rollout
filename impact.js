@@ -53,10 +53,15 @@ const motifs=[
  [[-.22,-.87],[-.74,-.31],[-.77,.49],[-.31,.91],[-.35,.09],[.1,-.08],[.13,.65],[.73,.24],[.54,-.47]],
  [[0,1],[.29,.35],[.89,.49],[.57,-.27],[.19,-.81],[-.21,-.81],[-.57,-.27],[-.89,.49],[-.29,.35]],
  [[.09,-.83],[-.76,0],[.09,.83],[.79,0],[.35,0],[.08,.28],[-.2,0],[.08,-.3],[.43,-.16]],
- [[-.91,-.56],[-.63,.33],[-.26,.8],[.73,.94],[.24,.39],[.31,-.07],[.98,-.52]]
+ [[-.91,-.56],[-.63,.33],[-.26,.8],[.73,.94],[.24,.39],[.31,-.07],[.98,-.52]],
+ // Octopus, pufferfish, folded omelette and rice ball.
+ [[-.52,.86],[.52,.86],[.79,.3],[.55,-.16],[.9,-.8],[.34,-.44],[.17,-.94],[0,-.46],[-.17,-.94],[-.34,-.44],[-.9,-.8],[-.55,-.16],[-.79,.3]],
+ [[0,1],[.22,.66],[.66,.72],[.6,.3],[.98,.08],[.62,-.22],[.66,-.72],[.2,-.62],[0,-1],[-.2,-.62],[-.66,-.72],[-.62,-.22],[-.98,.08],[-.6,.3],[-.66,.72],[-.22,.66]],
+ [[-.9,-.5],[-.9,.3],[-.66,.62],[.66,.62],[.9,.3],[.9,-.5],[.24,-.5],[.24,-.72],[-.24,-.72],[-.24,-.5]],
+ [[0,.9],[.26,.76],[.92,-.5],[.8,-.76],[.3,-.76],[.3,-.3],[-.3,-.3],[-.3,-.76],[-.8,-.76],[-.92,-.5],[-.26,.76]]
 ]
 motifs.forEach((a,k)=>shapes['mark'+k]=silhouette(a))
-const sig=[0x57ec87,0xffc13b,0xff6141,0x92ed30,0xff9664,0x47c5ff]
+const sig=[0x57ec87,0xffc13b,0xff6141,0x92ed30,0xff9664,0x47c5ff,0xd58bff,0x3fdccb,0xffe14f,0xf3f0ff]
 const flatInk=new T.MeshBasicMaterial({side:T.DoubleSide})
 flatInk.customProgramCacheKey=basic.customProgramCacheKey
 flatInk.onBeforeCompile=basic.onBeforeCompile
@@ -108,11 +113,11 @@ function line(mesh,c,x,y,z,dx,dy,dz,w){
 export function makeEffects(scene,g){
  const root=new T.Group()
  scene.add(root)
- const burst=pool(root,'flashes',380),bars=pool(root,'bars',310),rice=pool(root,'rice',230,painted),smoke=pool(root,'puffs',94,soft)
- const ring=pool(root,'ring',100),orb=pool(root,'ball',106,painted),link=pool(root,'line',228)
- const wheel=pool(root,'tire',24,wheelTint),tempura=pool(root,'tempura',24,wheelTint),mallet=pool(root,'hammer',12,wheelTint)
- const star=pool(root,'star',64,flatInk),spark=pool(root,'spark',120,flatInk)
- const wedge=pool(root,'wedge',44,flatInk)
+ const burst=pool(root,'flashes',560),bars=pool(root,'bars',460),rice=pool(root,'rice',340,painted),smoke=pool(root,'puffs',150,soft)
+ const ring=pool(root,'ring',150),orb=pool(root,'ball',150,painted),link=pool(root,'line',340)
+ const wheel=pool(root,'tire',36,wheelTint),tempura=pool(root,'tempura',36,wheelTint),mallet=pool(root,'hammer',12,wheelTint)
+ const star=pool(root,'star',96,flatInk),spark=pool(root,'spark',180,flatInk)
+ const wedge=pool(root,'wedge',66,flatInk)
  const marks=motifs.map((_,k)=>pool(root,'mark'+k,38,flatInk))
  const where={}
  function effects(e,age){
