@@ -5,5 +5,6 @@ import harbor from './harbor.js'
 import peak from './peak.js'
 import moon from './moon.js'
 import sakura from './sakura.js'
-export const courses=[counter,market,harbor,peak,sakura,moon]
+import canyon from './canyon.js'
+export const courses=[counter,market,harbor,peak,sakura,canyon,moon]
 export const courseById=id=>courses.find(c=>c.id===id)||courses[0]
